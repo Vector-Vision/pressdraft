@@ -1,0 +1,259 @@
+<!-- wp:paragraph -->
+<p>This sample covers <strong>every construct</strong> the converter supports. It is written for <em>beginners</em> and experts alike. A second line joins the paragraph,<br>and two trailing spaces break it.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Prerequisites</h2>
+<!-- /wp:heading -->
+
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li><strong>Access:</strong> an account on the weather station</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><strong>Shell</strong> 7.x and the module <code>Example.Weather.Tools</code> (a continuation line of the item)</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>A nested list:<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li>the first nested item</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>the second one with a <a href="https://docs.example.invalid/stations/?a=1&amp;b=2">link</a></li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list --></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>Numbered steps inside:<!-- wp:list {"ordered":true} -->
+<ol class="wp-block-list"><!-- wp:list-item -->
+<li>one</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>two</li>
+<!-- /wp:list-item --></ol>
+<!-- /wp:list --></li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Initial state</h2>
+<!-- /wp:heading -->
+
+<!-- wp:image {"id":101,"sizeSlug":"full","linkDestination":"media","align":"center"} -->
+<figure class="wp-block-image aligncenter size-full"><a href="https://example.invalid/01-before.webp"><img src="https://example.invalid/01-before.webp" alt="List of stations in the &quot;admin&quot; console" class="wp-image-101"/></a><figcaption class="wp-element-caption">Fig. 1 – Initial state</figcaption></figure>
+<!-- /wp:image -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Procedure</h2>
+<!-- /wp:heading -->
+
+<!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">Step 1: Connect</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>First we connect with <code>Connect-Station</code>:</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:code {"className":"language-powershell"} -->
+<pre class="wp-block-code language-powershell"><code># Connect to the station
+$stationUrl = "https://station.example.invalid"
+Connect-Station -Url $stationUrl</code></pre>
+<!-- /wp:code -->
+
+<!-- wp:group {"className":"wpw-vsuvka wpw-vsuvka-tip"} -->
+<div class="wp-block-group wpw-vsuvka wpw-vsuvka-tip"><!-- wp:paragraph -->
+<p><strong>Informace navíc:</strong> Signing in with a key (<code>-KeyId</code>) suits automation.</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:group -->
+
+<!-- wp:quote -->
+<blockquote class="wp-block-quote"><!-- wp:paragraph -->
+<p>A sample quote – only real quotes get quotation marks from the theme.</p>
+<!-- /wp:paragraph --></blockquote>
+<!-- /wp:quote -->
+
+<!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">Step 2: List the readings</h3>
+<!-- /wp:heading -->
+
+<!-- wp:list {"ordered":true} -->
+<ol class="wp-block-list"><!-- wp:list-item -->
+<li>Run the command.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>Check the output – the characters &lt;, &gt; and &amp; must show correctly.</li>
+<!-- /wp:list-item --></ol>
+<!-- /wp:list -->
+
+<!-- wp:table -->
+<figure class="wp-block-table"><table class="has-fixed-layout"><thead><tr><th>Parameter</th><th>What it does</th><th>Example</th></tr></thead><tbody><tr><td><code>-Limit</code></td><td>number of readings</td><td><code>All</code></td></tr><tr><td><code>-Filter</code></td><td>filter on the server</td><td><code>Name -like "*north*"</code></td></tr><tr><td><code>-Join</code></td><td>separator, such as |</td><td><strong>bold</strong> | plain</td></tr></tbody></table></figure>
+<!-- /wp:table -->
+
+<!-- wp:group {"className":"wpw-vsuvka wpw-vsuvka-upozorneni"} -->
+<div class="wp-block-group wpw-vsuvka wpw-vsuvka-upozorneni"><!-- wp:paragraph -->
+<p><strong>Upozornění:</strong> Listing all readings can take several minutes.</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:group -->
+
+<!-- wp:image {"id":102,"sizeSlug":"full","linkDestination":"media","align":"center"} -->
+<figure class="wp-block-image aligncenter size-full"><a href="https://example.invalid/02-after.webp"><img src="https://example.invalid/02-after.webp" alt="The readings" class="wp-image-102"/></a><figcaption class="wp-element-caption">Fig. 2 – The result of <code>Get-Reading</code></figcaption></figure>
+<!-- /wp:image -->
+
+<!-- wp:group {"className":"wpw-vsuvka wpw-vsuvka-poznamka"} -->
+<div class="wp-block-group wpw-vsuvka wpw-vsuvka-poznamka"><!-- wp:paragraph -->
+<p><strong>Poznámka pod čarou:</strong> We leave out the <code>TEST#0</code> station; it is a simulator.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Second paragraph of the note.</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:group -->
+
+<!-- wp:heading {"level":4} -->
+<h4 class="wp-block-heading">Czech characters</h4>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Příliš žluťoučký kůň úpěl ďábelské ódy – <em>šikmo</em>, <strong>tučně</strong> a „uvozovky“.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Containers</h2>
+<!-- /wp:heading -->
+
+<!-- wp:tabs -->
+<div class="wp-block-tabs"><!-- wp:tab-list -->
+<div role="tablist" class="wp-block-tab-list"><button type="button" role="tab">Windows &amp; macOS</button><button type="button" role="tab">Linux „shell“</button></div>
+<!-- /wp:tab-list -->
+
+<!-- wp:tab-panels -->
+<div class="wp-block-tab-panels"><!-- wp:tab-panel {"label":"Windows & macOS"} -->
+<section role="tabpanel" tabindex="0" class="wp-block-tab-panel"><!-- wp:paragraph -->
+<p>Run <strong>the installer</strong>.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:image {"sizeSlug":"full","linkDestination":"media","align":"center"} -->
+<figure class="wp-block-image aligncenter size-full"><a href="https://example.invalid/03-demo.webp"><img src="https://example.invalid/03-demo.webp" alt="The &quot;animated&quot; demo"/></a></figure>
+<!-- /wp:image --></section>
+<!-- /wp:tab-panel -->
+
+<!-- wp:tab-panel {"label":"Linux „shell“"} -->
+<section role="tabpanel" tabindex="0" class="wp-block-tab-panel"><!-- wp:table -->
+<figure class="wp-block-table"><table class="has-fixed-layout"><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table></figure>
+<!-- /wp:table --></section>
+<!-- /wp:tab-panel --></div>
+<!-- /wp:tab-panels --></div>
+<!-- /wp:tabs -->
+
+<!-- wp:accordion -->
+<div role="group" class="wp-block-accordion"><!-- wp:accordion-item -->
+<div class="wp-block-accordion-item"><!-- wp:accordion-heading {"fontSize":"medium"} -->
+<h3 class="wp-block-accordion-heading has-icon has-icon-right has-medium-font-size"><button type="button" class="wp-block-accordion-heading__toggle"><span class="wp-block-accordion-heading__toggle-title">Does it cost <em>anything</em>?</span><span class="wp-block-accordion-heading__toggle-icon" aria-hidden="true">+</span></button></h3>
+<!-- /wp:accordion-heading -->
+
+<!-- wp:accordion-panel -->
+<div role="region" class="wp-block-accordion-panel"><!-- wp:paragraph -->
+<p>No.</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:accordion-panel --></div>
+<!-- /wp:accordion-item -->
+
+<!-- wp:accordion-item -->
+<div class="wp-block-accordion-item"><!-- wp:accordion-heading {"fontSize":"medium"} -->
+<h3 class="wp-block-accordion-heading has-icon has-icon-right has-medium-font-size"><button type="button" class="wp-block-accordion-heading__toggle"><span class="wp-block-accordion-heading__toggle-title">What ends a container?</span><span class="wp-block-accordion-heading__toggle-icon" aria-hidden="true">+</span></button></h3>
+<!-- /wp:accordion-heading -->
+
+<!-- wp:accordion-panel -->
+<div role="region" class="wp-block-accordion-panel"><!-- wp:paragraph -->
+<p>A line with three colons, unless it is in a code block:</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:code {"className":"language-text"} -->
+<pre class="wp-block-code language-text"><code>:::</code></pre>
+<!-- /wp:code --></div>
+<!-- /wp:accordion-panel --></div>
+<!-- /wp:accordion-item --></div>
+<!-- /wp:accordion -->
+
+<!-- wp:details -->
+<details class="wp-block-details"><summary>More about <code>readings</code></summary><!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">Units</h3>
+<!-- /wp:heading -->
+
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li>degrees</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>percent</li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list --></details>
+<!-- /wp:details -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">The whole script</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>The parameter <code>-StationUrl</code> is mandatory.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:code {"className":"language-powershell"} -->
+<pre class="wp-block-code language-powershell"><code>&lt;#
+.SYNOPSIS
+    Lists the readings of a station (a sample script for the conversion test).
+.EXAMPLE
+    ./Get-SampleReading.ps1 -StationUrl "https://station.example.invalid"
+#&gt;
+param(
+    &#91;Parameter(Mandatory)]&#91;string]$StationUrl
+)
+
+Connect-Station -Url $StationUrl
+
+# Readings with a name &amp; value – the converter must escape &lt;, &gt; and &amp;
+Get-Reading -Limit All | Where-Object { $_.Station -ne "TEST#0" } |
+    Select-Object Name, Value</code></pre>
+<!-- /wp:code -->
+
+<!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Sources</h2>
+<!-- /wp:heading -->
+
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li><a href="https://docs.example.invalid/readings">Readings – documentation</a></li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list -->

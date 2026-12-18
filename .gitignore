@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.test-build/
+*.tgz
+*.log
+.env
+.env.*
+
+# Words the privacy scan must reject; never commit the list itself
+.private-denylist
+
+# Working data of a site that uses the tool
+config/
+prace/
+podklady/
+publikace.json

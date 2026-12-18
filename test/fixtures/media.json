@@ -1,0 +1,5 @@
+{
+  "images/01-before.webp": { "id": 101, "url": "https://example.invalid/01-before.webp" },
+  "images/02-after.webp": { "id": 102, "url": "https://example.invalid/02-after.webp" },
+  "images/03-demo.webp": { "id": 103, "url": "https://example.invalid/03-demo.webp", "animated": true }
+}

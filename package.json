@@ -1,0 +1,30 @@
+{
+  "name": "pressdraft",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Markdown to Gutenberg block converter, the core of a draft-only publishing pipeline for WordPress.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "pretest": "tsc -p tsconfig.test.json",
+    "test": "node --test \".test-build/test/**/*.test.js\"",
+    "scan": "node scripts/scan-private.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}

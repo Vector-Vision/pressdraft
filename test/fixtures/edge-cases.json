@@ -1,0 +1,252 @@
+[
+  {
+    "name": "empty document",
+    "markdown": "",
+    "expected": ""
+  },
+  {
+    "name": "CRLF line ends",
+    "markdown": "## A\r\n\r\ntext\r\nmore  \r\nend\r\n\r\n- a\r\n  - b\r\n",
+    "expected": "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">A</h2>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>text more<br>end</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>a<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>b</li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list --></li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->"
+  },
+  {
+    "name": "paragraph directly before a heading",
+    "markdown": "text  \n## Heading ##\nnext",
+    "expected": "<!-- wp:paragraph -->\n<p>text<br></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator -->\n\n<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">Heading</h2>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>next</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "indented paragraph with a hard break",
+    "markdown": "   one  \n  two  ",
+    "expected": "<!-- wp:paragraph -->\n<p>   one<br>  two<br></p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "manual separators",
+    "markdown": "***\n## A\n\n---\n## B\n\n-----\n\n---\n## C",
+    "expected": "<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator -->\n\n<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">A</h2>\n<!-- /wp:heading -->\n\n<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator -->\n\n<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">B</h2>\n<!-- /wp:heading -->\n\n<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator -->\n\n<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator -->\n\n<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">C</h2>\n<!-- /wp:heading -->"
+  },
+  {
+    "name": "comment over several lines",
+    "markdown": "before\n<!-- a\n\n## b\n--> tail is dropped\nafter",
+    "expected": "<!-- wp:paragraph -->\n<p>before</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>after</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "unclosed comment",
+    "markdown": "before\n<!-- a\nb",
+    "expected": "<!-- wp:paragraph -->\n<p>before</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "comment inside a line",
+    "markdown": "text <!-- shown --> text",
+    "expected": "<!-- wp:paragraph -->\n<p>text &lt;!-- shown --&gt; text</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "code keeps comments and markup",
+    "markdown": "```html\n<!-- x --> [gallery] **a** &amp;\n\n```",
+    "expected": "<!-- wp:code {\"className\":\"language-html\"} -->\n<pre class=\"wp-block-code language-html\"><code>&lt;!-- x --&gt; &#91;gallery] **a** &amp;amp;\n</code></pre>\n<!-- /wp:code -->"
+  },
+  {
+    "name": "code without content",
+    "markdown": "```text\n```",
+    "expected": "<!-- wp:code {\"className\":\"language-text\"} -->\n<pre class=\"wp-block-code language-text\"><code></code></pre>\n<!-- /wp:code -->"
+  },
+  {
+    "name": "code with a spaced language",
+    "markdown": "``` js \na\n```  ",
+    "expected": "<!-- wp:code {\"className\":\"language-js\"} -->\n<pre class=\"wp-block-code language-js\"><code>a</code></pre>\n<!-- /wp:code -->"
+  },
+  {
+    "name": "emphasis rules",
+    "markdown": "*a* **b** ***c*** 2*3*4 * d * *e * a*f* *g*h **i*j** *ž*ž __k__",
+    "expected": "<!-- wp:paragraph -->\n<p><em>a</em> <strong>b</strong> <strong><em>c</strong></em> 2*3*4 * d * <em>e * a*f</em> *g*h <strong>i*j</strong> *ž*ž __k__</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "code spans protect markup",
+    "markdown": "`**a**` *`b`* **`<c>`** [`d`](https://example.invalid/) `e`1`f` ``g``",
+    "expected": "<!-- wp:paragraph -->\n<p><code>**a**</code> <em><code>b</code></em> <strong><code>&lt;c&gt;</code></strong> <a href=\"https://example.invalid/\"><code>d</code></a> <code>e</code>1<code>f</code> `<code>g</code>`</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "links",
+    "markdown": "[a \"b\"](https://example.invalid/?q=\"x\"&y=<z>) [b]() [c](two words) [**d**](#e) [f](g)(h)",
+    "expected": "<!-- wp:paragraph -->\n<p><a href=\"https://example.invalid/?q=%22x%22&amp;y=&lt;z&gt;\">a \"b\"</a> [b]() [c](two words) <a href=\"#e\"><strong>d</strong></a> <a href=\"g\">f</a>(h)</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "image variants",
+    "markdown": "![](images/01-before.webp)\n![a <b> \"c\" & d](images/02-after.webp \"\")\n  ![e](images/03-demo.webp \"**f** `g`\")  ",
+    "expected": "<!-- wp:image {\"id\":101,\"sizeSlug\":\"full\",\"linkDestination\":\"media\",\"align\":\"center\"} -->\n<figure class=\"wp-block-image aligncenter size-full\"><a href=\"https://example.invalid/01-before.webp\"><img src=\"https://example.invalid/01-before.webp\" alt=\"\" class=\"wp-image-101\"/></a></figure>\n<!-- /wp:image -->\n\n<!-- wp:image {\"id\":102,\"sizeSlug\":\"full\",\"linkDestination\":\"media\",\"align\":\"center\"} -->\n<figure class=\"wp-block-image aligncenter size-full\"><a href=\"https://example.invalid/02-after.webp\"><img src=\"https://example.invalid/02-after.webp\" alt=\"a &lt;b&gt; &quot;c&quot; &amp; d\" class=\"wp-image-102\"/></a></figure>\n<!-- /wp:image -->\n\n<!-- wp:image {\"sizeSlug\":\"full\",\"linkDestination\":\"media\",\"align\":\"center\"} -->\n<figure class=\"wp-block-image aligncenter size-full\"><a href=\"https://example.invalid/03-demo.webp\"><img src=\"https://example.invalid/03-demo.webp\" alt=\"e\"/></a><figcaption class=\"wp-element-caption\"><strong>f</strong> <code>g</code></figcaption></figure>\n<!-- /wp:image -->"
+  },
+  {
+    "name": "image path in another case",
+    "markdown": "![a](Images/01-BEFORE.webp)",
+    "expected": "<!-- wp:image {\"id\":101,\"sizeSlug\":\"full\",\"linkDestination\":\"media\",\"align\":\"center\"} -->\n<figure class=\"wp-block-image aligncenter size-full\"><a href=\"https://example.invalid/01-before.webp\"><img src=\"https://example.invalid/01-before.webp\" alt=\"a\" class=\"wp-image-101\"/></a></figure>\n<!-- /wp:image -->"
+  },
+  {
+    "name": "table without outer spaces",
+    "markdown": "|a|b|\n|-|-|\n|:---|---:|\n|1||",
+    "expected": "<!-- wp:paragraph -->\n<p>|a|b|</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:table -->\n<figure class=\"wp-block-table\"><table class=\"has-fixed-layout\"><thead><tr><th>-</th><th>-</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table></figure>\n<!-- /wp:table -->"
+  },
+  {
+    "name": "table edge cells",
+    "markdown": "| a | | c |\n|:---|:-:|---|\n| \\| x \\|| `p\\|q` |\n|| d |\n|  |\n||\ntext",
+    "expected": "<!-- wp:table -->\n<figure class=\"wp-block-table\"><table class=\"has-fixed-layout\"><thead><tr><th>a</th><th></th><th>c</th></tr></thead><tbody><tr><td>| x |</td><td><code>p|q</code></td></tr><tr><td>d</td></tr><tr><td></td></tr><tr><td></td></tr></tbody></table></figure>\n<!-- /wp:table -->\n\n<!-- wp:paragraph -->\n<p>text</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "table without a divider",
+    "markdown": "| a | b |\n| c | d |",
+    "expected": "<!-- wp:paragraph -->\n<p>| a | b | | c | d |</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "table with a header only",
+    "markdown": "| a |\n|---|",
+    "expected": "<!-- wp:table -->\n<figure class=\"wp-block-table\"><table class=\"has-fixed-layout\"><thead><tr><th>a</th></tr></thead><tbody></tbody></table></figure>\n<!-- /wp:table -->"
+  },
+  {
+    "name": "quote forms",
+    "markdown": ">a\n>  b\n>\n>\n> c\n\n  > d\ntext",
+    "expected": "<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\"><!-- wp:paragraph -->\n<p>a b</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>c</p>\n<!-- /wp:paragraph --></blockquote>\n<!-- /wp:quote -->\n\n<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\"><!-- wp:paragraph -->\n<p>d</p>\n<!-- /wp:paragraph --></blockquote>\n<!-- /wp:quote -->\n\n<!-- wp:paragraph -->\n<p>text</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "callout in lower case",
+    "markdown": "> [!tip]\n> a\n\n> [!Note]  \n>\n> b\n> c",
+    "expected": "<!-- wp:group {\"className\":\"wpw-vsuvka wpw-vsuvka-tip\"} -->\n<div class=\"wp-block-group wpw-vsuvka wpw-vsuvka-tip\"><!-- wp:paragraph -->\n<p><strong>Informace navíc:</strong> a</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n\n<!-- wp:group {\"className\":\"wpw-vsuvka wpw-vsuvka-poznamka\"} -->\n<div class=\"wp-block-group wpw-vsuvka wpw-vsuvka-poznamka\"><!-- wp:paragraph -->\n<p><strong>Poznámka pod čarou:</strong> b c</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group -->"
+  },
+  {
+    "name": "callout marker followed by text",
+    "markdown": "> text\n> [!TIP]",
+    "expected": "<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\"><!-- wp:paragraph -->\n<p>text [!TIP]</p>\n<!-- /wp:paragraph --></blockquote>\n<!-- /wp:quote -->"
+  },
+  {
+    "name": "list markers",
+    "markdown": "* a\n- b\n1) c\n2. d\n\n10. e\n- f",
+    "expected": "<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>a</li>\n<!-- /wp:list-item -->\n\n<!-- wp:list-item -->\n<li>b</li>\n<!-- /wp:list-item -->\n\n<!-- wp:list-item -->\n<li>c</li>\n<!-- /wp:list-item -->\n\n<!-- wp:list-item -->\n<li>d</li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->\n\n<!-- wp:list {\"ordered\":true} -->\n<ol class=\"wp-block-list\"><!-- wp:list-item -->\n<li>e</li>\n<!-- /wp:list-item -->\n\n<!-- wp:list-item -->\n<li>f</li>\n<!-- /wp:list-item --></ol>\n<!-- /wp:list -->"
+  },
+  {
+    "name": "list nesting",
+    "markdown": "- a\n - b\n  1. c\n     d\n      - e\n   tail\n- f  \n  g\n\tx",
+    "expected": "<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>a</li>\n<!-- /wp:list-item -->\n\n<!-- wp:list-item -->\n<li>b<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>c d</li>\n<!-- /wp:list-item -->\n\n<!-- wp:list-item -->\n<li>e tail</li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list --></li>\n<!-- /wp:list-item -->\n\n<!-- wp:list-item -->\n<li>f   g</li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->\n\n<!-- wp:paragraph -->\n<p>x</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "list item without text",
+    "markdown": "- \n-\n* * x",
+    "expected": "<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li></li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->\n\n<!-- wp:paragraph -->\n<p>-</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>* x</li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->"
+  },
+  {
+    "name": "list with a blank line",
+    "markdown": "- a\n\n- b\n\n  c",
+    "expected": "<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>a</li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->\n\n<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>b</li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->\n\n<!-- wp:paragraph -->\n<p>c</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "numbers stay text",
+    "markdown": "2026. rok\n\n3.14 is pi",
+    "expected": "<!-- wp:list {\"ordered\":true} -->\n<ol class=\"wp-block-list\"><!-- wp:list-item -->\n<li>rok</li>\n<!-- /wp:list-item --></ol>\n<!-- /wp:list -->\n\n<!-- wp:paragraph -->\n<p>3.14 is pi</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "non-ASCII words and spaces",
+    "markdown": "á*b*á * c*  *d* ١. e\n\n \n\n١. f\n\n﻿",
+    "expected": "<!-- wp:paragraph -->\n<p>á*b*á * c*  <em>d</em> ١. e</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:list {\"ordered\":true} -->\n<ol class=\"wp-block-list\"><!-- wp:list-item -->\n<li>f</li>\n<!-- /wp:list-item --></ol>\n<!-- /wp:list -->\n\n<!-- wp:paragraph -->\n<p>﻿</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "astral letters are not words",
+    "markdown": "𝒜*a*𝒜 *b*😀",
+    "expected": "<!-- wp:paragraph -->\n<p>𝒜<em>a</em>𝒜 <em>b</em>😀</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "BOM at the start",
+    "markdown": "﻿## A",
+    "expected": "<!-- wp:paragraph -->\n<p>﻿## A</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "tab label is escaped JSON",
+    "markdown": ":::tabs\n::tab a \"b\" \\ <c> & `d` \t e\nx\n:::",
+    "expected": "<!-- wp:tabs -->\n<div class=\"wp-block-tabs\"><!-- wp:tab-list -->\n<div role=\"tablist\" class=\"wp-block-tab-list\"><button type=\"button\" role=\"tab\">a \"b\" \\ &lt;c&gt; &amp; <code>d</code> \t e</button></div>\n<!-- /wp:tab-list -->\n\n<!-- wp:tab-panels -->\n<div class=\"wp-block-tab-panels\"><!-- wp:tab-panel {\"label\":\"a \\\"b\\\" \\\\ <c> & `d` \\t\\u2028e\"} -->\n<section role=\"tabpanel\" tabindex=\"0\" class=\"wp-block-tab-panel\"><!-- wp:paragraph -->\n<p>x</p>\n<!-- /wp:paragraph --></section>\n<!-- /wp:tab-panel --></div>\n<!-- /wp:tab-panels --></div>\n<!-- /wp:tabs -->"
+  },
+  {
+    "name": "container keywords in another case",
+    "markdown": ":::Details T\na\n:::\n\n:::TABS ignored title\n\n::Tab a\nb\n:::",
+    "expected": "<!-- wp:details -->\n<details class=\"wp-block-details\"><summary>T</summary><!-- wp:paragraph -->\n<p>a</p>\n<!-- /wp:paragraph --></details>\n<!-- /wp:details -->\n\n<!-- wp:tabs -->\n<div class=\"wp-block-tabs\"><!-- wp:tab-list -->\n<div role=\"tablist\" class=\"wp-block-tab-list\"><button type=\"button\" role=\"tab\">a</button></div>\n<!-- /wp:tab-list -->\n\n<!-- wp:tab-panels -->\n<div class=\"wp-block-tab-panels\"><!-- wp:tab-panel {\"label\":\"a\"} -->\n<section role=\"tabpanel\" tabindex=\"0\" class=\"wp-block-tab-panel\"><!-- wp:paragraph -->\n<p>b</p>\n<!-- /wp:paragraph --></section>\n<!-- /wp:tab-panel --></div>\n<!-- /wp:tab-panels --></div>\n<!-- /wp:tabs -->"
+  },
+  {
+    "name": "container content is trimmed",
+    "markdown": ":::details T\n\n\n  a\n\n:::   \ntext",
+    "expected": "<!-- wp:details -->\n<details class=\"wp-block-details\"><summary>T</summary><!-- wp:paragraph -->\n<p>a</p>\n<!-- /wp:paragraph --></details>\n<!-- /wp:details -->\n\n<!-- wp:paragraph -->\n<p>text</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "containers with rich content",
+    "markdown": ":::accordion\n::item A\n> [!WARNING]\n> w\n\n- l\n  1. m\n\n### H\n---\n#### I\n::item B\n<!-- c -->\nb\n:::",
+    "expected": "<!-- wp:accordion -->\n<div role=\"group\" class=\"wp-block-accordion\"><!-- wp:accordion-item -->\n<div class=\"wp-block-accordion-item\"><!-- wp:accordion-heading {\"fontSize\":\"medium\"} -->\n<h3 class=\"wp-block-accordion-heading has-icon has-icon-right has-medium-font-size\"><button type=\"button\" class=\"wp-block-accordion-heading__toggle\"><span class=\"wp-block-accordion-heading__toggle-title\">A</span><span class=\"wp-block-accordion-heading__toggle-icon\" aria-hidden=\"true\">+</span></button></h3>\n<!-- /wp:accordion-heading -->\n\n<!-- wp:accordion-panel -->\n<div role=\"region\" class=\"wp-block-accordion-panel\"><!-- wp:group {\"className\":\"wpw-vsuvka wpw-vsuvka-upozorneni\"} -->\n<div class=\"wp-block-group wpw-vsuvka wpw-vsuvka-upozorneni\"><!-- wp:paragraph -->\n<p><strong>Upozornění:</strong> w</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n\n<!-- wp:list -->\n<ul class=\"wp-block-list\"><!-- wp:list-item -->\n<li>l<!-- wp:list {\"ordered\":true} -->\n<ol class=\"wp-block-list\"><!-- wp:list-item -->\n<li>m</li>\n<!-- /wp:list-item --></ol>\n<!-- /wp:list --></li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->\n\n<!-- wp:heading {\"level\":3} -->\n<h3 class=\"wp-block-heading\">H</h3>\n<!-- /wp:heading -->\n\n<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator -->\n\n<!-- wp:heading {\"level\":4} -->\n<h4 class=\"wp-block-heading\">I</h4>\n<!-- /wp:heading --></div>\n<!-- /wp:accordion-panel --></div>\n<!-- /wp:accordion-item -->\n\n<!-- wp:accordion-item -->\n<div class=\"wp-block-accordion-item\"><!-- wp:accordion-heading {\"fontSize\":\"medium\"} -->\n<h3 class=\"wp-block-accordion-heading has-icon has-icon-right has-medium-font-size\"><button type=\"button\" class=\"wp-block-accordion-heading__toggle\"><span class=\"wp-block-accordion-heading__toggle-title\">B</span><span class=\"wp-block-accordion-heading__toggle-icon\" aria-hidden=\"true\">+</span></button></h3>\n<!-- /wp:accordion-heading -->\n\n<!-- wp:accordion-panel -->\n<div role=\"region\" class=\"wp-block-accordion-panel\"><!-- wp:paragraph -->\n<p>b</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:accordion-panel --></div>\n<!-- /wp:accordion-item --></div>\n<!-- /wp:accordion -->"
+  },
+  {
+    "name": "item lines in details are text",
+    "markdown": ":::details T\n::tab a\nb\n:::",
+    "expected": "<!-- wp:details -->\n<details class=\"wp-block-details\"><summary>T</summary><!-- wp:paragraph -->\n<p>::tab a b</p>\n<!-- /wp:paragraph --></details>\n<!-- /wp:details -->"
+  },
+  {
+    "name": "colons that are not containers",
+    "markdown": ":::\n\n:: tab\n\n::::x",
+    "expected": "<!-- wp:paragraph -->\n<p>:::</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>:: tab</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>::::x</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "comment-only item",
+    "markdown": ":::details T\n<!-- a -->\n:::",
+    "expected": "<!-- wp:details -->\n<details class=\"wp-block-details\"><summary>T</summary></details>\n<!-- /wp:details -->"
+  },
+  {
+    "name": "hash without a space",
+    "markdown": "#a\n\n##",
+    "expected": "<!-- wp:paragraph -->\n<p>#a</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>##</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "raw HTML inside text",
+    "markdown": "a <b>c</b>\n\n1 < 2",
+    "expected": "<!-- wp:paragraph -->\n<p>a &lt;b&gt;c&lt;/b&gt;</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>1 &lt; 2</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "indented fence",
+    "markdown": "a\n  ```js",
+    "expected": "<!-- wp:paragraph -->\n<p>a ```js</p>\n<!-- /wp:paragraph -->"
+  },
+  {
+    "name": "refused: H2 look-alike in container code",
+    "markdown": ":::details T\n```powershell\n## a\n```\n:::",
+    "expected": null
+  },
+  {
+    "name": "refused: raw HTML",
+    "markdown": "</div>",
+    "expected": null
+  },
+  {
+    "name": "refused: fence with a title",
+    "markdown": "```js title\na\n```",
+    "expected": null
+  },
+  {
+    "name": "refused: empty callout",
+    "markdown": "> [!TIP]",
+    "expected": null
+  },
+  {
+    "name": "refused: empty quote",
+    "markdown": ">",
+    "expected": null
+  },
+  {
+    "name": "refused: orphan nested item",
+    "markdown": "  - a",
+    "expected": null
+  },
+  {
+    "name": "refused: no items",
+    "markdown": ":::tabs\n:::",
+    "expected": null
+  },
+  {
+    "name": "refused: empty item",
+    "markdown": ":::accordion\n::item A\n\n::item B\nb\n:::",
+    "expected": null
+  },
+  {
+    "name": "refused: H6",
+    "markdown": "###### a",
+    "expected": null
+  }
+]
