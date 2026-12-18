@@ -17,10 +17,8 @@ The plugin contains
 ## Install
 
 ```
-/plugin install pressdraft --marketplace <owner>/pressdraft
+/plugin install pressdraft --marketplace Vector-Vision/pressdraft
 ```
-
-Replace `<owner>` with the GitHub account the repository is in.
 
 ## Settings
 

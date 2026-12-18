@@ -18,13 +18,13 @@ You need Claude Code and **Node.js 22 or newer** on the `PATH`. The server is a 
 is installed.
 
 ```
-/plugin marketplace add <owner>/pressdraft
+/plugin marketplace add Vector-Vision/pressdraft
 /plugin install pressdraft@pressdraft
 ```
 
-Or in one step, with Claude Code 2.1.275 or later: `/plugin install pressdraft --marketplace <owner>/pressdraft`.
+Or in one step, with Claude Code 2.1.275 or later: `/plugin install pressdraft --marketplace Vector-Vision/pressdraft`.
 
-Replace `<owner>` with the GitHub account this repository is in. To try it from a copy on your disk:
+To try it from a copy on your disk:
 `claude --plugin-dir ./plugin`.
 
 ## Connect your site
