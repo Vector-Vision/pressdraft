@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 process.chdir(git('rev-parse', '--show-toplevel').trim());
 
-const ALLOWED_HOSTS = /^(?:(?:[\w-]+\.)*example\.invalid|registry\.npmjs\.org)$/i;
+const ALLOWED_HOSTS = /^(?:(?:[\w-]+\.)*example\.invalid|registry\.npmjs\.org|localhost|127\.0\.0\.1)$/i;
 const ALLOWED_IPS = /^(?:127\.0\.0\.1|0\.0\.0\.0)$/;
 
 const RULES = [

@@ -3,3 +3,14 @@ export type { CalloutKind, CalloutStyle, ConvertOptions, MediaItem, MediaMap } f
 export { ConvertError } from './errors.js';
 export type { ConvertErrorCode } from './errors.js';
 export { isAnimatedWebp } from './media.js';
+export { WpClient } from './wp/client.js';
+export type { Query, QueryValue, RequestOptions, RestPath, WpClientOptions, WpResponse } from './wp/client.js';
+export { whoami } from './wp/connection.js';
+export type { Connection } from './wp/connection.js';
+export { Credentials, credentialsFromEnv, credentialVariables } from './wp/credentials.js';
+export { WpError } from './wp/errors.js';
+export type { WpErrorCode, WpErrorDetails } from './wp/errors.js';
+export { listAuthors, listCategories, listTags } from './wp/taxonomies.js';
+export type { Author, Category, Term } from './wp/taxonomies.js';
+export { uploadMedia } from './wp/upload.js';
+export type { Upload, UploadedMedia } from './wp/upload.js';

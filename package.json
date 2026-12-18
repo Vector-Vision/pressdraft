@@ -2,7 +2,7 @@
   "name": "pressdraft",
   "version": "0.1.0",
   "private": true,
-  "description": "Markdown to Gutenberg block converter, the core of a draft-only publishing pipeline for WordPress.",
+  "description": "Markdown to Gutenberg block converter and WordPress REST client, the core of a draft-only publishing pipeline for WordPress.",
   "license": "MIT",
   "author": "Radek Vlach",
   "type": "module",

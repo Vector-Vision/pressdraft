@@ -1,0 +1,60 @@
+import type { WpClient } from './client.js';
+import { WpError } from './errors.js';
+
+export interface Upload {
+  /** File name on the site: ASCII letters, digits, `.`, `_` and `-`. */
+  filename: string;
+  data: Uint8Array;
+  alt?: string;
+  caption?: string;
+}
+
+export interface UploadedMedia {
+  /** Both exactly as returned by WordPress. */
+  id: number;
+  url: string;
+}
+
+const TYPES: Readonly<Record<string, string>> = {
+  webp: 'image/webp',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+};
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+/** Uploads an image to the media library and sets its alternative text and caption. */
+export async function uploadMedia(client: WpClient, upload: Upload): Promise<UploadedMedia> {
+  const { filename, alt, caption } = upload;
+  if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(filename)) {
+    throw new WpError('request-invalid', `File name "${filename}" may contain only a-z, 0-9, ".", "_" and "-".`);
+  }
+  const contentType = TYPES[/\.([a-z]+)$/i.exec(filename)?.[1]?.toLowerCase() ?? ''];
+  if (!contentType) throw new WpError('request-invalid', `Unsupported image type: ${filename}.`);
+
+  const { data, status } = await client.request<{ id?: unknown; source_url?: unknown } | null>('POST', '/wp/v2/media', {
+    raw: { data: upload.data, contentType, contentDisposition: `attachment; filename="${filename}"` },
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  });
+  if (typeof data?.id !== 'number' || typeof data.source_url !== 'string') {
+    throw new WpError('response-invalid', 'POST /wp/v2/media: the answer has no ID and URL of the file.', { status });
+  }
+  const media = { id: data.id, url: data.source_url };
+
+  if (alt || caption) {
+    try {
+      await client.post(`/wp/v2/media/${media.id}`, { ...(alt ? { alt_text: alt } : {}), ...(caption ? { caption } : {}) });
+    } catch (error) {
+      if (!(error instanceof WpError)) throw error;
+      const message = `${filename} was uploaded as media ${media.id}, but its texts could not be set. ${error.message}`;
+      throw new WpError(error.code, message, {
+        mediaId: media.id,
+        ...(error.status === undefined ? {} : { status: error.status }),
+        ...(error.wpCode === undefined ? {} : { wpCode: error.wpCode }),
+        ...(error.wpMessage === undefined ? {} : { wpMessage: error.wpMessage }),
+      });
+    }
+  }
+  return media;
+}
