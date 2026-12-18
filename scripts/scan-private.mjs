@@ -31,10 +31,15 @@ const denylist = [
   .map((word) => word.trim().toLowerCase())
   .filter(Boolean);
 
+// The maintainer's full name is public on purpose (LICENSE, package.json, commit author). Only that exact
+// full name is allowed; a denylisted part of it on its own (e.g. the first name) still fails.
+const publicAuthor = (JSON.parse(readFileSync('package.json', 'utf8')).author ?? '').trim().toLowerCase();
+
 const findings = [];
 
 function checkWords(where, text) {
-  const lower = text.toLowerCase();
+  let lower = text.toLowerCase();
+  if (publicAuthor) lower = lower.split(publicAuthor).join('\u0000');
   // The word itself is not printed: CI logs of a public repository are public too.
   denylist.forEach((word, index) => {
     if (lower.includes(word)) findings.push(`${where}: private word no. ${index + 1} of the denylist`);
