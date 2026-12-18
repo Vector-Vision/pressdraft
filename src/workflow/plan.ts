@@ -156,7 +156,8 @@ export async function preparePlan(
     }
   }
   const author = await findAuthor(target);
-  if (author) add(author.id === undefined ? 'skip' : 'use', message('item.author', { name: author.name }), author.detail);
+  if (author) add(author.skipped ? 'skip' : 'use', message('item.author', { name: author.name }), author.detail);
+  if (author?.skipped) warnings.push(message('plan.author-skipped', { name: author.name }));
 
   // --- images: only new and changed files are uploaded ---
   const uploads: ArticleImage[] = [];
@@ -361,6 +362,8 @@ function automaticImage(target: Target, article: Article): number | undefined {
 interface PlannedAuthor {
   name: string;
   detail: Message;
+  /** The account may not set another author; the post keeps the signed-in user. */
+  skipped?: boolean;
   id?: number;
   /** Term of the Co-Authors Plus plugin, which otherwise overrides the author of the post. */
   term?: number;
@@ -369,12 +372,12 @@ interface PlannedAuthor {
 async function findAuthor({ client, author: slug }: Target): Promise<PlannedAuthor | undefined> {
   if (!slug) return undefined;
   const me = await currentUser(client);
-  if (me.slug === slug) return undefined;
-  if (me.capabilities?.['edit_others_posts'] !== true) {
-    return { name: slug, detail: message('detail.author-role') };
-  }
+  if (me.slug === slug) return { name: me.name, detail: message('detail.author-self') };
   const author = (await listAuthors(client)).find((user) => user.slug === slug);
   if (!author) throw new WorkflowError('author-missing', message('term.author-missing', { slug }));
+  if (me.capabilities?.['edit_others_posts'] !== true) {
+    return { name: author.name, skipped: true, detail: message('detail.author-role') };
+  }
   const term = await findCoauthorTerm(client, slug);
   const { id, name } = author;
   if (term === undefined) return { name, id, detail: message('detail.user', { id }) };

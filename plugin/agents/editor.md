@@ -43,7 +43,7 @@ request you were given says that the user approved **this** plan, with its `plan
 1. `list_articles` gives the name of the folder; that is the parameter `article`.
 2. `check_article`: fix or report the problems, name the open tasks of the checklist.
 3. If the profile has a test site, start there: `plan_upload`, approval, `upload_draft`, return the link to the draft.
-4. Then the production site: `plan_upload`, return the summary, wait for the approval, `upload_draft`.
+4. Then the main site: `plan_upload`, return the summary, wait for the approval, `upload_draft`.
 5. If the article has a checklist, note the target, status, date, ID and link in it.
 
 How an article is written from source material is in the skill `pressdraft:article`.

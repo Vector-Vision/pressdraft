@@ -5,6 +5,7 @@ import {
   checkArticle,
   checkOptions,
   credentialVariables,
+  isLocal,
   describeBlockEdit,
   describeBlockPlan,
   describePlan,
@@ -31,6 +32,8 @@ import type { BlockEdit, Language, LoadedProfile, MessageKey, OpenTargetOptions,
 import { message } from '../messages/message.js';
 import type { Schema } from '../profile/schema.js';
 import { isObject, validate } from '../profile/validate.js';
+import { settingsFor, withSettings } from './settings.js';
+import type { PluginSettings } from './settings.js';
 
 type Arguments = Record<string, unknown>;
 type Result = Record<string, unknown> & { next_step: Message };
@@ -46,6 +49,8 @@ export interface Tool {
 export interface ToolContext extends OpenTargetOptions {
   /** Folder of the user's project with the profile and the articles. */
   project: string;
+  /** The plugin settings; they belong to targets by their address. */
+  settings?: PluginSettings;
 }
 
 export interface ToolAnswer {
@@ -73,14 +78,14 @@ export const TOOLS: readonly Tool[] = [
       'Connects a WordPress site: checks the account, reads categories, tags, authors and blocks, and writes pressdraft.config.json with neutral templates of the style guide and the anonymization rules into the project. Existing files are kept. Without credentials it returns instructions for the user. Run it again to refresh the profile. On a test site it can create a test draft.',
     inputSchema: input(
       {
-        target: { type: 'string', description: 'Short name of the site. The fields of the plugin settings belong to "production" and "test".' },
+        target: { type: 'string', description: 'Short name of the site, e.g. production or test. The plugin settings of the main site belong to the target with that address, whatever its name.' },
         url: { type: 'string', description: 'Address of the site, from the user. Not needed for a target that is in the profile.' },
         language: { type: 'string', enum: LANGUAGES, description: 'Language of messages; en by default.' },
         test: {
           type: 'boolean',
           description: 'Whether it is a test site. Only when the user says so; by default only an address of this computer is one.',
         },
-        author: { type: 'string', description: 'Slug of the author of new posts, when it is not the signed-in user.' },
+        author: { type: 'string', description: 'Slug of the author of new posts for the profile. An author in the plugin settings wins over it.' },
         approver: { type: 'string', description: 'Who approves the plans, as the messages should call them.' },
         draft: { type: 'boolean', description: 'Whether to create a draft with every kind of block; test sites only.' },
       },
@@ -251,8 +256,26 @@ class Run {
 
   private async site(): Promise<{ loaded: LoadedProfile; site: TargetProfile | undefined; target: Target }> {
     const loaded = await this.profile();
-    const opened = await openTarget(loaded, this.text('target'), this.context);
+    const name = this.targetName(loaded);
+    const opened = await openTarget(loaded, name, this.contextFor(name, this.targetOf(loaded, name)));
     return { loaded, site: loaded.profile.targets[opened.name], target: opened };
+  }
+
+  /** The target named in the arguments, or the only one of the profile. */
+  private targetName({ profile }: LoadedProfile): string | undefined {
+    const names = Object.keys(profile.targets);
+    return this.text('target') ?? (names.length === 1 ? names[0] : undefined);
+  }
+
+  private targetOf({ profile }: LoadedProfile, name: string | undefined): TargetProfile | undefined {
+    return name !== undefined && Object.hasOwn(profile.targets, name) ? profile.targets[name] : undefined;
+  }
+
+  /** The context of one target: its plugin settings become its variables. */
+  private contextFor(name: string | undefined, site: Pick<TargetProfile, 'url' | 'test'> | undefined): ToolContext {
+    const { settings, env = process.env } = this.context;
+    if (!settings || name === undefined) return this.context;
+    return { ...this.context, env: withSettings(env, name, settingsFor(settings, site)) };
   }
 
   private folder({ profile }: LoadedProfile): Promise<string> {
@@ -269,16 +292,19 @@ class Run {
     });
     const language = LANGUAGES.find((item) => item === this.args['language']);
     if (language) this.language = language;
-    const known = old && Object.hasOwn(old.profile.targets, name) ? old.profile.targets[name]?.url : undefined;
-    const url = this.text('url') ?? known ?? this.context.env?.[site]?.trim();
+    const known = old && Object.hasOwn(old.profile.targets, name) ? old.profile.targets[name] : undefined;
+    const { main = {}, test = {} } = this.context.settings ?? {};
+    const isTest = this.args['test'] === true || (this.args['test'] === undefined && known?.test === true);
+    const url = this.text('url') ?? known?.url ?? this.context.env?.[site]?.trim() ?? (isTest ? test.site : main.site);
+    const context = this.contextFor(name, url === undefined ? undefined : { url, test: isTest || (this.args['test'] === undefined && isLocal(url)) });
     const answers = Object.fromEntries(Object.entries(this.args).filter(([, value]) => value !== ''));
     const said: string[] = [];
     const result = await setUp({
-      ...this.context,
+      ...context,
       folder: this.context.project,
       answers: { ...answers, ...(url && { url }) },
       acceptDefaults: true,
-      credentialsHelp: () => message('mcp.credentials', { target: name, ...variables, site }),
+      credentialsHelp: () => message('mcp.credentials', { target: name, url: url ?? '', ...variables, site }),
       dialog: { tell: (line) => said.push(line), ask: () => Promise.resolve(undefined) },
     });
     const draft = result.status === 'done' ? result.testDraft : undefined;
@@ -312,7 +338,7 @@ class Run {
     const name = this.text('target') ?? (names.length === 1 ? names[0] : undefined);
     let { known } = await checkOptions(loaded, name); // refuses a wrong or missing name
     if (!known || this.args['refresh'] === true) {
-      ({ loaded } = await refreshTarget(loaded, name, this.context));
+      ({ loaded } = await refreshTarget(loaded, name, this.contextFor(name, this.targetOf(loaded, name))));
       if (!loaded.legacy) await saveProfile(loaded);
       ({ known } = await checkOptions(loaded, name));
     }

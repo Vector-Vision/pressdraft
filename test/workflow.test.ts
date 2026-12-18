@@ -505,13 +505,23 @@ describe('categories, tags and the author', () => {
     assert.deepEqual(wordpress.post.coauthors, [31]);
     target.author = 'nobody';
     await refused(() => planUpload(target, folder), 'author-missing');
+    wordpress.canEditOthers = false; // an author that does not exist is refused also without the right to set it
+    await refused(() => planUpload(target, folder), 'author-missing');
+  });
+
+  it('the signed-in user is named as the author', async () => {
+    target.author = 'writer';
+    const plan = await planUpload(target, folder);
+    assert.ok(plan.items.some((item) => item.action === 'use' && String(item.subject) === 'author Writer'));
+    assert.doesNotMatch(plan.warnings.map(String).join(), /author/);
   });
 
   it('the author is left alone without the right to set it', async () => {
     target.author = 'eva';
     wordpress.canEditOthers = false;
     const plan = await planUpload(target, folder);
-    assert.ok(plan.items.some((item) => item.action === 'skip' && String(item.subject) === 'author eva'));
+    assert.ok(plan.items.some((item) => item.action === 'skip' && String(item.subject) === 'author Eva'));
+    assert.match(plan.warnings.map(String).join(), /set the author Eva in WordPress/);
     await publish();
     assert.equal(wordpress.post.author, 2);
   });

@@ -55,9 +55,9 @@ describe('the plugin server on a local WordPress', { skip }, () => {
         env: {
           ...getDefaultEnvironment(),
           PRESSDRAFT_TIMEOUT_SECONDS: '120',
-          PRESSDRAFT_OPTION_PRODUCTION_SITE: '',
-          PRESSDRAFT_OPTION_PRODUCTION_USER: '',
-          PRESSDRAFT_OPTION_PRODUCTION_PASSWORD: '',
+          PRESSDRAFT_OPTION_MAIN_SITE: '',
+          PRESSDRAFT_OPTION_MAIN_USER: '',
+          PRESSDRAFT_OPTION_MAIN_PASSWORD: '',
           PRESSDRAFT_OPTION_TEST_SITE: '',
           PRESSDRAFT_OPTION_TEST_USER: process.env['PRESSDRAFT_TEST_USER'] ?? '',
           PRESSDRAFT_OPTION_TEST_PASSWORD: secret,

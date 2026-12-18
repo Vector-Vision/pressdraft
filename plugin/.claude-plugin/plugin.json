@@ -1,43 +1,56 @@
 {
   "name": "pressdraft",
   "displayName": "pressdraft",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Write articles in Markdown and store them as WordPress drafts. Every write needs a plan you approved; nothing is ever published.",
   "author": { "name": "Radek Vlach" },
   "license": "MIT",
   "keywords": ["wordpress", "gutenberg", "markdown", "drafts", "publishing", "blog"],
   "userConfig": {
-    "production_site": {
+    "main_site": {
       "type": "string",
-      "title": "Production: address of the site",
-      "description": "The only site the production password may be sent to, for example https://blog.example.com - used for the target named production."
+      "title": "Main site: address",
+      "description": "Your WordPress site (for example https://blog.example.org). The fields of the main site belong to the target in your project with this address, whatever its name. The password is sent to this address only.",
+      "required": true
     },
-    "production_user": {
+    "main_user": {
       "type": "string",
-      "title": "Production: WordPress user",
-      "description": "User name of an account with the role Author. Do not use an administrator."
+      "title": "Main site: account for the upload",
+      "description": "User name of the WordPress account that writes the drafts. Role Editor: the author below is set automatically, but the account may edit the posts of others. Role Author: safer; another author is then set in WordPress. Not an administrator.",
+      "required": true
     },
-    "production_app_password": {
+    "main_app_password": {
       "type": "string",
-      "title": "Production: application password",
-      "description": "From WordPress: Users > Profile > Application Passwords. Not the password you sign in with.",
-      "sensitive": true
+      "title": "Main site: application password",
+      "description": "Of the account above, from WordPress: Users > Profile > Application Passwords. Not the password you sign in with.",
+      "sensitive": true,
+      "required": true
+    },
+    "main_author": {
+      "type": "string",
+      "title": "Main site: author of new drafts (optional)",
+      "description": "Slug of an existing WordPress user who should be the author, if it is not the account above. Needs the role Editor for that account; with the role Author the plan skips it with a warning."
     },
     "test_site": {
       "type": "string",
-      "title": "Test: address of the site (optional)",
-      "description": "Needed only when the test site is not on this computer. Used for the target named test."
+      "title": "Test site: address (optional)",
+      "description": "Needed only when the test site is not on this computer. Empty: the test fields belong to a target marked as a test site on this computer."
     },
     "test_user": {
       "type": "string",
-      "title": "Test: WordPress user (optional)",
+      "title": "Test site: account for the upload (optional)",
       "description": "User name on the test site."
     },
     "test_app_password": {
       "type": "string",
-      "title": "Test: application password (optional)",
-      "description": "Application password on the test site.",
+      "title": "Test site: application password (optional)",
+      "description": "Application password of that account on the test site.",
       "sensitive": true
+    },
+    "test_author": {
+      "type": "string",
+      "title": "Test site: author of new drafts (optional)",
+      "description": "Slug of an existing user on the test site who should be the author."
     }
   }
 }

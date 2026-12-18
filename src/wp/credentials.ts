@@ -47,6 +47,12 @@ export function credentialVariables(target: string): { user: string; password: s
   return { user: `${prefix}_USER`, password: `${prefix}_PASSWORD` };
 }
 
+/** Name of the optional variable with the slug of the author of new posts; it wins over the profile. */
+export const authorVariable = (target: string): string => credentialVariables(target).user.replace(/USER$/, 'AUTHOR');
+
+/** Whether two addresses name the same site, in any notation of it. */
+export const sameSite = (first: string, second: string): boolean => address(first) === address(second);
+
 /** Name of the optional variable with the address the password of a target belongs to. */
 export const siteVariable = (target: string): string => credentialVariables(target).user.replace(/USER$/, 'SITE');
 

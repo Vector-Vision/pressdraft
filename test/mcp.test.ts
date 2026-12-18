@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { assertCredentialSite, PROFILE_FILE } from '../src/index.js';
-import { withPluginOptions } from '../src/mcp/server.js';
+import { readPluginSettings, settingsFor, withSettings } from '../src/mcp/settings.js';
 import { INSTRUCTIONS, ToolRunner, TOOLS } from '../src/mcp/tools.js';
 import type { ToolContext } from '../src/mcp/tools.js';
 import { FakeWordPress, SITE } from './fake-wordpress.js';
@@ -34,6 +34,10 @@ beforeEach(async () => {
   wordpress.canEditOthers = false;
   tools = runner();
 });
+
+const MAIN = { site: SITE, user: 'writer', password: SECRET };
+const pluginRunner = (main: object = MAIN, test: object = {}): ToolRunner =>
+  new ToolRunner({ project, env: {}, settings: { main, test }, requireSite: true, fetch: wordpress.fetch });
 
 /** Calls a tool that has to work. */
 async function call(name: string, args: object = {}): Promise<Record<string, any>> {
@@ -251,15 +255,85 @@ describe('credentials', () => {
     }
   });
 
-  it('come from the plugin settings, else from the environment', () => {
-    const env = withPluginOptions({
-      PRESSDRAFT_OPTION_TEST_USER: '',
-      PRESSDRAFT_TEST_USER: 'from-terminal',
-      PRESSDRAFT_OPTION_PRODUCTION_USER: 'from-plugin',
-      PRESSDRAFT_PRODUCTION_USER: 'from-terminal',
+  it('come from the plugin settings by the address of the target, else from the environment', () => {
+    const settings = readPluginSettings({
+      PRESSDRAFT_OPTION_MAIN_SITE: 'blog.example.invalid',
+      PRESSDRAFT_OPTION_MAIN_USER: 'from-plugin',
+      PRESSDRAFT_OPTION_MAIN_PASSWORD: 'p',
+      PRESSDRAFT_OPTION_MAIN_AUTHOR: ' ',
       PRESSDRAFT_OPTION_TEST_SITE: '${user_config.test_site}',
+      PRESSDRAFT_OPTION_TEST_USER: 'tester',
     });
-    assert.deepEqual([env['PRESSDRAFT_TEST_USER'], env['PRESSDRAFT_PRODUCTION_USER'], env['PRESSDRAFT_TEST_SITE']], ['from-terminal', 'from-plugin', undefined]);
+    assert.deepEqual(settings, { main: { site: 'blog.example.invalid', user: 'from-plugin', password: 'p' }, test: { user: 'tester' } });
+    // The name does not matter, the address does.
+    assert.equal(settingsFor(settings, { url: SITE }), settings.main);
+    assert.equal(settingsFor(settings, { url: SITE, test: true }), settings.main);
+    assert.equal(settingsFor(settings, { url: 'http://localhost:8888', test: true }), settings.test);
+    assert.equal(settingsFor(settings, { url: 'http://localhost:8888' }), undefined);
+    assert.equal(settingsFor(settings, { url: 'https://other.example.invalid', test: true }), undefined);
+    assert.equal(settingsFor({ ...settings, test: { site: 'https://test.example.invalid' } }, { url: 'https://test.example.invalid/' })?.site, 'https://test.example.invalid');
+
+    const shell = { PRESSDRAFT_PRODUKCE_USER: 'from-terminal', PRESSDRAFT_PRODUKCE_AUTHOR: 'eva', PRESSDRAFT_OTHER_USER: 'other' };
+    const env = withSettings(shell, 'produkce', settingsFor(settings, { url: SITE }));
+    assert.deepEqual(
+      [env['PRESSDRAFT_PRODUKCE_USER'], env['PRESSDRAFT_PRODUKCE_SITE'], env['PRESSDRAFT_PRODUKCE_AUTHOR'], env['PRESSDRAFT_OTHER_USER']],
+      ['from-plugin', 'blog.example.invalid', 'eva', 'other'],
+    );
+    assert.equal(withSettings(shell, 'produkce', undefined), shell);
+  });
+});
+
+describe('the plugin settings', () => {
+  it('belong to the target with the address of the main site, whatever its name', async () => {
+    tools = pluginRunner();
+    const setup = await call('setup', { target: 'produkce' });
+    assert.equal(setup['status'], 'done');
+    assert.equal(JSON.parse(await readFile(path.join(project, PROFILE_FILE), 'utf8')).targets.produkce.url, SITE);
+    assert.equal((await call('check_connection'))['user'].slug, 'writer');
+    await writeArticle('Text.');
+    assert.equal((await call('plan_upload', { article: 'stations' }))['result'], 'create');
+  });
+
+  it('do not reach a target at another address', async () => {
+    tools = pluginRunner({ ...MAIN, site: 'https://other.example.invalid' });
+    const data = await call('setup', { target: 'produkce', url: SITE });
+    assert.equal(data['status'], 'credentials-missing');
+    assert.match(data['summary'], /PRESSDRAFT_PRODUKCE_USER/);
+  });
+
+  it('name the author; the plan refuses one that does not exist and skips one the account may not set', async () => {
+    wordpress.canEditOthers = true;
+    tools = pluginRunner({ ...MAIN, author: 'eva' });
+    assert.match((await call('setup', { target: 'produkce' }))['summary'], /Author of new drafts, from the settings: eva/);
+    await writeArticle('Text.');
+    let plan = await call('plan_upload', { article: 'stations' });
+    assert.match(plan['summary'], /author Eva/);
+    // The plugin setting wins over the profile.
+    const file = path.join(project, PROFILE_FILE);
+    const profile = JSON.parse(await readFile(file, 'utf8'));
+    profile.targets.produkce.author = 'writer';
+    await writeFile(file, JSON.stringify(profile));
+    assert.match((await call('plan_upload', { article: 'stations' }))['summary'], /author Eva/);
+
+    wordpress.canEditOthers = false;
+    plan = await call('plan_upload', { article: 'stations' });
+    assert.match(plan['summary'], /set the author Eva in WordPress/);
+    assert.ok(plan['plan_code']);
+
+    tools = pluginRunner({ ...MAIN, author: 'nobody' });
+    assert.match((await call('setup', { target: 'produkce' }))['summary'], /no author "nobody"/);
+    await refused('plan_upload', { article: 'stations' }, 'author-missing', /no author with the slug "nobody"/);
+  });
+
+  it('say what the role of the account means', async () => {
+    wordpress.canEditOthers = true;
+    tools = pluginRunner({ ...MAIN, author: 'eva' });
+    assert.match((await call('setup', { target: 'produkce' }))['summary'], /edit the posts of others \(role Editor/);
+    wordpress.canEditOthers = false;
+    wordpress.capabilities['manage_categories'] = false;
+    const summary = (await call('setup', { target: 'produkce' }))['summary'];
+    assert.match(summary, /only its own posts \(role Author\)/);
+    assert.match(summary, /"eva" from the settings cannot be set with this account/);
   });
 });
 
@@ -294,7 +368,12 @@ describe('the bundled server in the plugin', () => {
     const used = Object.values(env).map((value) => /^\$\{user_config\.(\w+)\}$/.exec(String(value))?.[1]);
     assert.deepEqual(used, Object.keys(userConfig));
     for (const [name, option] of Object.entries(userConfig)) {
-      assert.equal((option as { sensitive?: boolean }).sensitive === true, name.endsWith('password'), name);
+      const { sensitive, required } = option as { sensitive?: boolean; required?: boolean };
+      assert.equal(sensitive === true, name.endsWith('password'), name);
+      assert.equal(required === true, ['main_site', 'main_user', 'main_app_password'].includes(name), name);
     }
+    // Each field reaches the server under the name that readPluginSettings reads.
+    const names = Object.keys(env).map((name) => name.replace(/^PRESSDRAFT_OPTION_/, ''));
+    assert.deepEqual(names, ['MAIN_SITE', 'MAIN_USER', 'MAIN_PASSWORD', 'MAIN_AUTHOR', 'TEST_SITE', 'TEST_USER', 'TEST_PASSWORD', 'TEST_AUTHOR']);
   });
 });

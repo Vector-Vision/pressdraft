@@ -30,8 +30,9 @@ Only the latest version gets fixes.
   read it. The skill and the instructions of the server tell Claude to ask; the sure way is the permission prompt of
   Claude Code. Do not allow `upload_draft` and `edit_block` permanently, and do not run them in a mode without prompts.
 - **Claude can do more than these tools.** If it may run commands, it could reach your site in another way. The role of
-  the WordPress account is the real limit. Use the role Author and never an administrator. Note that WordPress lets an
-  Author publish their own posts; the role Contributor cannot, but it cannot upload images either, so the tool does not
+  the WordPress account is the real limit. Never use an administrator. The role Author is the safest that works: such an
+  account can change only its own posts. The role Editor lets the tool set another author, but the account may then
+  also edit the posts of others. Note that WordPress lets an Author publish their own posts; the role Contributor cannot, but it cannot upload images either, so the tool does not
   work with it.
 - **The edit of a block in a published post is public at once.** WordPress keeps the previous version as a revision,
   unless the site has revisions switched off.

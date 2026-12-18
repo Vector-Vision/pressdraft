@@ -2,6 +2,19 @@
 
 The versions follow [semantic versioning](README.md#versions). Until 1.0 a minor version may change the interface.
 
+## 0.2.0 – not released yet
+
+- **Required plugin settings for the main site:** address, account and application password. Claude Code asks for them
+  at the installation. The settings are now called `main_*` and `test_*`; the former `production_*` fields are gone,
+  so fill in the new ones.
+- **The settings belong to a target by its address**, not by the name `production`: a target called `produkce` or
+  `blog` gets them too. The test fields belong to the target at the test address, or to a test site on this computer.
+- **Author of new drafts** in the plugin settings, for the main site and the test site. It wins over the variable
+  `PRESSDRAFT_<TARGET>_AUTHOR` (new), which wins over `author` in the profile. The plan names the author and refuses one
+  that does not exist; with the role Author the plan skips it with a warning, also in the setup.
+- Messages and documentation explain the choice between the roles Editor and Author.
+- Shorter installation: one command in Claude Code 2.1.275 or later.
+
 ## 0.1.0 – not released yet
 
 The first version.

@@ -2,12 +2,16 @@
 
 Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a test draft on a test site.
 
-1. Ask the user for the address of the site and whether it is a test site. Use the target name `production` for the real
-   site and `test` for a test site: the fields in the plugin settings belong to these two names.
+1. Ask the user for the address of the site and whether it is a test site. A good target name is `production` for the
+   real site and `test` for a test site. The plugin settings belong to a target by its address, not by its name: the
+   main fields to the target at the address of the main site, the test fields to a test site. Without `url`, the setup
+   takes the address of the main site from the settings (with `test`: of the test site).
 2. Call `setup` with `target`, and with `url`, `language` (`en` or `cs`) and `approver` as far as the user gave them.
+   Pass on what the setup says about the role of the account and about the author from the settings.
 3. Status `credentials-missing`: give the user the instructions from the result. They create an **application password**
-   in WordPress for an account with the role **Author**, enter it with `/plugin configure pressdraft` and restart Claude
-   Code. Never ask for the password in the conversation.
+   in WordPress, enter it with `/plugin configure pressdraft@pressdraft` and restart Claude Code. The role of the
+   account is their choice: Editor sets the author of the settings automatically but may edit the posts of others;
+   Author is safer, and the author is then set in WordPress. Never ask for the password in the conversation.
 4. Status `done`: the project has `pressdraft.config.json`, a style guide and anonymization rules. Offer to fill in the
    last two together with the user. Suggest that git ignores the anonymization rules once they contain real values.
 5. Suggest these folders: `inbox/` for source material, `articles/` for articles in progress, `published/` for finished

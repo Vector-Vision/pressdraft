@@ -17,40 +17,63 @@ What you get:
 You need Claude Code and **Node.js 22 or newer** on the `PATH`. The server is a single file in the plugin; nothing else
 is installed.
 
+In Claude Code 2.1.275 or later, one command:
+
+```
+/plugin install pressdraft --marketplace Vector-Vision/pressdraft
+```
+
+In older versions, two:
+
 ```
 /plugin marketplace add Vector-Vision/pressdraft
 /plugin install pressdraft@pressdraft
 ```
 
-Or in one step, with Claude Code 2.1.275 or later: `/plugin install pressdraft --marketplace Vector-Vision/pressdraft`.
-
-To try it from a copy on your disk:
-`claude --plugin-dir ./plugin`.
+In the Claude app you can also add it with **+** → **Add plugins**. The installation asks for the required settings
+below. To try it from a copy on your disk: `claude --plugin-dir ./plugin`.
 
 ## Connect your site
 
-1. **Use an account with the role Author.** It may create posts and upload images, and it cannot change the posts
-   of others. Do not use an administrator.
-2. In WordPress, signed in as that user, open **Users > Profile > Application Passwords**, enter a name such as
+1. **Choose the account that uploads.** A WordPress account of its own for the tool is best, because its application
+   password can be revoked alone.
+
+   | Role of the account | Author of new drafts | Risk |
+   |---|---|---|
+   | **Editor** | the user in the author field, set automatically | the account may also edit the posts of others |
+   | **Author** | always the account itself; the plan skips the author field with a warning, and you set the author in WordPress | safer: the account can change only its own posts |
+
+   Never use an administrator.
+
+2. In WordPress, signed in as that account, open **Users > Profile > Application Passwords**, enter a name such as
    "pressdraft" and add it. It works for programs only (REST API and XML-RPC), not for signing in to the
    administration, and you can revoke it at any time. The password you sign in with is not needed. Application
    passwords need https, except on a local site.
-3. Fill in the plugin settings. All are optional, fill in those for the sites you have.
-   `/plugin configure pressdraft` opens them at any time. **Restart Claude Code afterwards.**
+3. **Fill in the plugin settings.** The installation asks for the required ones. Later you find them in `/plugin` →
+   **Installed** → pressdraft → **Configure options**, or with `/plugin configure pressdraft@pressdraft`.
+   **Restart Claude Code after a change.**
 
-   | Settings | Target in your project | Environment variables instead |
+   | Field | Required | Meaning |
    |---|---|---|
-   | Production: site, user, application password | `production` | `PRESSDRAFT_PRODUCTION_SITE`, `_USER`, `_PASSWORD` |
-   | Test: site, user, application password | `test` | `PRESSDRAFT_TEST_SITE`, `_USER`, `_PASSWORD` |
-   | – | any other name, e.g. `my-blog` | `PRESSDRAFT_MY_BLOG_SITE`, `_USER`, `_PASSWORD` |
+   | Main site: address | yes | your site, e.g. `https://blog.example.org`; the password is sent to this address only |
+   | Main site: account for the upload | yes | user name of the account from step 1 |
+   | Main site: application password | yes | from step 2; stored as a secret |
+   | Main site: author of new drafts | no | slug of an existing WordPress user who should be the author |
+   | Test site: address, account, application password, author | no | the same for a test site |
 
-   The names line up like this: the settings of the plugin always belong to the targets called `production` and `test`.
-   For more sites, or other names, set the variables before you start Claude Code. A filled-in setting wins over a
-   variable. The address of the site is there for your safety: the password is sent to that site and to no other. It may
-   stay empty only for a site on this computer.
+   **Which target gets which fields.** The address decides, not the name of the target: the main fields belong to every
+   target in your profile whose address is the main site, so a target may be called `production`, `produkce` or
+   `blog`. The test fields belong to the target at the test address or, when that field is empty, to a target marked
+   as a test site on this computer. If your profile has more sites than these two, set the variables
+   `PRESSDRAFT_<TARGET>_SITE`, `_USER`, `_PASSWORD` and `_AUTHOR` for each of the others before you start Claude Code,
+   e.g. `PRESSDRAFT_MY_BLOG_USER` for the target `my-blog`.
+
+   **The author** comes from the plugin settings, else from the variable `PRESSDRAFT_<TARGET>_AUTHOR`, else from
+   `author` of the target in the profile. A plan names the author; it refuses a user that does not exist on the site.
 4. Start Claude Code **in the folder of your project** and say, for example, "Set up my WordPress site with pressdraft".
-   The setup reads the categories, tags, authors and blocks of the site and writes three files: the profile
-   `pressdraft.config.json`, a style guide and anonymization rules. Fill in the last two before the first article.
+   The setup reads the categories, tags, authors and blocks of the site, says what the role of the account means for the
+   author, and writes three files: the profile `pressdraft.config.json`, a style guide and anonymization rules. Fill in
+   the last two before the first article.
 
 ## Write an article
 
@@ -113,7 +136,7 @@ Keep the anonymization rules and your source material out of git once they conta
   before a tool runs. Do not switch that prompt off for `upload_draft` and `edit_block`.
 - The edit of a block in a published post is public at once.
 - The scan for private data knows only what its rules describe, and **it does not look into images**.
-- WordPress filters the HTML of an Author. The blocks of this tool get through, with one known exception: a label of a tab
+- WordPress filters the HTML of an Author (an Editor on a single site is not filtered). The blocks of this tool get through, with one known exception: a label of a tab
   with angle brackets, e.g. `List<T>`, loses them in the settings of the block. Every upload compares the result and
   reports what was stored differently. More important: **when an Author edits one block, WordPress filters the whole
   post**, so an iframe or a script that an administrator put into another block gets lost. The plan warns about it; let an

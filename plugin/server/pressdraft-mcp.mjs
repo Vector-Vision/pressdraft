@@ -17253,6 +17253,7 @@ var cs = {
   "plan.edited": "V příspěvku {id} je korektura ve WordPressu ({at}). To není chyba a tato verze platí; nic nebylo nahráno. Chcete-li pokračovat v článku, nejdřív do něj korekturu převezměte; rozdíly ukazuje plán.",
   "plan.published": "Příspěvek {id} je zveřejněný ({status}) a nepřepisuje se; nic nebylo nahráno. Upravujte jednotlivé bloky.",
   "plan.featured-missing": "Náhledový obrázek, médium {id}, na webu není; náhled se nenastaví.",
+  "plan.author-skipped": "Tento účet nesmí nastavit autorem jiného uživatele (role Redaktor). Koncept bude od přihlášeného uživatele; autora {name} nastavte ve WordPressu.",
   "upload.filtered": "WordPress uložil některé bloky jinak, než jsou v článku (počet: {count}), protože HTML tohoto účtu filtruje nebo ho mění plugin. Koncept si prohlédněte.",
   "block.action": "Neznámá akce „{action}“; použijte replace nebo insert-after.",
   "block.choose": "Uveďte, který blok změnit: buď text, který obsahuje, nebo jeho číslo.",
@@ -17298,7 +17299,8 @@ var cs = {
   "detail.id": "id {id}",
   "detail.user": "uživatel {id}",
   "detail.user-coauthor": "uživatel {id}, term Co-Authors {term}",
-  "detail.author-role": "role přihlášeného uživatele to nedovoluje; autora nastavte ve WordPressu",
+  "detail.author-role": "role přihlášeného uživatele to nedovoluje",
+  "detail.author-self": "přihlášený uživatel",
   "detail.image-gone": "ve WordPressu už není",
   "detail.image-changed": "soubor se změnil",
   "detail.image-new": "nový",
@@ -17364,14 +17366,18 @@ var cs = {
   "setup.yes-no": "a/n",
   "setup.answer-invalid": "Takhle odpovědět nejde; zkuste to znovu.",
   "setup.rest-found": "REST API WordPressu nalezeno: {path}",
-  "setup.password-how": "Nástroj se přihlašuje heslem aplikace. Přihlašovací heslo nefunguje a není potřeba.\n  1. Přihlaste se do WordPressu jako uživatel, který bude koncepty zapisovat. Stačí role Redaktor; nepoužívejte administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, např. „pressdraft“, a heslo přidejte.\n  3. Nastavte dvě proměnné prostředí níže. Průvodce heslo nikdy neuloží do souboru.",
+  "setup.password-how": "Nástroj se přihlašuje heslem aplikace. Přihlašovací heslo nefunguje a není potřeba.\n  1. Přihlaste se do WordPressu jako uživatel, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autora pak ale nastavíte ve WordPressu. Nepoužívejte administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, např. „pressdraft“, a heslo přidejte.\n  3. Nastavte dvě proměnné prostředí níže. Průvodce heslo nikdy neuloží do souboru.",
   "setup.password-variables": 'PowerShell:\n  $env:{user} = "uzivatel"\n  $env:{password} = Read-Host -MaskInput "Heslo aplikace"\nbash nebo zsh:\n  export {user}="uzivatel"\n  read -rs {password} && export {password}',
   "setup.password-again": "Potom spusťte nastavení znovu ve stejném terminálu:\n  {command}",
   "setup.signed-in": "Přihlášeno jako {user} ({roles}).",
-  "setup.role-insufficient": "Účet {user} nemůže vytvářet příspěvky nebo nahrávat obrázky. Použijte účet s rolí Redaktor.",
-  "setup.role-strong": "Tento účet smí víc, než nástroj potřebuje. Role Redaktor stačí a je bezpečnější.",
+  "setup.role-insufficient": "Účet {user} nemůže vytvářet příspěvky nebo nahrávat obrázky. Použijte účet s rolí Redaktor nebo Šéfredaktor.",
+  "setup.role-strong": "Tento účet smí upravovat příspěvky jiných (role Šéfredaktor nebo vyšší), takže nástroj umí nastavit autorem nových konceptů jiného uživatele. Když to nepotřebujete, je bezpečnější role Redaktor.",
+  "setup.role-author": "Tento účet smí upravovat jen vlastní příspěvky (role Redaktor). To je bezpečnější volba: koncepty budou od tohoto účtu a jiného autora nastavíte ve WordPressu.",
   "setup.role-filtered": "WordPress filtruje HTML tohoto účtu. Bloky tohoto nástroje projdou; po každém nahrání nástroj ohlásí bloky, které WordPress uložil jinak.",
   "setup.author-unknown": "Web nemá autora „{slug}“. Má: {authors}.",
+  "setup.author-setting": "Autor nových konceptů podle nastavení: {slug}.",
+  "setup.author-setting-unknown": "Web nemá autora „{slug}“, kterého uvádí nastavení. Má: {authors}. Plány ho odmítnou, dokud nastavení neopravíte.",
+  "setup.author-setting-skipped": "Autora „{slug}“ z nastavení tento účet nastavit nemůže (role Redaktor). Plány ho přeskočí s upozorněním; autora nastavte ve WordPressu, nebo použijte účet s rolí Šéfredaktor.",
   "setup.terms": "Načteno: kategorie {categories}, štítky {tags}, autoři {authors}.",
   "setup.blocks-all": "Web má všechny bloky, které převod používá.",
   "setup.blocks-missing": "Web nemá tyto bloky: {blocks}. Převod nahradí, co jde.",
@@ -17394,7 +17400,7 @@ var cs = {
   "mcp.arguments": "Chybné parametry nástroje {tool}:\n{problems}",
   "mcp.unknown-tool": "Nástroj {tool} neexistuje.",
   "mcp.plugin-folder": "Složka projektu {folder} je složka pluginu. Spusťte Claude Code ve složce svého projektu.",
-  "mcp.credentials": "Chybí přihlašovací údaje k cíli „{target}“. Nic se nezapsalo.\n  1. Přihlaste se do WordPressu jako uživatel, který bude koncepty zapisovat. Stačí role Redaktor; nepoužívejte administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, třeba „pressdraft“, a přidejte ho. Přihlašovací heslo nefunguje.\n  3. U cílů „production“ a „test“ spusťte /plugin configure pressdraft a vyplňte pole daného cíle. U jiného cíle nastavte proměnné prostředí {user}, {password} a {site}.\n  4. Restartujte Claude Code a spusťte nastavení znovu.",
+  "mcp.credentials": "Chybí přihlašovací údaje k cíli „{target}“ ({url}). Nic se nezapsalo.\n  1. Ve WordPressu použijte účet, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autor se pak nastavuje ve WordPressu. Ne administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, třeba „pressdraft“, a přidejte ho. Přihlašovací heslo nefunguje.\n  3. Spusťte /plugin configure pressdraft@pressdraft. Pole hlavního webu patří k cíli s touto adresou; testovací pole k cíli na testovací adrese, nebo, když je prázdná, k testovacímu webu na tomto počítači. U jiného webu nastavte proměnné prostředí {user}, {password} a {site}.\n  4. Restartujte Claude Code a spusťte nastavení znovu.",
   "next.several": "Udělejte všechno z toho:\n{steps}",
   "next.error-edited": "Není to selhání: koncept byl upraven ve WordPressu a ta verze platí. Nic se nenahrálo. Rozdíly ukáže plan_upload; do článku je převezměte, jen když o to uživatel požádá.",
   "next.error-published": "Nic se nenahrálo. Když o to uživatel požádá, měňte jednotlivé bloky přes edit_block.",
@@ -17419,8 +17425,8 @@ var cs = {
   "next.error": "Nic dalšího se nestalo. Řekněte uživateli důvod; nic neobcházejte.",
   "next.error-arguments": "Opravte parametry. Co nástroj neuvádí, to neexistuje.",
   "next.error-article": "Opravte článek, nebo chyby nahlaste uživateli.",
-  "next.error-credentials": "Požádejte uživatele, aby spustil /plugin configure pressdraft, vyplnil web, uživatele a heslo aplikace tohoto cíle a restartoval Claude Code. Heslo nikdy nechtějte v konverzaci.",
-  "next.error-site": "Heslo se neodeslalo. Zeptejte se uživatele, jestli je adresa v profilu správná. Web, ke kterému heslo patří, nastaví přes /plugin configure pressdraft a restartuje Claude Code. Ani jednu adresu neměňte sami.",
+  "next.error-credentials": "Požádejte uživatele, aby přes /plugin configure pressdraft@pressdraft vyplnil web, uživatele a heslo aplikace (hlavní web, nebo testovací), případně nastavil proměnné prostředí tohoto cíle, a restartoval Claude Code. Heslo nikdy nechtějte v konverzaci.",
+  "next.error-site": "Heslo se neodeslalo. Zeptejte se uživatele, jestli je adresa v profilu správná. Web, ke kterému heslo patří, nastaví přes /plugin configure pressdraft@pressdraft a restartuje Claude Code. Ani jednu adresu neměňte sami.",
   "next.error-plan": "Nic se nezapsalo. Udělejte nový plán, ukažte ho uživateli a počkejte na nový souhlas.",
   "next.error-profile": "Projekt není nastavený. Nabídněte uživateli nástroj setup.",
   "next.error-profile-invalid": "Řekněte uživateli, co je v profilu špatně. Opravte to, jen když souhlasí; chyba je popsaná výše.",
@@ -17572,6 +17578,7 @@ var en = {
   "plan.edited": "Post {id} was edited in WordPress ({at}). This is fine and that version counts; nothing was uploaded. To go on with the article, take the edit over into it first; the plan shows the differences.",
   "plan.published": "Post {id} is published ({status}) and is not overwritten; nothing was uploaded. Edit single blocks instead.",
   "plan.featured-missing": "The featured image, media {id}, does not exist on the site; the featured image will not be set.",
+  "plan.author-skipped": "This account may not make another user the author (role Author). The draft will be by the signed-in user; set the author {name} in WordPress.",
   "upload.filtered": "WordPress stored {count} block(s) differently from the article, because it filters the HTML of this account or a plugin changes it. Look at the draft.",
   // --- edit of one block ---
   "block.action": 'Unknown action "{action}"; use replace or insert-after.',
@@ -17619,7 +17626,8 @@ var en = {
   "detail.id": "id {id}",
   "detail.user": "user {id}",
   "detail.user-coauthor": "user {id}, Co-Authors term {term}",
-  "detail.author-role": "the role of the signed-in user does not allow it; set the author in WordPress",
+  "detail.author-role": "the role of the signed-in user does not allow it",
+  "detail.author-self": "the signed-in user",
   "detail.image-gone": "no longer in WordPress",
   "detail.image-changed": "the file changed",
   "detail.image-new": "new",
@@ -17687,14 +17695,18 @@ var en = {
   "setup.yes-no": "y/n",
   "setup.answer-invalid": "This answer is not possible; try again.",
   "setup.rest-found": "Found the WordPress REST API: {path}",
-  "setup.password-how": 'The tool signs in with an application password. The login password does not work and is not needed.\n  1. Sign in to WordPress as the user who will write the drafts. The role Author is enough; do not use an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it.\n  3. Set the two environment variables below. The wizard never saves the password to a file.',
+  "setup.password-how": 'The tool signs in with an application password. The login password does not work and is not needed.\n  1. Sign in to WordPress as the user who will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then you set the author in WordPress. Do not use an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it.\n  3. Set the two environment variables below. The wizard never saves the password to a file.',
   "setup.password-variables": 'PowerShell:\n  $env:{user} = "user-name"\n  $env:{password} = Read-Host -MaskInput "Application password"\nbash or zsh:\n  export {user}="user-name"\n  read -rs {password} && export {password}',
   "setup.password-again": "Then run the setup again in the same terminal:\n  {command}",
   "setup.signed-in": "Signed in as {user} ({roles}).",
-  "setup.role-insufficient": "The account {user} cannot create posts or upload images. Use an account with the role Author.",
-  "setup.role-strong": "This account may do more than the tool needs. The role Author is enough and safer.",
+  "setup.role-insufficient": "The account {user} cannot create posts or upload images. Use an account with the role Author or Editor.",
+  "setup.role-strong": "This account may edit the posts of others (role Editor or higher), so the tool can make another user the author of new drafts. If you do not need that, the role Author is safer.",
+  "setup.role-author": "This account can edit only its own posts (role Author). That is the safer choice: the drafts are by this account, and another author is set in WordPress.",
   "setup.role-filtered": "WordPress filters the HTML of this account. The blocks of this tool get through; after each upload it reports any block that WordPress stored differently.",
   "setup.author-unknown": 'The site has no author "{slug}". It has: {authors}.',
+  "setup.author-setting": "Author of new drafts, from the settings: {slug}.",
+  "setup.author-setting-unknown": 'The site has no author "{slug}", which the settings name. It has: {authors}. Plans refuse it until the setting is corrected.',
+  "setup.author-setting-skipped": 'The author "{slug}" from the settings cannot be set with this account (role Author). Plans skip it with a warning; set the author in WordPress, or use an account with the role Editor.',
   "setup.terms": "Read categories: {categories}, tags: {tags}, authors: {authors}.",
   "setup.blocks-all": "The site has all blocks the converter uses.",
   "setup.blocks-missing": "The site does not have these blocks: {blocks}. The converter replaces what it can.",
@@ -17719,7 +17731,7 @@ var en = {
   "mcp.arguments": "Wrong arguments of {tool}:\n{problems}",
   "mcp.unknown-tool": "There is no tool {tool}.",
   "mcp.plugin-folder": "The project folder {folder} is the folder of the plugin. Start Claude Code in the folder of your project.",
-  "mcp.credentials": 'The credentials of the target "{target}" are missing. Nothing was written.\n  1. Sign in to WordPress as the user who will write the drafts. The role Author is enough; do not use an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it. The login password does not work.\n  3. For the targets "production" and "test", run /plugin configure pressdraft and fill in the fields of that target. For another target, set the environment variables {user}, {password} and {site}.\n  4. Restart Claude Code and run the setup again.',
+  "mcp.credentials": 'The credentials of the target "{target}" ({url}) are missing. Nothing was written.\n  1. In WordPress, use the account that will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then the author is set in WordPress. Not an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it. The login password does not work.\n  3. Run /plugin configure pressdraft@pressdraft. The fields of the main site belong to the target with that address; the test fields to the target at the test address, or, with that empty, to a test site on this computer. For any other site, set the environment variables {user}, {password} and {site}.\n  4. Restart Claude Code and run the setup again.',
   "next.several": "Do all of this:\n{steps}",
   "next.error-edited": "This is not a failure: the draft was edited in WordPress and that version counts. Nothing was uploaded. Call plan_upload to see the differences; take them into the article only when the user asks for it.",
   "next.error-published": "Nothing was uploaded. Change single blocks with edit_block, when the user asks for it.",
@@ -17744,8 +17756,8 @@ var en = {
   "next.error": "Nothing more was done. Tell the user the reason; do not work around it.",
   "next.error-arguments": "Correct the arguments. Parameters that the tool does not list do not exist.",
   "next.error-article": "Fix the article, or report the problems to the user.",
-  "next.error-credentials": "Ask the user to run /plugin configure pressdraft, fill in the site, user and application password of this target, and restart Claude Code. Never ask for the password in the conversation.",
-  "next.error-site": "The password was not sent. Ask the user whether the address in the profile is right. They set the site of the password with /plugin configure pressdraft and restart Claude Code. Do not change either address on your own.",
+  "next.error-credentials": "Ask the user to fill in the site, user and application password with /plugin configure pressdraft@pressdraft (the main site, or the test site), or to set the environment variables of this target, and to restart Claude Code. Never ask for the password in the conversation.",
+  "next.error-site": "The password was not sent. Ask the user whether the address in the profile is right. They set the site of the password with /plugin configure pressdraft@pressdraft and restart Claude Code. Do not change either address on your own.",
   "next.error-plan": "Nothing was written. Make a new plan, show it to the user and wait for a new approval.",
   "next.error-profile": "The project is not set up. Offer the user the tool setup.",
   "next.error-profile-invalid": "Tell the user what is wrong with the profile. Correct it only when they agree; the problem is named above.",
@@ -18579,6 +18591,8 @@ function credentialVariables(target2) {
   const prefix = `PRESSDRAFT_${target2.toUpperCase().replaceAll("-", "_")}`;
   return { user: `${prefix}_USER`, password: `${prefix}_PASSWORD` };
 }
+var authorVariable = (target2) => credentialVariables(target2).user.replace(/USER$/, "AUTHOR");
+var sameSite = (first, second) => address(first) === address(second);
 var siteVariable = (target2) => credentialVariables(target2).user.replace(/USER$/, "SITE");
 function assertCredentialSite(target2, url, env2 = process.env, required2 = false) {
   const variable = siteVariable(target2);
@@ -19009,10 +19023,11 @@ function checkTargets({ targets }) {
 }
 async function openTarget(loaded, name, options = {}) {
   const [chosen, site] = chooseTarget(loaded.profile, name);
+  const author = (options.env ?? process.env)[authorVariable(chosen)]?.trim() || site.author;
   return {
     name: chosen,
     client: siteClient(chosen, site, options),
-    ...site.author && { author: site.author },
+    ...author && { author },
     ...site.approver && { approver: site.approver },
     ...site.featuredImages && { featuredImages: site.featuredImages },
     ...await checkOptions(loaded, chosen)
@@ -19870,7 +19885,8 @@ async function preparePlan(target2, folder, options) {
     }
   }
   const author = await findAuthor(target2);
-  if (author) add(author.id === void 0 ? "skip" : "use", message("item.author", { name: author.name }), author.detail);
+  if (author) add(author.skipped ? "skip" : "use", message("item.author", { name: author.name }), author.detail);
+  if (author?.skipped) warnings.push(message("plan.author-skipped", { name: author.name }));
   const uploads = [];
   const resolveImage = async (image) => {
     const known = state.media.get(image.path);
@@ -20036,12 +20052,12 @@ function automaticImage(target2, article2) {
 async function findAuthor({ client, author: slug }) {
   if (!slug) return void 0;
   const me = await currentUser(client);
-  if (me.slug === slug) return void 0;
-  if (me.capabilities?.["edit_others_posts"] !== true) {
-    return { name: slug, detail: message("detail.author-role") };
-  }
+  if (me.slug === slug) return { name: me.name, detail: message("detail.author-self") };
   const author = (await listAuthors(client)).find((user) => user.slug === slug);
   if (!author) throw new WorkflowError("author-missing", message("term.author-missing", { slug }));
+  if (me.capabilities?.["edit_others_posts"] !== true) {
+    return { name: author.name, skipped: true, detail: message("detail.author-role") };
+  }
   const term = await findCoauthorTerm(client, slug);
   const { id: id2, name } = author;
   if (term === void 0) return { name, id: id2, detail: message("detail.user", { id: id2 }) };
@@ -20446,6 +20462,7 @@ var Setup = class {
     this.tell(message("setup.terms", count));
     this.reportBlocks(capabilities.blocks, unknownBlocks);
     setOrDelete(site, "author", await this.askAuthor(account, site));
+    this.reportAuthorSetting(name, account, cache.authors);
     const nobody = localize(message("approver.default"), this.language);
     const approver = await this.question("approver", message("setup.ask-approver"), site.approver ?? nobody);
     setOrDelete(site, "approver", approver === nobody ? "" : approver);
@@ -20571,12 +20588,21 @@ var Setup = class {
     this.tell(message("setup.password-again", { command: command.join(" ") }));
     return void 0;
   }
+  /** The author from the environment (in the plugin: its settings) wins over the profile; say what will happen. */
+  reportAuthorSetting(name, { user, can }, authors) {
+    const slug = (this.options.env ?? process.env)[authorVariable(name)]?.trim();
+    if (!slug) return;
+    const slugs = authors.map((author) => author.slug);
+    if (!slugs.includes(slug)) this.tell(message("setup.author-setting-unknown", { slug, authors: slugs }));
+    else if (slug !== user.slug && !can.editOthersPosts) this.tell(message("setup.author-setting-skipped", { slug }));
+    else this.tell(message("setup.author-setting", { slug }));
+  }
   reportAccount({ user, can }) {
     this.tell(message("setup.signed-in", { user: user.name, roles: user.roles }));
     if (!can.createPosts || !can.uploadMedia) {
       throw new WorkflowError("role-insufficient", message("setup.role-insufficient", { user: user.slug }));
     }
-    if (can.editOthersPosts || can.manageCategories) this.tell(message("setup.role-strong"));
+    this.tell(message(can.editOthersPosts || can.manageCategories ? "setup.role-strong" : "setup.role-author"));
     if (!can.unfilteredHtml) this.tell(message("setup.role-filtered"));
   }
   reportBlocks(blocks, reason) {
@@ -20586,16 +20612,16 @@ var Setup = class {
   }
   async writeFiles(file, old, name, site) {
     const templates = TEMPLATES[this.language];
-    const { targets = {}, ...settings } = old ?? { callouts: templates.callouts };
-    const styleguide = settings.styleguide ?? "styleguide.md";
-    const anonymization2 = settings.anonymization ?? "anonymization.json";
+    const { targets = {}, ...settings2 } = old ?? { callouts: templates.callouts };
+    const styleguide = settings2.styleguide ?? "styleguide.md";
+    const anonymization2 = settings2.anonymization ?? "anonymization.json";
     await this.writeNew(path8.resolve(this.folder, styleguide), templates.styleguide);
     await this.writeNew(path8.resolve(this.folder, anonymization2), templates.anonymization);
     this.tell(message("setup.keep-private", { file: anonymization2 }));
     const loaded = {
       file,
       legacy: false,
-      profile: { ...settings, language: this.language, styleguide, anonymization: anonymization2, targets: { ...targets, [name]: site } }
+      profile: { ...settings2, language: this.language, styleguide, anonymization: anonymization2, targets: { ...targets, [name]: site } }
     };
     await saveProfile(loaded);
     this.tell(message("setup.file-written", { file }));
@@ -20761,6 +20787,38 @@ function chooseBlock(pieces, { find, block: block2 }) {
   return matches[0];
 }
 
+// src/mcp/settings.ts
+var FIELDS2 = { site: "SITE", user: "USER", password: "PASSWORD", author: "AUTHOR" };
+function readPluginSettings(env2) {
+  const read = (kind) => {
+    const result = {};
+    for (const [field, suffix] of Object.entries(FIELDS2)) {
+      const value = env2[`PRESSDRAFT_OPTION_${kind}_${suffix}`]?.trim();
+      if (value && !value.startsWith("${")) result[field] = value;
+    }
+    return result;
+  };
+  return { main: read("MAIN"), test: read("TEST") };
+}
+function settingsFor(settings2, site) {
+  if (!site) return void 0;
+  const { main, test } = settings2;
+  if (main.site && sameSite(main.site, site.url)) return main;
+  if (test.site ? sameSite(test.site, site.url) : site.test === true && isLocal(site.url)) return test;
+  return void 0;
+}
+function withSettings(env2, target2, fields) {
+  if (!fields || !/^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/.test(target2)) return env2;
+  const { user, password } = credentialVariables(target2);
+  const names = { site: siteVariable(target2), user, password, author: authorVariable(target2) };
+  const result = { ...env2 };
+  for (const [field, name] of Object.entries(names)) {
+    const value = fields[field];
+    if (value) result[name] = value;
+  }
+  return result;
+}
+
 // src/mcp/tools.ts
 var article = { type: "string", description: "Name of the folder of the article, from list_articles. Not a path." };
 var target = { type: "string", description: "Target from the profile, e.g. test or production. May be left out when there is only one." };
@@ -20778,14 +20836,14 @@ var TOOLS = [
     description: "Connects a WordPress site: checks the account, reads categories, tags, authors and blocks, and writes pressdraft.config.json with neutral templates of the style guide and the anonymization rules into the project. Existing files are kept. Without credentials it returns instructions for the user. Run it again to refresh the profile. On a test site it can create a test draft.",
     inputSchema: input(
       {
-        target: { type: "string", description: 'Short name of the site. The fields of the plugin settings belong to "production" and "test".' },
+        target: { type: "string", description: "Short name of the site, e.g. production or test. The plugin settings of the main site belong to the target with that address, whatever its name." },
         url: { type: "string", description: "Address of the site, from the user. Not needed for a target that is in the profile." },
         language: { type: "string", enum: LANGUAGES, description: "Language of messages; en by default." },
         test: {
           type: "boolean",
           description: "Whether it is a test site. Only when the user says so; by default only an address of this computer is one."
         },
-        author: { type: "string", description: "Slug of the author of new posts, when it is not the signed-in user." },
+        author: { type: "string", description: "Slug of the author of new posts for the profile. An author in the plugin settings wins over it." },
         approver: { type: "string", description: "Who approves the plans, as the messages should call them." },
         draft: { type: "boolean", description: "Whether to create a draft with every kind of block; test sites only." }
       },
@@ -20940,8 +20998,23 @@ var Run = class {
   }
   async site() {
     const loaded = await this.profile();
-    const opened = await openTarget(loaded, this.text("target"), this.context);
+    const name = this.targetName(loaded);
+    const opened = await openTarget(loaded, name, this.contextFor(name, this.targetOf(loaded, name)));
     return { loaded, site: loaded.profile.targets[opened.name], target: opened };
+  }
+  /** The target named in the arguments, or the only one of the profile. */
+  targetName({ profile }) {
+    const names = Object.keys(profile.targets);
+    return this.text("target") ?? (names.length === 1 ? names[0] : void 0);
+  }
+  targetOf({ profile }, name) {
+    return name !== void 0 && Object.hasOwn(profile.targets, name) ? profile.targets[name] : void 0;
+  }
+  /** The context of one target: its plugin settings become its variables. */
+  contextFor(name, site) {
+    const { settings: settings2, env: env2 = process.env } = this.context;
+    if (!settings2 || name === void 0) return this.context;
+    return { ...this.context, env: withSettings(env2, name, settingsFor(settings2, site)) };
   }
   folder({ profile }) {
     return findArticle(this.context.project, this.text("article") ?? "", profile.folders);
@@ -20956,16 +21029,19 @@ var Run = class {
     });
     const language = LANGUAGES.find((item) => item === this.args["language"]);
     if (language) this.language = language;
-    const known = old && Object.hasOwn(old.profile.targets, name) ? old.profile.targets[name]?.url : void 0;
-    const url = this.text("url") ?? known ?? this.context.env?.[site]?.trim();
+    const known = old && Object.hasOwn(old.profile.targets, name) ? old.profile.targets[name] : void 0;
+    const { main = {}, test = {} } = this.context.settings ?? {};
+    const isTest = this.args["test"] === true || this.args["test"] === void 0 && known?.test === true;
+    const url = this.text("url") ?? known?.url ?? this.context.env?.[site]?.trim() ?? (isTest ? test.site : main.site);
+    const context = this.contextFor(name, url === void 0 ? void 0 : { url, test: isTest || this.args["test"] === void 0 && isLocal(url) });
     const answers = Object.fromEntries(Object.entries(this.args).filter(([, value]) => value !== ""));
     const said = [];
     const result = await setUp({
-      ...this.context,
+      ...context,
       folder: this.context.project,
       answers: { ...answers, ...url && { url } },
       acceptDefaults: true,
-      credentialsHelp: () => message("mcp.credentials", { target: name, ...variables, site }),
+      credentialsHelp: () => message("mcp.credentials", { target: name, url: url ?? "", ...variables, site }),
       dialog: { tell: (line) => said.push(line), ask: () => Promise.resolve(void 0) }
     });
     const draft = result.status === "done" ? result.testDraft : void 0;
@@ -20997,7 +21073,7 @@ var Run = class {
     const name = this.text("target") ?? (names.length === 1 ? names[0] : void 0);
     let { known } = await checkOptions(loaded, name);
     if (!known || this.args["refresh"] === true) {
-      ({ loaded } = await refreshTarget(loaded, name, this.context));
+      ({ loaded } = await refreshTarget(loaded, name, this.contextFor(name, this.targetOf(loaded, name))));
       if (!loaded.legacy) await saveProfile(loaded);
       ({ known } = await checkOptions(loaded, name));
     }
@@ -21187,21 +21263,13 @@ function createServer(context, version2) {
   });
   return server2;
 }
-var OPTION = /^PRESSDRAFT_OPTION_(.+)$/;
-function withPluginOptions(env2) {
-  const result = { ...env2 };
-  for (const [name, value] of Object.entries(env2)) {
-    const option = OPTION.exec(name)?.[1];
-    if (option && value && !value.startsWith("${")) result[`PRESSDRAFT_${option}`] = value;
-  }
-  return result;
-}
 
 // src/mcp/main.ts
 var { values } = parseArgs({ options: { project: { type: "string" } } });
-var env = withPluginOptions(process.env);
+var env = process.env;
+var settings = readPluginSettings(env);
 var project = path10.resolve(values.project ?? (env["CLAUDE_PROJECT_DIR"] || process.cwd()));
 var seconds = Number(env["PRESSDRAFT_TIMEOUT_SECONDS"]);
-var server = createServer({ project, env, requireSite: true, ...seconds > 0 && { timeoutMs: seconds * 1e3 } }, "0.1.0");
+var server = createServer({ project, env, settings, requireSite: true, ...seconds > 0 && { timeoutMs: seconds * 1e3 } }, "0.2.0");
 await server.connect(new StdioServerTransport());
-console.error(`pressdraft ${"0.1.0"}, project ${project}`);
+console.error(`pressdraft ${"0.2.0"}, project ${project}`);

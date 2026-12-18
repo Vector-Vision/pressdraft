@@ -7,7 +7,7 @@ import type { Language, Message } from '../messages/message.js';
 import { detectBlocks } from '../wp/block-types.js';
 import { isLocal, WpClient } from '../wp/client.js';
 import type { RestPath, WpClientOptions } from '../wp/client.js';
-import { assertCredentialSite, credentialsFromEnv, credentialVariables } from '../wp/credentials.js';
+import { assertCredentialSite, authorVariable, credentialsFromEnv, credentialVariables } from '../wp/credentials.js';
 import type { Environment } from '../wp/credentials.js';
 import { WpError } from '../wp/errors.js';
 import { listAuthors, listCategories, listTags } from '../wp/taxonomies.js';
@@ -135,10 +135,12 @@ export interface OpenTargetOptions extends Pick<WpClientOptions, 'fetch' | 'time
  */
 export async function openTarget(loaded: LoadedProfile, name?: string, options: OpenTargetOptions = {}): Promise<Target> {
   const [chosen, site] = chooseTarget(loaded.profile, name);
+  // The plugin settings arrive in this variable, and win over the profile.
+  const author = (options.env ?? process.env)[authorVariable(chosen)]?.trim() || site.author;
   return {
     name: chosen,
     client: siteClient(chosen, site, options),
-    ...(site.author && { author: site.author }),
+    ...(author && { author }),
     ...(site.approver && { approver: site.approver }),
     ...(site.featuredImages && { featuredImages: site.featuredImages }),
     ...(await checkOptions(loaded, chosen)),

@@ -69,7 +69,7 @@ describe('the setup', () => {
     assert.match(output(), /Signed in as Writer/);
     assert.match(output(), /does not have these blocks: core\/tabs, core\/tab-list/);
     assert.match(output(), /WordPress filters the HTML of this account/);
-    assert.doesNotMatch(output(), /may do more than the tool needs/);
+    assert.doesNotMatch(output(), /may edit the posts of others/);
     assert.deepEqual(wordpress.writes, []);
   });
 
@@ -102,7 +102,7 @@ describe('the setup', () => {
     wordpress.capabilities['unfiltered_html'] = true;
     await run(['', 'nobody', 'eva', 'the editor-in-chief'], { url: SITE, target: 'garden', test: false });
     assert.match(output(), /no author "nobody"\. It has: eva, writer/);
-    assert.match(output(), /may do more than the tool needs/);
+    assert.match(output(), /may edit the posts of others/);
     assert.doesNotMatch(output(), /filters the HTML/);
     const site = (await loadProfile(folder)).profile.targets['garden'];
     assert.deepEqual([site?.author, site?.approver, site?.test], ['eva', 'the editor-in-chief', false]);

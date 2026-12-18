@@ -9,7 +9,7 @@ import type { LoadedProfile, OpenTargetOptions, Profile, TargetProfile } from '.
 import { WpClient } from '../wp/client.js';
 import { whoami } from '../wp/connection.js';
 import type { Connection } from '../wp/connection.js';
-import { credentialVariables } from '../wp/credentials.js';
+import { authorVariable, credentialVariables } from '../wp/credentials.js';
 import { WpError } from '../wp/errors.js';
 import { DEFAULT_FOLDERS } from '../workflow/articles.js';
 import { describePlan, describeUpload } from '../workflow/describe.js';
@@ -112,6 +112,7 @@ class Setup {
     this.reportBlocks(capabilities.blocks, unknownBlocks);
 
     setOrDelete(site, 'author', await this.askAuthor(account, site));
+    this.reportAuthorSetting(name, account, cache.authors);
     const nobody = localize(message('approver.default'), this.language);
     const approver = await this.question('approver', message('setup.ask-approver'), site.approver ?? nobody);
     setOrDelete(site, 'approver', approver === nobody ? '' : approver);
@@ -251,12 +252,22 @@ class Setup {
     return undefined;
   }
 
+  /** The author from the environment (in the plugin: its settings) wins over the profile; say what will happen. */
+  private reportAuthorSetting(name: string, { user, can }: Connection, authors: readonly { slug: string }[]): void {
+    const slug = (this.options.env ?? process.env)[authorVariable(name)]?.trim();
+    if (!slug) return;
+    const slugs = authors.map((author) => author.slug);
+    if (!slugs.includes(slug)) this.tell(message('setup.author-setting-unknown', { slug, authors: slugs }));
+    else if (slug !== user.slug && !can.editOthersPosts) this.tell(message('setup.author-setting-skipped', { slug }));
+    else this.tell(message('setup.author-setting', { slug }));
+  }
+
   private reportAccount({ user, can }: Connection): void {
     this.tell(message('setup.signed-in', { user: user.name, roles: user.roles }));
     if (!can.createPosts || !can.uploadMedia) {
       throw new WorkflowError('role-insufficient', message('setup.role-insufficient', { user: user.slug }));
     }
-    if (can.editOthersPosts || can.manageCategories) this.tell(message('setup.role-strong'));
+    this.tell(message(can.editOthersPosts || can.manageCategories ? 'setup.role-strong' : 'setup.role-author'));
     if (!can.unfilteredHtml) this.tell(message('setup.role-filtered'));
   }
 
