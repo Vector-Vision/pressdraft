@@ -2,7 +2,7 @@
   "name": "pressdraft",
   "version": "0.1.0",
   "private": true,
-  "description": "Markdown to Gutenberg block converter and WordPress REST client, the core of a draft-only publishing pipeline for WordPress.",
+  "description": "Draft-only publishing pipeline for WordPress: Markdown to Gutenberg blocks, approved plans, and a setup for any site.",
   "license": "MIT",
   "author": "Radek Vlach",
   "type": "module",
@@ -15,14 +15,19 @@
       "default": "./dist/index.js"
     }
   },
+  "bin": {
+    "pressdraft": "dist/cli.js"
+  },
   "files": [
-    "dist"
+    "dist",
+    "schema"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "pretest": "tsc -p tsconfig.test.json",
     "test": "node --test \".test-build/test/**/*.test.js\"",
-    "scan": "node scripts/scan-private.mjs"
+    "scan": "node scripts/scan-private.mjs",
+    "schema": "npm run build && node scripts/write-schema.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

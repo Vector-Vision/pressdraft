@@ -1,3 +1,4 @@
+import { message } from '../messages/message.js';
 import type { RestPath, WpClient } from './client.js';
 import { WpError } from './errors.js';
 import { decodeEntities } from './html.js';
@@ -11,6 +12,8 @@ export interface Connection {
     publishPosts: boolean;
     editOthersPosts: boolean;
     manageCategories: boolean;
+    /** Without it WordPress filters the HTML of posts; this is so for authors, and on multisite for editors too. */
+    unfilteredHtml: boolean;
   };
   restPath: RestPath;
   /** From the generator tag of the home page; many sites hide it. */
@@ -33,7 +36,7 @@ export async function currentUser(client: WpClient): Promise<CurrentUser> {
     _fields: 'id,name,slug,roles,capabilities',
   });
   if (typeof me?.id !== 'number') {
-    throw new WpError('response-invalid', 'GET /wp/v2/users/me: the answer does not describe a user.', { status });
+    throw new WpError('response-invalid', message('wp.not-user', { request: 'GET /wp/v2/users/me' }), { status });
   }
   return me;
 }
@@ -53,6 +56,7 @@ export async function whoami(client: WpClient): Promise<Connection> {
       publishPosts: has('publish_posts'),
       editOthersPosts: has('edit_others_posts'),
       manageCategories: has('manage_categories'),
+      unfilteredHtml: has('unfiltered_html'),
     },
     restPath: await client.restPath(),
     wordpressVersion: await wordpressVersion(client),

@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+import { message } from '../messages/message.js';
+import type { Message } from '../messages/message.js';
+import { decodeEntities } from '../wp/html.js';
 import { WorkflowError } from './errors.js';
 
 /** A top-level block, or text between blocks (`name` is then undefined). */
@@ -20,7 +24,7 @@ export function splitBlocks(content: string): ContentPiece[] {
     const single = match[4] === '/' && !closing;
     const after = match.index + match[0].length;
     if (depth === 0) {
-      if (closing) throw new WorkflowError('content-invalid', 'The post has a closing block mark without an opening one.');
+      if (closing) throw new WorkflowError('content-invalid', message('post.block-closing'));
       if (match.index > end) pieces.push({ name: undefined, text: content.slice(end, match.index) });
       if (single) {
         pieces.push({ name: match[2], text: match[0] });
@@ -40,7 +44,7 @@ export function splitBlocks(content: string): ContentPiece[] {
       depth++;
     }
   }
-  if (depth !== 0) throw new WorkflowError('content-invalid', 'The post has a block that is not closed.');
+  if (depth !== 0) throw new WorkflowError('content-invalid', message('post.block-unclosed'));
   if (end < content.length) pieces.push({ name: undefined, text: content.slice(end) });
   return pieces;
 }
@@ -58,7 +62,7 @@ const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input'
 /**
  * One spelling of the content, only for comparing and never for writing. When WordPress saves a post it changes the
  * notation, not the meaning: the order of attributes, `<hr/>` or `<hr />`, `&#91;` or `&#091;`, the escaping of block
- * attributes, line ends.
+ * attributes (for users whose HTML it filters also `&` as `&amp;` in them), line ends.
  */
 export function comparable(content: string): string {
   return content
@@ -67,7 +71,8 @@ export function comparable(content: string): string {
     .replaceAll('&#91;', '[')
     .replace(BLOCK_JSON, (whole, before: string, json: string, after: string) => {
       try {
-        return before + JSON.stringify(JSON.parse(json)) + after;
+        const decode = (_key: string, value: unknown): unknown => (typeof value === 'string' ? decodeEntities(value) : value);
+        return before + JSON.stringify(JSON.parse(json, decode)) + after;
       } catch {
         return whole;
       }
@@ -86,6 +91,7 @@ export interface BlockDifference {
   kind: 'changed' | 'only-in-wordpress' | 'only-in-article';
   /** Number of the block in WordPress, from 1. Missing for `only-in-article`. */
   block?: number;
+  /** Empty for text that is in no block. */
   type: string;
   /** Excerpts of the text, around the first difference for `changed`. */
   wordpress?: string;
@@ -102,12 +108,44 @@ const MAX_DIFFERENCES = 15;
 const EXCERPT = 90;
 const CONTEXT = 30;
 
+/**
+ * Blocks that WordPress stored differently from what it was sent, e.g. after filtering the HTML of an author:
+ * fingerprint of the block as sent → as stored. Without them such a block would look edited for ever.
+ */
+export type StoredBlocks = ReadonlyMap<string, string>;
+
+const fingerprint = (piece: ContentPiece): string =>
+  createHash('sha256').update(comparable(piece.text)).digest('hex').slice(0, 32).toUpperCase();
+
+/** Pairs the blocks of the sent and the stored content; only possible when their number is the same. */
+export function findStoredBlocks(sent: string, stored: string): Map<string, string> {
+  const pairs = new Map<string, string>();
+  const a = visiblePieces(splitBlocks(sent)).map(fingerprint);
+  const b = visiblePieces(splitBlocks(stored)).map(fingerprint);
+  if (a.length === b.length) {
+    a.forEach((own, index) => {
+      const other = b[index] ?? own;
+      if (own !== other) pairs.set(own, other);
+    });
+  }
+  return pairs;
+}
+
+/** Whether the article says the same as the post. */
+export function sameContent(wordpress: string, article: string, stored: StoredBlocks = new Map()): boolean {
+  if (comparable(wordpress).trim() === comparable(article).trim()) return true;
+  if (stored.size === 0) return false;
+  const a = visiblePieces(splitBlocks(wordpress)).map(fingerprint);
+  const b = visiblePieces(splitBlocks(article)).map(fingerprint);
+  return a.length === b.length && b.every((own, index) => (stored.get(own) ?? own) === a[index]);
+}
+
 /** Compares top-level blocks by their longest common subsequence. */
-export function compareBlocks(wordpress: string, article: string, max = MAX_DIFFERENCES): BlockDifferences {
+export function compareBlocks(wordpress: string, article: string, stored: StoredBlocks = new Map(), max = MAX_DIFFERENCES): BlockDifferences {
   const a = visiblePieces(splitBlocks(wordpress));
   const b = visiblePieces(splitBlocks(article));
-  const textA = a.map((piece) => comparable(piece.text));
-  const textB = b.map((piece) => comparable(piece.text));
+  const textA = a.map(fingerprint);
+  const textB = b.map(fingerprint).map((own) => stored.get(own) ?? own);
   // common[i][j] = length of the longest common subsequence of a[i…] and b[j…]
   const common = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   const at = (i: number, j: number): number => common[i]?.[j] ?? 0;
@@ -135,14 +173,19 @@ export function compareBlocks(wordpress: string, article: string, max = MAX_DIFF
     }
     for (const indexA of gapA) {
       const type = typeOf(a[indexA]);
-      const own = plainText(a[indexA]);
+      let own = plainText(a[indexA]);
       const position = gapB.findIndex((indexB) => typeOf(b[indexB]) === type);
       const partner = position < 0 ? undefined : gapB.splice(position, 1)[0];
       if (partner === undefined) {
         items.push({ kind: 'only-in-wordpress', block: indexA + 1, type, wordpress: excerpt(own) });
         continue;
       }
-      const other = plainText(b[partner]);
+      let other = plainText(b[partner]);
+      if (own === other) {
+        // Only the markup differs.
+        own = comparable(a[indexA]?.text ?? '');
+        other = comparable(b[partner]?.text ?? '');
+      }
       const from = Math.max(0, commonPrefix(own, other) - CONTEXT);
       items.push({ kind: 'changed', block: indexA + 1, type, wordpress: excerpt(own, from), article: excerpt(other, from) });
     }
@@ -152,14 +195,14 @@ export function compareBlocks(wordpress: string, article: string, max = MAX_DIFF
 }
 
 /** One line for people. */
-export function describeDifference(difference: BlockDifference): string {
-  const { kind, block, type, wordpress, article } = difference;
-  if (kind === 'changed') return `changed in WordPress: block ${block} ${type} – WordPress: "${wordpress}" | article: "${article}"`;
-  if (kind === 'only-in-wordpress') return `only in WordPress: block ${block} ${type} – "${wordpress}"`;
-  return `only in article: ${type} – "${article}"`;
+export function describeDifference({ kind, block = 0, type, wordpress = '', article = '' }: BlockDifference): Message {
+  const name = type || message('difference.no-block');
+  if (kind === 'changed') return message('difference.changed', { block, type: name, wordpress, article });
+  if (kind === 'only-in-wordpress') return message('difference.only-in-wordpress', { block, type: name, wordpress });
+  return message('difference.only-in-article', { type: name, article });
 }
 
-const typeOf = (piece: ContentPiece | undefined): string => piece?.name ?? 'text without a block';
+const typeOf = (piece: ContentPiece | undefined): string => piece?.name ?? '';
 
 function plainText(piece: ContentPiece | undefined): string {
   return (piece?.text ?? '')

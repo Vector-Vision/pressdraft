@@ -1,3 +1,5 @@
+import { message } from '../messages/message.js';
+import type { Message, MessageKey } from '../messages/message.js';
 import type { Credentials } from './credentials.js';
 import { WpError } from './errors.js';
 import type { WpErrorDetails } from './errors.js';
@@ -38,6 +40,7 @@ export interface WpResponse<T> {
 }
 
 type Method = 'GET' | 'POST' | 'DELETE';
+type HintKey = Extract<MessageKey, `wp.hint-${string}`>;
 
 interface RawResponse {
   status: number;
@@ -85,7 +88,7 @@ export class WpClient {
     for (let page = 1; ; page++) {
       const response = await this.get<T[]>(route, { ...query, per_page: PER_PAGE, page });
       if (!Array.isArray(response.data)) {
-        throw new WpError('response-invalid', `GET ${route}: expected a list.`, { status: response.status });
+        throw new WpError('response-invalid', message('wp.not-list', { request: `GET ${route}` }), { status: response.status });
       }
       items.push(...response.data);
       // A proxy may drop the header; then only a page that is not full is surely the last one.
@@ -138,27 +141,25 @@ export class WpClient {
   }
 
   async #detectRestPath(): Promise<RestPath> {
-    const answers: string[] = [];
-    let redirect: string | undefined;
+    const answers: Message[] = [];
+    let redirect: Message | undefined;
     for (const restPath of REST_PATHS) {
       const url = this.#routeUrl(restPath, '/', { _fields: 'namespaces' });
       let response: RawResponse;
       try {
-        response = await this.#send('REST API detection', 'GET', url, {}, undefined);
+        response = await this.#send(message('wp.rest-detection'), 'GET', url, {}, undefined);
       } catch (error) {
         if (!(error instanceof WpError && error.code === 'redirect')) throw error;
-        redirect ??= error.message;
-        answers.push(`${restPath}: redirect`);
+        redirect ??= error.text;
+        answers.push(message('wp.rest-redirect', { path: restPath }));
         continue;
       }
       if (isRestIndex(response)) return restPath;
-      answers.push(`${restPath}: HTTP ${response.status}, not a WordPress REST response`);
+      answers.push(message('wp.rest-answer', { path: restPath, status: response.status }));
     }
     throw new WpError(
       redirect ? 'redirect' : 'rest-not-found',
-      redirect ??
-        `No WordPress REST API at ${this.url} (${answers.join('; ')}). ` +
-          'Check the address of the site and whether a security plugin or the hosting blocks the REST API.',
+      redirect ?? message('wp.rest-not-found', { url: this.url, answers }),
     );
   }
 
@@ -174,7 +175,7 @@ export class WpClient {
   }
 
   async #send(
-    label: string,
+    label: string | Message,
     method: Method,
     url: string,
     headers: Record<string, string>,
@@ -196,16 +197,16 @@ export class WpClient {
       text = await response.text();
     } catch (error) {
       if (signal.aborted) {
-        const unsure = method === 'GET' ? '' : ' WordPress may still have carried it out; check before trying again.';
-        throw new WpError('timeout', `${label}: no answer from ${this.url} within ${timeoutMs / 1000} s.${unsure}`);
+        const values = { request: label, url: this.url, seconds: timeoutMs / 1000 };
+        throw new WpError('timeout', method === 'GET' ? message('wp.timeout', values) : message('wp.timeout-write', values));
       }
-      throw new WpError('network', this.#redact(`${label}: cannot reach ${this.url} (${networkReason(error)}).`));
+      const reason = this.#redact(networkReason(error));
+      throw new WpError('network', message('wp.network', { request: label, url: this.url, reason }));
     }
     if (response.status >= 300 && response.status < 400) {
-      const target = redirectTarget(response.headers.get('Location'), url);
-      throw new WpError('redirect', this.#redact(`${label}: ${this.url} redirects to ${target}. Use the final address of the site.`), {
-        status: response.status,
-      });
+      const address = redirectTarget(response.headers.get('Location'), url);
+      const target = address === undefined ? message('wp.redirect-unknown') : this.#redact(address);
+      throw new WpError('redirect', message('wp.redirect', { request: label, url: this.url, target }), { status: response.status });
     }
     return { status: response.status, headers: response.headers, text };
   }
@@ -215,11 +216,8 @@ export class WpClient {
     try {
       return JSON.parse(response.text);
     } catch {
-      throw new WpError(
-        'response-invalid',
-        `${label}: the answer is not valid JSON (HTTP ${response.status}); a plugin may be printing into it.`,
-        { status: response.status },
-      );
+      const { status } = response;
+      throw new WpError('response-invalid', message('wp.not-json', { request: label, status }), { status });
     }
   }
 
@@ -231,39 +229,26 @@ export class WpClient {
       details.wpCode = this.#redact(wp.code);
       details.wpMessage = this.#redact(wp.message);
     }
-    const reason = wp ? `${details.wpCode}: ${plainText(details.wpMessage ?? '')}` : 'no WordPress error in the answer';
-    const build = (code: 'unauthorized' | 'forbidden' | 'not-found' | 'http', hint: string): WpError =>
-      new WpError(code, `${label} failed (HTTP ${status}): ${reason}${hint && ` Hint: ${hint}`}`, details);
+    const reason = wp ? `${details.wpCode}: ${plainText(details.wpMessage ?? '')}` : message('wp.no-reason');
+    const build = (code: 'unauthorized' | 'forbidden' | 'not-found' | 'http', hint?: HintKey): WpError => {
+      const values = { request: label, status, reason };
+      const text = hint ? message('wp.failed-hint', { ...values, hint: message(hint) }) : message('wp.failed', values);
+      return new WpError(code, text, details);
+    };
 
     if (status === 401) return build('unauthorized', this.#unauthorizedHint(wp?.code));
-    if (status === 403) {
-      return build('forbidden', 'the role of the user does not allow this, or a security plugin or firewall blocks it.');
-    }
+    if (status === 403) return build('forbidden', 'wp.hint-forbidden');
     if (status === 404) {
-      if (wp && wp.code !== 'rest_no_route') return build('not-found', '');
-      return build(
-        'not-found',
-        wp
-          ? 'this site has no such REST route; a plugin or a newer WordPress version may be missing.'
-          : 'the answer does not come from WordPress; the REST path of the site may have changed.',
-      );
+      if (wp && wp.code !== 'rest_no_route') return build('not-found');
+      return build('not-found', wp ? 'wp.hint-no-route' : 'wp.hint-not-wordpress');
     }
-    return build('http', '');
+    return build('http');
   }
 
-  #unauthorizedHint(wpCode: string | undefined): string {
-    if (!this.#credentials) return 'this request needs credentials.';
-    const check =
-      'check the user name and the application password (Users > Profile > Application Passwords; ' +
-      'the login password does not work)';
+  #unauthorizedHint(wpCode: string | undefined): HintKey {
+    if (!this.#credentials) return 'wp.hint-no-credentials';
     // WordPress answers this both to wrong credentials and to credentials that never arrived.
-    if (wpCode === 'rest_not_logged_in') {
-      return (
-        `${check}. If they are right, the server drops the Authorization header ` +
-        '(Apache: SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1).'
-      );
-    }
-    return `${check}, and that the role of the user allows this.`;
+    return wpCode === 'rest_not_logged_in' ? 'wp.hint-credentials-or-header' : 'wp.hint-credentials-or-role';
   }
 
   #redact(text: string): string {
@@ -277,23 +262,23 @@ function siteUrl(address: string, withCredentials: boolean): string {
     url = new URL(address);
   } catch {
     // The address is not repeated: it could contain a password.
-    throw new WpError('url-invalid', 'The address of the site is not a valid URL.');
+    throw new WpError('url-invalid', message('wp.url-invalid'));
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new WpError('url-invalid', 'The address of the site must use the https protocol.');
+    throw new WpError('url-invalid', message('wp.url-protocol'));
   }
   if (url.username || url.password || url.search || url.hash) {
-    throw new WpError('url-invalid', 'The address of the site must not contain credentials, a query or a fragment.');
+    throw new WpError('url-invalid', message('wp.url-extra'));
   }
   if (withCredentials && url.protocol === 'http:' && !LOCAL_HOST.test(url.hostname)) {
-    throw new WpError('url-insecure', `Refusing to send a password to ${url.origin} unencrypted; use https.`);
+    throw new WpError('url-insecure', message('wp.url-insecure', { url: url.origin }));
   }
   return url.origin + url.pathname.replace(/\/+$/, '');
 }
 
 function checkRoute(route: string): void {
   if (!/^\/[\w\-/%.]*$/.test(route) || route.includes('..')) {
-    throw new WpError('request-invalid', `Invalid REST route "${route}"; parameters belong to the query.`);
+    throw new WpError('request-invalid', message('wp.route-invalid', { route }));
   }
 }
 
@@ -338,8 +323,8 @@ function numberHeader(headers: Headers, name: string): number | undefined {
 }
 
 /** Origin and path only: a query could carry a token. */
-function redirectTarget(location: string | null, base: string): string {
-  if (location === null || !URL.canParse(location, base)) return 'an unknown address';
+function redirectTarget(location: string | null, base: string): string | undefined {
+  if (location === null || !URL.canParse(location, base)) return undefined;
   const { origin, pathname } = new URL(location, base);
   return origin + pathname;
 }

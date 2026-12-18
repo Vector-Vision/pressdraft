@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, beforeEach, describe, it } from 'node:test';
+import { checkArticle, checkOptions, convert, loadProfile, parseAnonymizationRules, PROFILE_FILE, saveProfile, setUp, USED_BLOCKS } from '../src/index.js';
+import type { SetupAnswers, SetupOptions, SetupResult } from '../src/index.js';
+import { runCommand } from '../src/setup/command.js';
+import { TEMPLATES } from '../src/setup/templates.js';
+import { parseArticle } from '../src/workflow/header.js';
+import { error, FakeWordPress, SITE } from './fake-wordpress.js';
+
+const root = await mkdtemp(path.join(tmpdir(), 'pressdraft-'));
+after(() => rm(root, { recursive: true, force: true }));
+
+const ENV = { PRESSDRAFT_GARDEN_USER: 'writer', PRESSDRAFT_GARDEN_PASSWORD: 'top-secret-1' };
+let folder = '';
+let wordpress: FakeWordPress;
+let said: string[];
+
+beforeEach(async () => {
+  folder = await mkdtemp(path.join(root, 'project-'));
+  wordpress = new FakeWordPress();
+  wordpress.canEditOthers = false;
+  said = [];
+});
+
+/** Runs the setup with a person who gives these answers in turn. */
+async function run(replies: string[], answers: SetupAnswers = {}, options: Partial<SetupOptions> = {}): Promise<SetupResult> {
+  const left = [...replies];
+  const result = await setUp({
+    folder,
+    answers,
+    env: ENV,
+    fetch: wordpress.fetch,
+    dialog: {
+      tell: (text) => said.push(text),
+      ask: (question) => {
+        said.push(question);
+        return Promise.resolve(left.shift());
+      },
+    },
+    ...options,
+  });
+  assert.deepEqual(left, [], 'answers nobody asked for');
+  return result;
+}
+const output = (): string => said.join('\n');
+const files = async (): Promise<string[]> =>
+  (await readdir(folder, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+    .sort();
+
+describe('the setup', () => {
+  it('asks for everything, checks the site and writes the profile with the templates', async () => {
+    wordpress.blockTypes = USED_BLOCKS.filter((name) => !name.startsWith('core/tab') || name === 'core/table');
+    // language, address (first a wrong one), name (first a wrong one), test site, approver, test draft
+    const result = await run(['', 'nonsense', `${SITE}/`, 'my garden', 'garden', 'y', '', 'n']);
+    assert.equal(result.status, 'done');
+    assert.deepEqual(await files(), ['anonymization.json', PROFILE_FILE, 'styleguide.md']);
+    const { language, styleguide, anonymization, callouts, targets } = (await loadProfile(folder)).profile;
+    assert.deepEqual([language, styleguide, anonymization, callouts?.TIP?.label], ['en', 'styleguide.md', 'anonymization.json', 'Tip']);
+    const site = targets['garden'];
+    assert.deepEqual([site?.url, site?.restPath, site?.test, site?.author, site?.approver], [SITE, '?rest_route=', true, undefined, undefined]);
+    assert.deepEqual([site?.cache?.categories.length, site?.capabilities?.blocks['core/tabs']], [4, 'missing']);
+    assert.match(output(), /not a valid URL/);
+    assert.match(output(), /Invalid target name/);
+    assert.match(output(), /Signed in as Writer/);
+    assert.match(output(), /does not have these blocks: core\/tabs, core\/tab-list/);
+    assert.match(output(), /WordPress filters the HTML of this account/);
+    assert.doesNotMatch(output(), /may do more than the tool needs/);
+    assert.deepEqual(wordpress.writes, []);
+  });
+
+  it('never prints or saves the password', async () => {
+    await run([], { url: SITE, target: 'garden', test: true, draft: true }, { acceptDefaults: true });
+    const contents = await Promise.all((await files()).map((file) => readFile(path.join(folder, file), 'utf8')));
+    assert.doesNotMatch([output(), ...contents].join('\n'), /top-secret|dG9wLXNlY3Jld|writer:/);
+  });
+
+  it('explains the application password when it is missing, and writes nothing', async () => {
+    const result = await run(['cs', SITE, 'garden'], {}, { env: {} });
+    assert.deepEqual(result, {
+      status: 'credentials-missing',
+      variables: { user: 'PRESSDRAFT_GARDEN_USER', password: 'PRESSDRAFT_GARDEN_PASSWORD' },
+    });
+    assert.match(output(), /Hesla aplikací/);
+    assert.match(output(), /\$env:PRESSDRAFT_GARDEN_PASSWORD = Read-Host -MaskInput/);
+    assert.match(output(), /npx pressdraft init --language cs --target garden --url "https:\/\/blog\.example\.invalid" --folder/);
+    assert.deepEqual(await files(), []);
+  });
+
+  it('refuses an account that cannot write', async () => {
+    wordpress.capabilities = { edit_posts: true };
+    await assert.rejects(run([], { url: SITE, target: 'garden' }, { acceptDefaults: true }), { code: 'role-insufficient', message: /role Author/ });
+    assert.deepEqual(await files(), []);
+  });
+
+  it('asks an editor for the author and warns about the strong role', async () => {
+    wordpress.canEditOthers = true;
+    wordpress.capabilities['unfiltered_html'] = true;
+    await run(['', 'nobody', 'eva', 'the editor-in-chief'], { url: SITE, target: 'garden', test: false });
+    assert.match(output(), /no author "nobody"\. It has: eva, writer/);
+    assert.match(output(), /may do more than the tool needs/);
+    assert.doesNotMatch(output(), /filters the HTML/);
+    const site = (await loadProfile(folder)).profile.targets['garden'];
+    assert.deepEqual([site?.author, site?.approver, site?.test], ['eva', 'the editor-in-chief', false]);
+  });
+
+  it('keeps what somebody filled in when it runs again', async () => {
+    const answers = { url: SITE, target: 'garden' };
+    await run([], { ...answers, approver: 'Eva' }, { acceptDefaults: true });
+    await writeFile(path.join(folder, 'styleguide.md'), 'Mine.');
+    const loaded = await loadProfile(folder);
+    Object.assign(loaded.profile, { checks: { titleMaxLength: 50 } });
+    loaded.profile.targets['other'] = { url: 'http://localhost:1' };
+    Object.assign(loaded.profile.targets['garden'] ?? {}, { author: 'eva', featuredImages: { fallback: 5 } });
+    await saveProfile(loaded);
+    wordpress.categories.pop();
+
+    await run([], { ...answers, language: 'cs' }, { acceptDefaults: true });
+    const { profile } = await loadProfile(folder);
+    const site = profile.targets['garden'];
+    assert.deepEqual([profile.language, profile.checks?.titleMaxLength, profile.callouts?.TIP?.label], ['cs', 50, 'Tip']);
+    assert.deepEqual(Object.keys(profile.targets).sort(), ['garden', 'other']);
+    assert.deepEqual([site?.author, site?.approver, site?.featuredImages?.fallback, site?.cache?.categories.length], ['eva', 'Eva', 5, 3]);
+    assert.equal(await readFile(path.join(folder, 'styleguide.md'), 'utf8'), 'Mine.');
+
+    const before = await readFile(path.join(folder, PROFILE_FILE), 'utf8');
+    assert.deepEqual(await run(['n'], { ...answers, language: 'en' }), { status: 'cancelled' });
+    assert.equal(await readFile(path.join(folder, PROFILE_FILE), 'utf8'), before);
+  });
+
+  it('creates a test draft on a test site only, and only when asked', async () => {
+    const answers = { url: SITE, target: 'garden' };
+    await run([], { ...answers, test: true }, { acceptDefaults: true });
+    const production = await run([], { ...answers, test: false, draft: true }, { acceptDefaults: true });
+    assert.ok(production.status === 'done' && production.testDraft === undefined);
+    assert.match(output(), /this is not a test site/);
+    assert.deepEqual(wordpress.writes, []);
+
+    const result = await run([], { ...answers, test: true, draft: true }, { acceptDefaults: true });
+    assert.ok(result.status === 'done');
+    assert.deepEqual([result.testDraft?.status, result.testDraft?.id, wordpress.posts.size], ['draft', wordpress.post.id, 1]);
+    assert.match(wordpress.post.content, /wp:tabs/);
+    await run([], { ...answers, test: true, draft: true }, { acceptDefaults: true });
+    assert.equal(wordpress.posts.size, 1);
+  });
+
+  it('finishes when the test draft fails', async () => {
+    wordpress.intercept = (method) => (method === 'POST' ? error(500, 'db_error') : undefined);
+    const result = await run([], { url: SITE, target: 'garden', test: true, draft: true }, { acceptDefaults: true });
+    assert.ok(result.status === 'done' && result.testDraft === undefined);
+    assert.match(output(), /test draft was not written: .*db_error/);
+    assert.ok((await files()).includes(PROFILE_FILE));
+  });
+
+  it('tells which answer it misses when nobody is there', async () => {
+    await assert.rejects(run([], {}, { acceptDefaults: true }), { code: 'setup-invalid', message: /Address of the WordPress site/ });
+    await assert.rejects(run(['']), { code: 'setup-invalid', message: /Address/ });
+    await assert.rejects(run([], { language: 'xx' as 'en' }), { code: 'setup-invalid' });
+  });
+});
+
+describe('the templates', () => {
+  for (const language of ['en', 'cs'] as const) {
+    it(`are valid (${language})`, async () => {
+      const { testArticle, anonymization, styleguide } = TEMPLATES[language];
+      const { body } = parseArticle(testArticle('A "quoted" name'));
+      for (const name of ['tabs', 'accordion', 'details', 'table', 'code', 'quote', 'group']) assert.match(convert(body), new RegExp(`wp:${name}[ ]`));
+      assert.equal(parseAnonymizationRules(JSON.parse(anonymization), '').patterns.length, 5);
+      assert.match(styleguide, /^# /);
+
+      await run([], { language, url: SITE, target: 'garden', test: true, draft: true }, { acceptDefaults: true });
+      const check = await checkArticle(path.join(folder, 'articles/pressdraft-test'), await checkOptions(await loadProfile(folder)));
+      assert.deepEqual([check.problems, check.warnings], [[], []]);
+    });
+  }
+});
+
+describe('the command line', () => {
+  const command = (...args: string[]): Promise<number> =>
+    runCommand(args, { version: '1.2.3', env: ENV, fetch: wordpress.fetch, dialog: { tell: (text) => said.push(text), ask: () => Promise.resolve(undefined) } });
+
+  it('shows the usage and the version', async () => {
+    assert.equal(await command('--version'), 0);
+    assert.deepEqual(said.splice(0), ['1.2.3']);
+    assert.equal(await command('--help', '--language', 'cs'), 0);
+    assert.match(said.splice(0).join(), /^Použití: pressdraft init/);
+    assert.equal(await command(), 1);
+    assert.equal(await command('publish'), 1);
+    assert.match(output(), /Unknown command "publish"/);
+    assert.equal(await command('init', '--publish'), 1);
+    assert.match(output(), /Wrong options: .*--publish/);
+  });
+
+  it('runs the setup without questions', async () => {
+    const args = ['init', '--folder', folder, '--url', SITE, '--target', 'garden', '--no-test', '--approver', 'Eva', '--yes'];
+    assert.equal(await command(...args), 0);
+    assert.deepEqual((await loadProfile(folder)).profile.targets['garden']?.approver, 'Eva');
+  });
+
+  it('tells by the exit code that the credentials are missing', async () => {
+    assert.equal(await command('init', '--folder', folder, '--url', SITE, '--target', 'other', '--yes'), 2);
+  });
+
+  it('shows errors in the chosen language', async () => {
+    wordpress.capabilities = {};
+    assert.equal(await command('init', '--folder', folder, '--url', SITE, '--target', 'garden', '--yes', '--language', 'cs'), 1);
+    assert.match(said.at(-1) ?? '', /nemůže vytvářet příspěvky/);
+  });
+});

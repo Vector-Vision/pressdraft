@@ -47,6 +47,14 @@ describe('sample article', () => {
   });
 });
 
+describe('block attributes', () => {
+  it('cannot end the block mark or look like a tag', () => {
+    const output = convert(':::tabs\n::tab List<T> --> a--b-c & d\nx\n:::');
+    assert.ok(output.includes('{"label":"List\\u003cT\\u003e \\u002d\\u002d\\u003e a\\u002d\\u002db-c & d"}'));
+    assert.equal(JSON.parse(/tab-panel (\{.*?\}) -->/.exec(output)?.[1] ?? '').label, 'List<T> --> a--b-c & d');
+  });
+});
+
 describe('separators', () => {
   it('are not added in front of an H2 that starts the article', () => {
     const output = convert('## First\n\ntext\n\n## Second');
@@ -177,10 +185,13 @@ describe('refused input', () => {
 
 describe('edge cases match the reference converter', () => {
   // `expected` was produced by the reference converter; null means that it refuses the input.
+  // One difference is on purpose: the signs < and > in block attributes are escaped, see `attributesJson`.
+  const ESCAPED = 'tab label is escaped JSON';
   const cases = JSON.parse(fixture('edge-cases.json')) as { name: string; markdown: string; expected: string | null }[];
   for (const { name, markdown, expected } of cases) {
     it(name, () => {
       if (expected === null) assert.throws(() => convert(markdown, media), ConvertError);
+      else if (name === ESCAPED) assert.equal(convert(markdown, media), expected.replace('<c> & `', '\\u003cc\\u003e & `'));
       else assert.equal(convert(markdown, media), expected);
     });
   }

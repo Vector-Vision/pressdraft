@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import {
   applyBlockEdit,
   describeDifference,
+  detectBlocks,
   listCategories,
   listTags,
   planBlockEdit,
@@ -60,6 +61,8 @@ describe('article workflow on a local WordPress', { skip }, () => {
     folder = await mkdtemp(path.join(tmpdir(), 'pressdraft-'));
     await mkdir(path.join(folder, 'images'));
     await writeFile(path.join(folder, 'images/pixel.png'), PNG);
+    const { blocks, defaultTableLayout } = await detectBlocks(client);
+    target.convert = { blocks, defaultTableLayout };
     const [category] = await listCategories(client);
     const [tag] = await listTags(client);
     terms = `kategorie: ["${category?.name}"]\nstitky: ["${tag?.name}"]`;

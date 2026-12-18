@@ -1,7 +1,16 @@
+import { LocalizedError } from '../messages/message.js';
+import type { Message } from '../messages/message.js';
+
 /** Stable identifiers of everything the article workflow refuses; messages may be translated, codes may not change. */
 export type WorkflowErrorCode =
   | 'article-invalid'
   | 'state-invalid'
+  | 'rules-invalid'
+  | 'profile-missing'
+  | 'profile-invalid'
+  | 'target-unknown'
+  | 'setup-invalid'
+  | 'role-insufficient'
   | 'status-not-draft'
   | 'category-missing'
   | 'tag-missing'
@@ -19,13 +28,13 @@ export type WorkflowErrorCode =
   | 'block-not-found'
   | 'block-ambiguous';
 
-export class WorkflowError extends Error {
+export class WorkflowError extends LocalizedError {
   override readonly name = 'WorkflowError';
 
   constructor(
     readonly code: WorkflowErrorCode,
-    message: string,
+    text: Message,
   ) {
-    super(message);
+    super(text);
   }
 }

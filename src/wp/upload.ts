@@ -1,3 +1,4 @@
+import { message } from '../messages/message.js';
 import type { WpClient } from './client.js';
 import { WpError } from './errors.js';
 
@@ -27,10 +28,10 @@ const UPLOAD_TIMEOUT_MS = 120_000;
 /** Content type of an image by its file name; refuses names and types WordPress would change or reject. */
 export function mediaType(filename: string): string {
   if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(filename)) {
-    throw new WpError('request-invalid', `File name "${filename}" may contain only a-z, 0-9, ".", "_" and "-".`);
+    throw new WpError('request-invalid', message('wp.filename-invalid', { file: filename }));
   }
   const contentType = TYPES[/\.([a-z]+)$/i.exec(filename)?.[1]?.toLowerCase() ?? ''];
-  if (!contentType) throw new WpError('request-invalid', `Unsupported image type: ${filename}.`);
+  if (!contentType) throw new WpError('request-invalid', message('wp.image-type', { file: filename }));
   return contentType;
 }
 
@@ -50,7 +51,7 @@ export async function uploadMedia(
     timeoutMs: UPLOAD_TIMEOUT_MS,
   });
   if (typeof data?.id !== 'number' || typeof data.source_url !== 'string') {
-    throw new WpError('response-invalid', 'POST /wp/v2/media: the answer has no ID and URL of the file.', { status });
+    throw new WpError('response-invalid', message('wp.not-media', { request: 'POST /wp/v2/media' }), { status });
   }
   const media = { id: data.id, url: data.source_url };
   await onUploaded?.(media);
@@ -60,8 +61,8 @@ export async function uploadMedia(
       await client.post(`/wp/v2/media/${media.id}`, { ...(alt ? { alt_text: alt } : {}), ...(caption ? { caption } : {}) });
     } catch (error) {
       if (!(error instanceof WpError)) throw error;
-      const message = `${filename} was uploaded as media ${media.id}, but its texts could not be set. ${error.message}`;
-      throw new WpError(error.code, message, {
+      const text = message('wp.upload-texts', { file: filename, id: media.id, reason: error.text });
+      throw new WpError(error.code, text, {
         mediaId: media.id,
         ...(error.status === undefined ? {} : { status: error.status }),
         ...(error.wpCode === undefined ? {} : { wpCode: error.wpCode }),

@@ -1,3 +1,4 @@
+import { message } from '../messages/message.js';
 import { WpError } from './errors.js';
 
 /**
@@ -12,9 +13,9 @@ export class Credentials {
     password: string,
   ) {
     if (!user || user.includes(':')) {
-      throw new WpError('credentials-invalid', 'The user name must not be empty or contain a colon.');
+      throw new WpError('credentials-invalid', message('credentials.user-invalid'));
     }
-    if (!password) throw new WpError('credentials-invalid', 'The application password must not be empty.');
+    if (!password) throw new WpError('credentials-invalid', message('credentials.password-empty'));
     this.#password = password;
   }
 
@@ -38,7 +39,7 @@ export class Credentials {
 /** Names of the environment variables that hold the credentials of a target, e.g. `my-blog` → `PRESSDRAFT_MY_BLOG_…`. */
 export function credentialVariables(target: string): { user: string; password: string } {
   if (!/^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/.test(target)) {
-    throw new WpError('credentials-invalid', `Invalid target name "${target}"; use letters, digits, - and _.`);
+    throw new WpError('credentials-invalid', message('credentials.target-invalid', { target }));
   }
   const prefix = `PRESSDRAFT_${target.toUpperCase().replaceAll('-', '_')}`;
   return { user: `${prefix}_USER`, password: `${prefix}_PASSWORD` };
@@ -53,12 +54,9 @@ export function credentialsFromEnv(
   const user = env[names.user]?.trim();
   const password = env[names.password]?.trim();
   if (!user || !password) {
-    const missing = [user ? '' : names.user, password ? '' : names.password].filter(Boolean).join(' and ');
-    throw new WpError(
-      'credentials-missing',
-      `No credentials for the target "${target}": set ${missing}. ` +
-        'Use an application password (WordPress: Users > Profile > Application Passwords), not the login password.',
-    );
+    const variables =
+      user || password ? (user ? names.password : names.user) : message('text.and', { first: names.user, second: names.password });
+    throw new WpError('credentials-missing', message('credentials.missing', { target, variables }));
   }
   return new Credentials(user, password);
 }

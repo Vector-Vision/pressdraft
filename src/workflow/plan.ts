@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { ConvertOptions, MediaItem } from '../convert.js';
+import { message } from '../messages/message.js';
+import type { Message } from '../messages/message.js';
 import type { WpClient } from '../wp/client.js';
 import { currentUser } from '../wp/connection.js';
 import { WpError } from '../wp/errors.js';
@@ -7,12 +9,13 @@ import { decodeEntities } from '../wp/html.js';
 import { listAuthors, listCategories, listTags } from '../wp/taxonomies.js';
 import type { Term } from '../wp/taxonomies.js';
 import { convertArticle, readArticle } from './article.js';
-import type { Article, ArticleImage } from './article.js';
-import { comparable, compareBlocks } from './blocks.js';
-import type { BlockDifferences } from './blocks.js';
+import type { Article, ArticleImage, KnownTerms } from './article.js';
+import { compareBlocks, sameContent } from './blocks.js';
+import type { BlockDifferences, StoredBlocks } from './blocks.js';
 import { WorkflowError } from './errors.js';
 import { assertDraftStatus, describeEdit, isPublished, readPost } from './post.js';
 import type { Post, PostData, WordpressEdit } from './post.js';
+import type { ArticleRules } from './rules.js';
 import { ArticleState } from './state.js';
 
 /** A WordPress site and how articles are written to it. */
@@ -22,9 +25,14 @@ export interface Target {
   client: WpClient;
   /** Slug of the user who is to be the author; the signed-in user when missing. */
   author?: string;
+  /** Who approves the plans, as plans should call them; "the user" when missing. */
+  approver?: string;
   /** Media IDs of `featured_image: auto`, by the first category of the article. */
   featuredImages?: { byCategory?: Readonly<Record<string, number>>; fallback?: number };
   convert?: ConvertOptions;
+  rules?: ArticleRules;
+  /** Only for `checkArticle`, which takes a target as its options. Plans always ask the site. */
+  known?: KnownTerms;
 }
 
 export interface PlanOptions {
@@ -60,13 +68,14 @@ export type Change =
 
 export interface PlanItem {
   action: 'use' | 'create' | 'update' | 'upload' | 'keep' | 'skip' | 'unchanged' | 'overwrite';
-  subject: string;
-  detail: string;
+  subject: Message;
+  detail?: Message;
 }
 
 export interface UploadPlan {
   target: string;
   url: string;
+  approver: string | undefined;
   title: string;
   postId: number | undefined;
   postStatus: string | undefined;
@@ -77,7 +86,7 @@ export interface UploadPlan {
   /** Blocks that differ, for `edited-in-wordpress` and `published`. */
   differences: BlockDifferences;
   items: PlanItem[];
-  warnings: string[];
+  warnings: Message[];
   /** Identifies exactly what the upload would write; empty when nothing may be uploaded. */
   code: string;
 }
@@ -108,12 +117,14 @@ export async function preparePlan(
 ): Promise<{ plan: UploadPlan; work: PlanWork }> {
   assertDraftStatus(options.status);
   const { client } = target;
-  const article = await readArticle(folder, target.convert);
+  const { article, warnings } = await readArticle(folder, {
+    ...(target.convert && { convert: target.convert }),
+    ...(target.rules && { rules: target.rules }),
+  });
   const state = await ArticleState.load(folder, target.name);
   const items: PlanItem[] = [];
-  const warnings: string[] = [];
-  const add = (action: PlanItem['action'], subject: string, detail = ''): void => {
-    items.push({ action, subject, detail });
+  const add = (action: PlanItem['action'], subject: Message, detail?: Message): void => {
+    items.push({ action, subject, ...(detail && { detail }) });
   };
 
   const post = state.postId === undefined ? undefined : await readPost(client, state.postId);
@@ -125,9 +136,9 @@ export async function preparePlan(
   const categoryIds = new Set<number>();
   for (const name of article.categories) {
     const term = findTerm(categories, name, 'category');
-    if (!term) throw new WorkflowError('category-missing', `The site has no category "${name}". Use an existing one.`);
+    if (!term) throw new WorkflowError('category-missing', message('term.category-missing', { name }));
     categoryIds.add(term.id);
-    add('use', `category ${term.name}`, `id ${term.id}`);
+    add('use', message('item.category', { name: term.name }), message('detail.id', { id: term.id }));
   }
   const tags = article.tags.length > 0 ? await listTags(client) : [];
   const tagIds = new Set<number>();
@@ -136,16 +147,16 @@ export async function preparePlan(
     const term = findTerm(tags, name, 'tag');
     if (term) {
       tagIds.add(term.id);
-      add('use', `tag ${term.name}`, `id ${term.id}`);
+      add('use', message('item.tag', { name: term.name }), message('detail.id', { id: term.id }));
     } else if (!options.createTags) {
-      throw new WorkflowError('tag-missing', `The site has no tag "${name}". Use an existing one, or allow new tags.`);
+      throw new WorkflowError('tag-missing', message('term.tag-missing', { name }));
     } else if (!newTags.some((tag) => sameName(tag, name))) {
       newTags.push(name);
-      add('create', `tag ${name}`);
+      add('create', message('item.tag', { name }));
     }
   }
   const author = await findAuthor(target);
-  if (author) add(author.id === undefined ? 'skip' : 'use', `author ${author.name}`, author.detail);
+  if (author) add(author.id === undefined ? 'skip' : 'use', message('item.author', { name: author.name }), author.detail);
 
   // --- images: only new and changed files are uploaded ---
   const uploads: ArticleImage[] = [];
@@ -154,12 +165,13 @@ export async function preparePlan(
     const stored = [known, ...state.media.values()].find((item) => item?.sha256 === image.sha256);
     const current = stored && (await findMedia(client, stored.id));
     if (current) {
-      add('unchanged', `image ${image.path}`, `id ${current.id}`);
+      add('unchanged', message('item.image', { file: image.path }), message('detail.id', { id: current.id }));
       return { ...current, animated: image.animated };
     }
     if (!uploads.some((upload) => upload.path === image.path)) {
       uploads.push(image);
-      add('upload', `image ${image.path}`, stored ? 'no longer in WordPress' : known ? 'the file changed' : 'new');
+      const reason = stored ? 'detail.image-gone' : known ? 'detail.image-changed' : 'detail.image-new';
+      add('upload', message('item.image', { file: image.path }), message(reason));
     }
     return undefined;
   };
@@ -178,14 +190,18 @@ export async function preparePlan(
     const inBody = media[featured.image.path];
     featuredId = (inBody && inBody.id > 0 ? inBody : await resolveImage(featured.image))?.id;
     if (featuredId === undefined) featuredUpload = featured.image.path;
-    add('use', 'featured image', featuredId === undefined ? `${featured.image.path}, after upload` : `id ${featuredId}`);
+    const detail =
+      featuredId === undefined
+        ? message('detail.after-upload', { file: featured.image.path })
+        : message('detail.id', { id: featuredId });
+    add('use', message('item.featured'), detail);
   } else {
     const id = featured.kind === 'media' ? featured.id : automaticImage(target, article);
     if (id !== undefined && (await findMedia(client, id))) {
       featuredId = id;
-      add('use', 'featured image', `id ${id}`);
+      add('use', message('item.featured'), message('detail.id', { id }));
     } else if (id !== undefined) {
-      warnings.push(`The featured image, media ${id}, does not exist on the site; the featured image will not be set.`);
+      warnings.push(message('plan.featured-missing', { id }));
     }
   }
 
@@ -208,32 +224,32 @@ export async function preparePlan(
   let differences: BlockDifferences = { items: [], omitted: 0 };
   if (!post) {
     data.status = 'draft';
-    add('create', 'post', `draft, slug ${article.slug}`);
+    add('create', message('item.new-post'), message('detail.draft', { slug: article.slug }));
   } else {
     const published = isPublished(post.status);
     // E.g. `pending`. The status of a draft is not sent, so that it cannot undo a publication.
     if (!published && post.status !== 'draft') data.status = 'draft';
-    changes = findChanges(post, data, newTags.length > 0, featuredUpload !== undefined);
+    changes = findChanges(post, data, state.storedBlocks, newTags.length > 0, featuredUpload !== undefined);
     if (post.modified !== state.modified || state.wordpressEdit !== undefined) edit = await describeEdit(client, post);
     if (published) result = 'published';
     else if (changes.length === 0) result = 'unchanged';
     else if (edit && !options.overwrite) result = 'edited-in-wordpress';
     else result = 'update';
 
-    const subject = `post ${post.id} (${post.status})`;
-    const who = edit ? [edit.at, edit.by].filter(Boolean).join(', ') : '';
+    const subject = message('item.post', { id: post.id, status: post.status });
+    const who = edit ? describeEditor(edit) : '';
     if (result === 'published') {
-      add('keep', subject, 'a published post is not overwritten; edit single blocks');
+      add('keep', subject, message('detail.published'));
     } else if (result === 'edited-in-wordpress') {
-      add('keep', subject, `edited in WordPress (${who}); that version counts and is not overwritten`);
+      add('keep', subject, message('detail.edited', { edit: who }));
     } else if (result === 'unchanged') {
-      add('unchanged', subject, edit ? `the article contains the edit made in WordPress (${who})` : '');
+      add('unchanged', subject, edit && message('detail.taken-over', { edit: who }));
     } else {
-      if (edit) add('overwrite', 'edit made in WordPress', who);
-      add('update', subject, changes.join(', '));
+      if (edit) add('overwrite', message('item.edit'), describeEditor(edit));
+      add('update', subject);
     }
     if (changes.includes('content') && (result === 'published' || result === 'edited-in-wordpress')) {
-      differences = compareBlocks(post.content, data.content ?? '');
+      differences = compareBlocks(post.content, data.content ?? '', state.storedBlocks);
     }
   }
 
@@ -254,6 +270,7 @@ export async function preparePlan(
     plan: {
       target: target.name,
       url: client.url,
+      approver: target.approver,
       title: article.title,
       postId: post?.id,
       postStatus: post?.status,
@@ -269,6 +286,9 @@ export async function preparePlan(
   };
 }
 
+const describeEditor = ({ at, by }: WordpressEdit): Message =>
+  by ? message('detail.edit', { at, by }) : message('detail.edit-time', { at });
+
 /** Short fingerprint of what would be written. The caller fixes the order of the keys. */
 export function planCode(content: Readonly<Record<string, unknown>>): string {
   return createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 16).toUpperCase();
@@ -277,22 +297,24 @@ export function planCode(content: Readonly<Record<string, unknown>>): string {
 /** Compares the code a person approved with the current plan. */
 export function assertPlanCode(given: string, current: string): void {
   if (!given) {
-    throw new WorkflowError('plan-code-missing', 'The code of the approved plan is missing. Make a plan and have it approved first.');
+    throw new WorkflowError('plan-code-missing', message('plan.code-missing'));
   }
   if (given !== current) {
-    throw new WorkflowError(
-      'plan-changed',
-      `The plan code does not match (given ${given}, current ${current}): the article or WordPress has changed. ` +
-        'Nothing was written. Make a new plan and have it approved.',
-    );
+    throw new WorkflowError('plan-changed', message('plan.code-differs', { given, current }));
   }
 }
 
-function findChanges(post: Post, data: PostData, hasNewTags: boolean, hasNewFeaturedImage: boolean): Change[] {
+function findChanges(
+  post: Post,
+  data: PostData,
+  stored: StoredBlocks,
+  hasNewTags: boolean,
+  hasNewFeaturedImage: boolean,
+): Change[] {
   const sameText = (a: string, b = ''): boolean => decodeEntities(a).trim() === decodeEntities(b).trim();
   const differs: Record<Change, boolean> = {
     title: !sameText(post.title, data.title),
-    content: comparable(post.content).trim() !== comparable(data.content ?? '').trim(),
+    content: !sameContent(post.content, data.content ?? '', stored),
     slug: post.slug !== data.slug,
     excerpt: !sameText(post.excerpt, data.excerpt),
     status: data.status !== undefined,
@@ -310,11 +332,11 @@ const sameSet = (a: number[], b: number[]): boolean => new Set(a).size === new S
 const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** By name, ignoring case, or else by slug. */
-function findTerm<T extends Term>(terms: readonly T[], name: string, kind: string): T | undefined {
+function findTerm<T extends Term>(terms: readonly T[], name: string, kind: 'category' | 'tag'): T | undefined {
   const matches = terms.filter((term) => sameName(term.name, name));
   if (matches.length > 1) {
-    const slugs = matches.map((term) => term.slug).join(', ');
-    throw new WorkflowError('term-ambiguous', `The site has more than one ${kind} "${name}"; write one of the slugs instead: ${slugs}.`);
+    const slugs = matches.map((term) => term.slug);
+    throw new WorkflowError('term-ambiguous', message(`term.${kind}-ambiguous`, { name, slugs }));
   }
   return matches[0] ?? terms.find((term) => term.slug === name);
 }
@@ -338,7 +360,7 @@ function automaticImage(target: Target, article: Article): number | undefined {
 
 interface PlannedAuthor {
   name: string;
-  detail: string;
+  detail: Message;
   id?: number;
   /** Term of the Co-Authors Plus plugin, which otherwise overrides the author of the post. */
   term?: number;
@@ -349,14 +371,14 @@ async function findAuthor({ client, author: slug }: Target): Promise<PlannedAuth
   const me = await currentUser(client);
   if (me.slug === slug) return undefined;
   if (me.capabilities?.['edit_others_posts'] !== true) {
-    return { name: slug, detail: 'the role of the signed-in user does not allow it; set the author in WordPress' };
+    return { name: slug, detail: message('detail.author-role') };
   }
   const author = (await listAuthors(client)).find((user) => user.slug === slug);
-  if (!author) throw new WorkflowError('author-missing', `The site has no author with the slug "${slug}".`);
+  if (!author) throw new WorkflowError('author-missing', message('term.author-missing', { slug }));
   const term = await findCoauthorTerm(client, slug);
   const { id, name } = author;
-  if (term === undefined) return { name, id, detail: `user ${id}` };
-  return { name, id, term, detail: `user ${id}, Co-Authors term ${term}` };
+  if (term === undefined) return { name, id, detail: message('detail.user', { id }) };
+  return { name, id, term, detail: message('detail.user-coauthor', { id, term }) };
 }
 
 async function findCoauthorTerm(client: WpClient, slug: string): Promise<number | undefined> {
@@ -378,10 +400,6 @@ async function assertSlugFree(client: WpClient, slug: string): Promise<void> {
   });
   const other = data[0];
   if (other) {
-    throw new WorkflowError(
-      'slug-taken',
-      `The site already has post ${other.id} (${other.status}) with the slug "${slug}", which the state file of the article does not know. ` +
-        'Nothing is created, to avoid a duplicate. Use another slug, or delete that post.',
-    );
+    throw new WorkflowError('slug-taken', message('post.slug-taken', { id: other.id, status: other.status, slug }));
   }
 }

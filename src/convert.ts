@@ -1,6 +1,10 @@
+import { chooseRendering, isMissing } from './block-support.js';
+import type { BlockName, BlockSupport, ContainerKind, Rendering, TableLayout } from './block-support.js';
 import { ConvertError } from './errors.js';
 import type { ConvertErrorCode } from './errors.js';
 import { convertInline, escapeHtml } from './inline.js';
+import { message } from './messages/message.js';
+import type { Message } from './messages/message.js';
 import { re, trim, trimEnd } from './text.js';
 
 /** An uploaded image: both values must come from the WordPress response, never from a guess. */
@@ -25,6 +29,18 @@ export interface CalloutStyle {
 
 export interface ConvertOptions {
   callouts?: Partial<Record<CalloutKind, CalloutStyle>>;
+  /**
+   * Blocks of the site, see `detectBlocks`. A container whose blocks are missing or unknown is replaced: an accordion
+   * by details, the others by headings. Without this option all blocks are taken as available.
+   */
+  blocks?: BlockSupport;
+  /**
+   * Default layout of tables on the site, `fixed` without this option. With another one the tables say themselves that
+   * they are fixed; otherwise the editor would report them as invalid.
+   */
+  defaultTableLayout?: TableLayout;
+  /** Told about every container that was replaced. */
+  onFallback?: (note: Message) => void;
   /** Lines in front of the Markdown in its file, e.g. of a header; only for error messages. */
   lineOffset?: number;
 }
@@ -46,6 +62,11 @@ export const DEFAULT_CALLOUTS: Readonly<Record<CalloutKind, CalloutStyle>> = {
 interface Context {
   findMedia: (image: ImageReference) => MediaItem | undefined;
   callouts: Readonly<Record<CalloutKind, CalloutStyle>>;
+  blocks: BlockSupport | undefined;
+  defaultTableLayout: TableLayout;
+  onFallback: ((note: Message) => void) | undefined;
+  /** Added to the level of headings that end up under the heading of a replaced container. */
+  headingShift: number;
 }
 
 interface ListItem {
@@ -53,8 +74,6 @@ interface ListItem {
   children: ListItem[];
   childrenOrdered: boolean;
 }
-
-type ContainerKind = 'details' | 'tabs' | 'accordion';
 
 interface Section {
   title: string;
@@ -83,13 +102,18 @@ const CALLOUT = re('^\\[!(TIP|NOTE|WARNING)\\]\\s*$', 'i');
 const CALLOUT_ANY = re('^\\[!(\\w+)\\]');
 const LIST_ITEM = re('^(\\s*)([\\-*]|\\d+[.\\)])\\s+(.*)$');
 const LIST_CONTINUATION = re('^\\s{2,}\\S');
+const BLOCK_MARK = /<!-- wp:([a-z-]+)/g;
 const ORDERED_MARKER = re('^\\d');
 const RAW_HTML = re('^\\s*<[A-Za-z\\/]');
 
-/** Serializes block attributes; U+0085, U+2028 and U+2029 are escaped as in the reference converter. */
+/**
+ * Serializes block attributes; U+0085, U+2028 and U+2029 are escaped as in the reference converter. The signs `<`, `>`
+ * and `--` are escaped as WordPress does it: they could end the comment, and the HTML filter for authors would take
+ * e.g. the label `List<T>` for a tag and destroy the block.
+ */
 function attributesJson(attributes: Record<string, string | number | boolean>): string {
   return JSON.stringify(attributes).replace(
-    /[\x85\u2028\u2029]/g,
+    /[\x85\u2028\u2029<>]|-(?=-)|(?<=-)-/g,
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
 }
@@ -136,15 +160,28 @@ function accordionItemBlock(title: string, content: string): string {
   return block('accordion-item', null, `<div class="wp-block-accordion-item">${joinBlocks([heading, panel])}</div>`);
 }
 
-function containerBlock(kind: ContainerKind, items: { title: string; content: string }[]): string {
-  switch (kind) {
+function headingBlock(level: number, text: string): string {
+  const html = `<h${level} class="wp-block-heading">${convertInline(text)}</h${level}>`;
+  return block('heading', level === 2 ? null : { level }, html);
+}
+
+function containerBlocks(rendering: Rendering, items: { title: string; content: string }[]): string {
+  switch (rendering) {
+    case 'headings':
+      return joinBlocks(
+        items.map((item) =>
+          block('group', null, `<div class="wp-block-group">${joinBlocks([headingBlock(3, item.title), item.content])}</div>`),
+        ),
+      );
     case 'details':
-      return block(
-        'details',
-        null,
-        '<details class="wp-block-details">' +
-          items.map((item) => `<summary>${convertInline(item.title)}</summary>${item.content}`).join('') +
-          '</details>',
+      return joinBlocks(
+        items.map((item) =>
+          block(
+            'details',
+            null,
+            `<details class="wp-block-details"><summary>${convertInline(item.title)}</summary>${item.content}</details>`,
+          ),
+        ),
       );
     case 'accordion': {
       const inner = items.map((item) => accordionItemBlock(item.title, item.content));
@@ -185,6 +222,8 @@ class DocumentConverter {
   private readonly blocks: string[] = [];
   private paragraph: string[] = [];
   private index = 0;
+  /** First line of the element being converted. */
+  private start = 0;
 
   constructor(
     markdown: string,
@@ -196,7 +235,10 @@ class DocumentConverter {
   }
 
   run(): string {
-    while (this.index < this.lines.length) this.step(this.line());
+    while (this.index < this.lines.length) {
+      this.start = this.index;
+      this.step(this.line());
+    }
     this.flushParagraph();
     return joinBlocks(this.blocks);
   }
@@ -209,12 +251,25 @@ class DocumentConverter {
     return index < this.lines.length && pattern.test(this.line(index));
   }
 
-  private fail(code: ConvertErrorCode, message: string, index = this.index): never {
-    throw new ConvertError(code, this.lineOffset + index + 1, message);
+  private fail(code: ConvertErrorCode, problem: Message, index = this.index): never {
+    throw new ConvertError(code, this.lineOffset + index + 1, problem);
   }
 
   private add(html: string): void {
     this.flushParagraph();
+    this.push(html);
+  }
+
+  private push(html: string): void {
+    const { blocks } = this.context;
+    if (blocks) {
+      for (const [, name] of html.matchAll(BLOCK_MARK)) {
+        const block = `core/${name}`;
+        if (blocks[block as BlockName] === 'missing') {
+          this.fail('block-unavailable', message('convert.block-unavailable', { block }), this.start);
+        }
+      }
+    }
     this.blocks.push(html);
   }
 
@@ -225,7 +280,7 @@ class DocumentConverter {
       .join(' ')
       .replaceAll('<br> ', '<br>');
     this.paragraph = [];
-    this.blocks.push(paragraphBlock(trimEnd(html)));
+    this.push(paragraphBlock(trimEnd(html)));
   }
 
   /** The order of the checks is part of the syntax: the first one that matches wins. */
@@ -246,11 +301,11 @@ class DocumentConverter {
       return;
     }
     if ((match = IMAGE.exec(line))) return this.image(match[1] ?? '', match[2] ?? '', match[3]);
-    if (line.includes('![')) this.fail('image-inline', `An image must be on a line of its own: ${line}`);
+    if (line.includes('![')) this.fail('image-inline', message('convert.image-inline', { text: line }));
     if (TABLE_ROW.test(line) && this.at(this.index + 1, TABLE_DIVIDER)) return this.table();
     if (QUOTE.test(line)) return this.quote();
     if ((match = LIST_ITEM.exec(line))) return this.list(ORDERED_MARKER.test(match[2] ?? ''));
-    if (RAW_HTML.test(line)) this.fail('raw-html', `Raw HTML is not allowed in the Markdown: ${line}`);
+    if (RAW_HTML.test(line)) this.fail('raw-html', message('convert.raw-html', { text: line }));
     this.paragraph.push(line);
     this.index++;
   }
@@ -266,22 +321,35 @@ class DocumentConverter {
     const opening = this.index;
     const kind = name.toLowerCase();
     if (kind !== 'details' && kind !== 'tabs' && kind !== 'accordion') {
-      this.fail('container-unknown', `Unknown container :::${name}; use details, tabs or accordion.`);
+      this.fail('container-unknown', message('convert.container-unknown', { container: name }));
     }
-    if (kind === 'details' && !title) this.fail('details-without-title', ':::details needs a title.');
+    if (kind === 'details' && !title) this.fail('details-without-title', message('convert.details-without-title'));
 
+    const rendering = chooseRendering(kind, this.context.blocks);
+    const context = rendering === 'headings' ? { ...this.context, headingShift: 1 } : this.context;
     const items = this.containerSections(kind, title, opening).map((section) => {
       const raw = section.lines.join('\n');
       const markdown = trim(raw);
-      if (!markdown) this.fail('container-item-empty', `Item "${section.title}" of :::${kind} is empty.`, section.start - 1);
+      if (!markdown) this.fail('container-item-empty', message('convert.container-item-empty', { container: kind, item: section.title }), section.start - 1);
       if (markdown.split('\n').some((line) => CONTAINER_H2.test(line))) {
-        this.fail('container-h2', `No H2 inside :::${kind}; use H3 or H4.`, opening);
+        this.fail('container-h2', message('convert.container-h2', { container: kind }), opening);
       }
       const skipped = raw.slice(0, raw.indexOf(markdown)).split('\n').length - 1;
       const offset = this.lineOffset + section.start + skipped;
-      return { title: section.title, content: new DocumentConverter(markdown, this.context, offset).run() };
+      return { title: section.title, content: new DocumentConverter(markdown, context, offset).run() };
     });
-    this.add(containerBlock(kind, items));
+    this.add(containerBlocks(rendering, items));
+    if (rendering !== kind) this.reportFallback(kind, rendering, opening);
+  }
+
+  private reportFallback(kind: ContainerKind, rendering: Rendering, opening: number): void {
+    const { blocks = {}, onFallback } = this.context;
+    const values = {
+      container: kind,
+      replacement: message(rendering === 'details' ? 'fallback.details' : 'fallback.headings'),
+    };
+    const problem = isMissing(kind, blocks) ? message('fallback.missing', values) : message('fallback.unknown', values);
+    onFallback?.(message('convert.at-line', { line: this.lineOffset + opening + 1, problem }));
   }
 
   /** Reads the container up to its closing line and leaves the cursor behind it. */
@@ -297,14 +365,14 @@ class DocumentConverter {
         inCode = !inCode;
       } else if (!inCode) {
         if (CONTAINER_END.test(line)) break;
-        if (CONTAINER_NESTED.test(line)) this.fail('container-nested', 'Containers cannot be nested.');
+        if (CONTAINER_NESTED.test(line)) this.fail('container-nested', message('convert.container-nested'));
         const item = kind === 'details' ? null : CONTAINER_ITEM.exec(line);
         if (item) {
           if (item[1]?.toLowerCase() !== itemName) {
-            this.fail('container-wrong-item', `:::${kind} takes ::${itemName}, not ::${item[1]}.`);
+            this.fail('container-wrong-item', message('convert.container-wrong-item', { container: kind, expected: itemName, item: item[1] ?? '' }));
           }
           if (sections.length === 0 && trim(current.lines.join(''))) {
-            this.fail('container-text-before-item', `Text before the first ::${itemName}.`, opening);
+            this.fail('container-text-before-item', message('convert.container-text-before-item', { item: itemName }), opening);
           }
           current = { title: trim(item[2] ?? ''), lines: [], start: this.index + 1 };
           sections.push(current);
@@ -315,21 +383,21 @@ class DocumentConverter {
     }
 
     if (this.index >= this.lines.length) {
-      this.fail('container-unclosed', `Container :::${kind} is not closed with a ::: line.`, opening);
+      this.fail('container-unclosed', message('convert.container-unclosed', { container: kind }), opening);
     }
     this.index++;
     if (kind === 'details') return [current];
-    if (sections.length === 0) this.fail('container-empty', `:::${kind} has no ::${itemName}.`, opening);
+    if (sections.length === 0) this.fail('container-empty', message('convert.container-empty', { container: kind, item: itemName }), opening);
     return sections;
   }
 
   private code(language: string): void {
     const opening = this.index;
-    if (!language) this.fail('code-without-language', 'A code block needs a language, for example ```text.');
+    if (!language) this.fail('code-without-language', message('convert.code-without-language'));
     const content: string[] = [];
     this.index++;
     while (this.index < this.lines.length && !CODE_END.test(this.line())) content.push(this.lines[this.index++] ?? '');
-    if (this.index >= this.lines.length) this.fail('code-unclosed', `Code block (${language}) is not closed.`, opening);
+    if (this.index >= this.lines.length) this.fail('code-unclosed', message('convert.code-unclosed', { language }), opening);
     this.index++;
     // The editor escapes [ too, otherwise WordPress could take e.g. [gallery] for a shortcode.
     const code = escapeHtml(content.join('\n')).replaceAll('[', '&#91;');
@@ -338,18 +406,17 @@ class DocumentConverter {
   }
 
   private heading(level: number, text: string): void {
-    if (level < 2 || level > 4) this.fail('heading-level', `Heading level H${level} is not allowed; use H2 to H4.`);
+    if (level < 2 || level > 4) this.fail('heading-level', message('convert.heading-level', { level }));
     this.flushParagraph();
     // Every H2 gets a separator, except at the very start or after one the author wrote.
     if (level === 2 && this.blocks.length > 0 && this.blocks.at(-1) !== SEPARATOR) this.add(SEPARATOR);
-    const html = `<h${level} class="wp-block-heading">${convertInline(text)}</h${level}>`;
-    this.add(block('heading', level === 2 ? null : { level }, html));
+    this.add(headingBlock(level + this.context.headingShift, text));
     this.index++;
   }
 
   private image(alt: string, path: string, caption: string | undefined): void {
     const item = this.context.findMedia({ path, alt, caption: caption ?? '' });
-    if (!item) this.fail('image-not-uploaded', `Image "${path}" is not in the media map, so it has no ID and URL.`);
+    if (!item) this.fail('image-not-uploaded', message('convert.image-not-uploaded', { path }));
     this.add(imageBlock(item, alt, caption));
     this.index++;
   }
@@ -365,7 +432,7 @@ class DocumentConverter {
     this.add(
       block(
         'table',
-        null,
+        this.context.defaultTableLayout === 'fixed' ? null : { hasFixedLayout: true },
         `<figure class="wp-block-table"><table class="has-fixed-layout"><thead>${head}</thead>` +
           `<tbody>${body}</tbody></table></figure>`,
       ),
@@ -384,7 +451,7 @@ class DocumentConverter {
       content.shift();
     } else {
       const unknown = CALLOUT_ANY.exec(first);
-      if (unknown) this.fail('callout-unknown', `Unknown callout [!${unknown[1]}]; use TIP, NOTE or WARNING.`, opening);
+      if (unknown) this.fail('callout-unknown', message('convert.callout-unknown', { callout: unknown[1] ?? '' }), opening);
     }
 
     const paragraphs: string[][] = [[]];
@@ -393,7 +460,7 @@ class DocumentConverter {
       else paragraphs.at(-1)?.push(trim(line));
     }
     const html = paragraphs.filter((lines) => lines.length > 0).map((lines) => convertInline(lines.join(' ')));
-    if (html.length === 0) this.fail('quote-empty', 'Empty quote or callout.', opening);
+    if (html.length === 0) this.fail('quote-empty', message('convert.quote-empty'), opening);
 
     if (!kind) {
       const inner = joinBlocks(html.map(paragraphBlock));
@@ -413,7 +480,7 @@ class DocumentConverter {
       const item: ListItem = { text: match[3] ?? '', children: [], childrenOrdered: false };
       if ((match[1] ?? '').length >= 2) {
         const parent = items.at(-1);
-        if (!parent) this.fail('list-orphan-item', `Nested list item without a parent: ${this.line()}`);
+        if (!parent) this.fail('list-orphan-item', message('convert.list-orphan-item', { text: this.line() }));
         parent.children.push(item);
         parent.childrenOrdered = ORDERED_MARKER.test(match[2] ?? '');
       } else {
@@ -442,22 +509,28 @@ export function convert(markdown: string, media: MediaMap = {}, options: Convert
   return run(markdown, findMedia, options);
 }
 
-/** Finds the images `convert` will need, and the error it would end with; images behind the error are not found. */
+/**
+ * Finds the images `convert` will need, and the error it would end with; images behind the error are not found. The
+ * content has paths in place of the URLs of images.
+ */
 export function scanImages(
   markdown: string,
   options: ConvertOptions = {},
-): { images: ImageReference[]; error: ConvertError | undefined } {
+): { images: ImageReference[]; content: string; error: ConvertError | undefined } {
   const images: ImageReference[] = [];
+  let content = '';
   try {
-    run(markdown, (image) => (images.push(image), { id: 0, url: image.path }), options);
+    content = run(markdown, (image) => (images.push(image), { id: 0, url: image.path }), options);
   } catch (error) {
     if (!(error instanceof ConvertError)) throw error;
-    return { images, error };
+    return { images, content, error };
   }
-  return { images, error: undefined };
+  return { images, content, error: undefined };
 }
 
 function run(markdown: string, findMedia: Context['findMedia'], options: ConvertOptions): string {
   const callouts = { ...DEFAULT_CALLOUTS, ...options.callouts };
-  return new DocumentConverter(markdown, { findMedia, callouts }, options.lineOffset).run();
+  const { blocks, onFallback, defaultTableLayout = 'fixed' } = options;
+  const context = { findMedia, callouts, blocks, onFallback, defaultTableLayout, headingShift: 0 };
+  return new DocumentConverter(markdown, context, options.lineOffset).run();
 }

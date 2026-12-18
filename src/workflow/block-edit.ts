@@ -1,14 +1,19 @@
 import { convert } from '../convert.js';
 import type { MediaItem } from '../convert.js';
+import { message } from '../messages/message.js';
+import type { Message } from '../messages/message.js';
+import { defaultAnonymizationRules, scanText } from './anonymization.js';
+import { currentUser } from '../wp/connection.js';
 import { isAnimatedFile } from './article.js';
 import { comparable, splitBlocks, visiblePieces } from './blocks.js';
-import type { ContentPiece } from './blocks.js';
+import type { BlockDifferences, ContentPiece } from './blocks.js';
 import { WorkflowError } from './errors.js';
 import { assertPlanCode, planCode } from './plan.js';
 import type { Target } from './plan.js';
 import { assertUnmodified, describeEdit, readPost, writePost } from './post.js';
 import type { Post, WordpressEdit, WrittenPost } from './post.js';
 import { ArticleState } from './state.js';
+import { compareStored } from './upload.js';
 
 export interface BlockEdit {
   /** Text or markup that exactly one top-level block contains. Give either this or `block`. */
@@ -32,6 +37,9 @@ export interface BlockEditPlan {
   replacement: string;
   /** Set when the post was edited in WordPress. The edit stays: only the chosen block changes. */
   wordpressEdit: WordpressEdit | undefined;
+  /** Possible private data in the new content, and containers that were replaced. */
+  warnings: Message[];
+  approver: string | undefined;
   code: string;
 }
 
@@ -39,7 +47,12 @@ export interface BlockEditResult extends WrittenPost {
   target: string;
   /** Whether the other blocks are the same after WordPress saved the post. */
   otherBlocksUnchanged: boolean;
+  /** Blocks that WordPress stored differently from what it was sent. */
+  storedDifferently: BlockDifferences;
 }
+
+/** Elements that WordPress removes for users without the right to unfiltered HTML. */
+const FILTERED = /<(?:script|iframe|style|form|input|select|svg|noscript|embed)\b/i;
 
 interface BlockEditWork {
   state: ArticleState;
@@ -69,20 +82,33 @@ export async function applyBlockEdit(
   assertPlanCode(code, plan.code);
   const { state, post, pieces, index } = work;
   await assertUnmodified(target.client, post);
-  const written = await writePost(target.client, post.id, { content: work.content });
+  const { post: written, content } = await writePost(target.client, post.id, { content: work.content });
   state.recordPost(written);
+  const stored = compareStored(work.content, content);
+  state.storedBlocks = new Map([...state.storedBlocks, ...stored.blocks]);
   // This write moved the time of the last change. Remember the edit, or the next upload would overwrite it.
   if (plan.wordpressEdit) state.wordpressEdit = plan.wordpressEdit.at;
   await state.save();
 
-  const after = splitBlocks((await readPost(target.client, post.id)).content);
+  const otherBlocksUnchanged = othersUnchanged(pieces, index, content);
+  return { target: target.name, ...written, otherBlocksUnchanged, storedDifferently: stored.differences };
+}
+
+function othersUnchanged(pieces: ContentPiece[], index: number, content: string): boolean {
+  let after: ContentPiece[];
+  try {
+    after = splitBlocks(content);
+  } catch (error) {
+    if (!(error instanceof WorkflowError)) throw error;
+    return false;
+  }
   const before = pieces.slice(0, index);
   const behind = pieces.slice(index + 1);
-  const otherBlocksUnchanged =
+  return (
     after.length >= pieces.length &&
     samePieces(before, after.slice(0, before.length)) &&
-    samePieces(behind, after.slice(after.length - behind.length));
-  return { target: target.name, ...written, otherBlocksUnchanged };
+    samePieces(behind, after.slice(after.length - behind.length))
+  );
 }
 
 const samePieces = (a: ContentPiece[], b: ContentPiece[]): boolean =>
@@ -95,21 +121,32 @@ async function prepareBlockEdit(
 ): Promise<{ plan: BlockEditPlan; work: BlockEditWork }> {
   const { action = 'replace' } = edit;
   if (action !== 'replace' && action !== 'insert-after') {
-    throw new WorkflowError('block-request-invalid', `Unknown action "${String(action)}"; use replace or insert-after.`);
+    throw new WorkflowError('block-request-invalid', message('block.action', { action: String(action) }));
   }
   if ((edit.find === undefined) === (edit.block === undefined) || edit.find === '') {
-    throw new WorkflowError('block-request-invalid', 'Say which block to change: either a text it contains, or its number.');
+    throw new WorkflowError('block-request-invalid', message('block.choose'));
   }
   const state = await ArticleState.load(folder, target.name);
   if (state.postId === undefined) {
-    throw new WorkflowError('post-missing', `The article has not been uploaded to "${target.name}" yet.`);
+    throw new WorkflowError('post-missing', message('block.not-uploaded', { target: target.name }));
   }
 
   const media: Record<string, MediaItem> = {};
   for (const [file, { id, url }] of state.media) media[file] = { id, url, animated: await isAnimatedFile(folder, file) };
-  const replacement = convert(edit.markdown, media, target.convert);
+  const warnings: Message[] = [];
+  const onFallback = (note: Message): void => {
+    warnings.push(note);
+  };
+  const replacement = convert(edit.markdown, media, { ...target.convert, onFallback });
+  const problems: Message[] = [];
+  const file = message('block.new-content');
+  for (const { line, rule } of scanText(edit.markdown, target.rules?.anonymization ?? defaultAnonymizationRules(), '')) {
+    if (typeof rule === 'number') problems.push(message('anonymization.found-value', { file, line, number: rule }));
+    else warnings.push(message('anonymization.found-pattern', { file, line, kind: rule }));
+  }
+  if (problems.length > 0) throw new WorkflowError('article-invalid', message('block.private', { problems: { lines: problems } }));
   if (!replacement) {
-    throw new WorkflowError('block-request-invalid', 'The new content is empty; blocks are not deleted this way.');
+    throw new WorkflowError('block-request-invalid', message('block.empty'));
   }
 
   const post = await readPost(target.client, state.postId);
@@ -119,6 +156,12 @@ async function prepareBlockEdit(
   const index = pieces.indexOf(chosen);
   const changed = action === 'replace' ? replacement : `${chosen.text}\n\n${replacement}`;
   const content = pieces.map((piece, i) => (i === index ? changed : piece.text)).join('');
+  // The whole post is saved, so the filter also goes over the blocks that do not change.
+  const endangered = visible.filter((piece) => piece !== chosen && FILTERED.test(piece.text));
+  if (endangered.length > 0 && (await currentUser(target.client)).capabilities?.['unfiltered_html'] !== true) {
+    const numbers = endangered.map((piece) => String(visible.indexOf(piece) + 1));
+    warnings.push(message('block.filtered-others', { numbers }));
+  }
   const edited = post.modified !== state.modified || state.wordpressEdit !== undefined;
   return {
     plan: {
@@ -131,6 +174,8 @@ async function prepareBlockEdit(
       original: chosen.text,
       replacement,
       wordpressEdit: edited ? await describeEdit(target.client, post) : undefined,
+      warnings,
+      approver: target.approver,
       code: planCode({ target: target.name, url: target.client.url, post: post.id, modified: post.modified, content }),
     },
     work: { state, post, pieces, index, content },
@@ -139,18 +184,19 @@ async function prepareBlockEdit(
 
 function chooseBlock(pieces: readonly ContentPiece[], { find, block }: BlockEdit): ContentPiece {
   if (find === undefined) {
-    const piece = pieces[(block ?? 0) - 1];
-    if (!piece) throw new WorkflowError('block-not-found', `The post has no block ${block}; it has ${pieces.length}.`);
+    const number = block ?? 0;
+    const piece = pieces[number - 1];
+    if (!piece) throw new WorkflowError('block-not-found', message('block.no-number', { number, count: pieces.length }));
     if (piece.name === undefined) {
-      throw new WorkflowError('block-not-found', `Number ${block} is text without a block; change it in WordPress.`);
+      throw new WorkflowError('block-not-found', message('block.not-block', { number }));
     }
     return piece;
   }
   const matches = pieces.filter((piece) => piece.name !== undefined && piece.text.includes(find));
   if (matches.length > 1) {
-    const numbers = matches.map((piece) => pieces.indexOf(piece) + 1).join(', ');
-    throw new WorkflowError('block-ambiguous', `Several blocks contain "${find}" (${numbers}); use a longer text or a block number.`);
+    const numbers = matches.map((piece) => String(pieces.indexOf(piece) + 1));
+    throw new WorkflowError('block-ambiguous', message('block.several', { text: find, numbers }));
   }
-  if (!matches[0]) throw new WorkflowError('block-not-found', `No block contains "${find}".`);
+  if (!matches[0]) throw new WorkflowError('block-not-found', message('block.none', { text: find }));
   return matches[0];
 }

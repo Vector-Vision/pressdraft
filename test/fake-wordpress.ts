@@ -1,4 +1,4 @@
-import { Credentials, WpClient } from '../src/index.js';
+import { Credentials, USED_BLOCKS, WpClient } from '../src/index.js';
 
 export interface FakePost {
   id: number;
@@ -44,6 +44,9 @@ export class FakeWordPress {
   /** Terms of the Co-Authors Plus plugin; undefined without it. */
   coauthors: { id: number; slug: string }[] | undefined;
   canEditOthers = true;
+  capabilities: Record<string, boolean> = { edit_posts: true, upload_files: true };
+  blockTypes: string[] = [...USED_BLOCKS];
+  fixedTables = true;
   /** Runs before a request is answered; may change the site or answer itself. */
   intercept: ((method: string, route: string) => Response | undefined) | undefined;
   /** Mimics the notation WordPress stores for users without the right to unfiltered HTML. */
@@ -51,11 +54,13 @@ export class FakeWordPress {
   private nextId = 101;
   private clock = Date.UTC(2030, 0, 1);
 
+  readonly fetch = ((input: unknown, init: RequestInit) => Promise.resolve(this.answer(new URL(String(input)), init))) as typeof fetch;
+
   readonly client = new WpClient({
     url: SITE,
     credentials: new Credentials('writer', 'secret'),
     restPath: '?rest_route=',
-    fetch: ((input: unknown, init: RequestInit) => Promise.resolve(this.answer(new URL(String(input)), init))) as typeof fetch,
+    fetch: this.fetch,
   });
 
   get post(): FakePost {
@@ -84,6 +89,8 @@ export class FakeWordPress {
     const route = url.searchParams.get('rest_route') ?? '';
     const intercepted = this.intercept?.(method, route);
     if (intercepted) return intercepted;
+    if (!url.searchParams.has('rest_route')) return new Response('<!DOCTYPE html><title>Home</title>');
+    if (route === '/') return json({ namespaces: ['wp/v2'] });
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Body) : {};
     if (method !== 'GET') this.writes.push({ method, route, body });
 
@@ -94,9 +101,15 @@ export class FakeWordPress {
     switch (collection) {
       case 'users':
         if (rawId === 'me') {
-          return json({ ...this.users[1], roles: ['editor'], capabilities: { edit_others_posts: this.canEditOthers } });
+          return json({ ...this.users[1], roles: ['editor'], capabilities: { ...this.capabilities, edit_others_posts: this.canEditOthers } });
         }
         return rawId ? json(this.users.find((user) => user.id === id)) : json(this.users);
+      case 'block-types':
+        return json(
+          this.blockTypes.map((name) =>
+            name === 'core/table' ? { name, attributes: { hasFixedLayout: { type: 'boolean', default: this.fixedTables } } } : { name },
+          ),
+        );
       case 'categories':
         return json(this.categories);
       case 'tags':

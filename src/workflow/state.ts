@@ -1,7 +1,10 @@
 import { readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { missingFile } from './article.js';
+import { message } from '../messages/message.js';
+import type { Message } from '../messages/message.js';
+import type { StoredBlocks } from './blocks.js';
 import { WorkflowError } from './errors.js';
+import { missingFile } from './files.js';
 
 /** An uploaded image, exactly as WordPress returned it. */
 export interface StoredMedia {
@@ -34,36 +37,38 @@ export class ArticleState {
   ) {}
 
   static async load(folder: string, target: string): Promise<ArticleState> {
-    if (!/^[A-Za-z0-9][\w-]*$/.test(target)) throw new WorkflowError('state-invalid', `Invalid target name "${target}".`);
+    if (!/^[A-Za-z0-9][\w-]*$/.test(target)) throw new WorkflowError('state-invalid', message('state.target-invalid', { target }));
     const found: { format: Format; text: string }[] = [];
     for (const format of FORMATS) {
       const text = await readFile(path.join(folder, format.file), 'utf8').catch(missingFile);
       if (text !== undefined) found.push({ format, text });
     }
     if (found.length > 1) {
-      throw new WorkflowError('state-invalid', `The folder has both ${FORMATS.map((f) => f.file).join(' and ')}; keep the current one.`);
+      const files = message('text.and', { first: FORMATS[0].file, second: FORMATS[1].file });
+      throw new WorkflowError('state-invalid', message('state.two-files', { files }));
     }
     let format: Format = found[0]?.format ?? FORMATS[0];
-    if (!found[0] && (await stat(path.join(folder, FORMATS[1].article)).catch(missingFile))) format = FORMATS[1];    // A damaged file must not look like a new article: that would create the post again.
-    const invalid = (what: string): never => {
-      throw new WorkflowError('state-invalid', `${format.file}: ${what}. Repair the file; without it the post would be created again.`);
+    if (!found[0] && (await stat(path.join(folder, FORMATS[1].article)).catch(missingFile))) format = FORMATS[1];
+    // A damaged file must not look like a new article: that would create the post again.
+    const invalid = (problem: Message): never => {
+      throw new WorkflowError('state-invalid', message('state.damaged', { file: format.file, problem }));
     };
     let root: unknown = {};
     try {
       if (found[0]) root = JSON.parse(found[0].text.replace(/^\uFEFF/, ''));
     } catch {
-      invalid('not valid JSON');
+      invalid(message('state.not-json'));
     }
-    if (!isObject(root)) return invalid('not an object');
+    if (!isObject(root)) return invalid(message('state.not-object'));
     const entry = Object.hasOwn(root, target) ? root[target] : {};
-    if (!isObject(entry)) return invalid(`"${target}" is not an object`);
-    if (entry['wp_id'] !== undefined && !isId(entry['wp_id'])) return invalid(`"${target}" has an invalid wp_id`);
+    if (!isObject(entry)) return invalid(message('state.target-not-object', { target }));
+    if (entry['wp_id'] !== undefined && !isId(entry['wp_id'])) return invalid(message('state.post-id', { target }));
     const stored = entry['media'] ?? {};
-    if (!isObject(stored)) return invalid(`"${target}" has an invalid media list`);
+    if (!isObject(stored)) return invalid(message('state.media', { target }));
     const media = new Map<string, StoredMedia>();
     for (const [file, item] of Object.entries(stored)) {
       if (!isObject(item) || !isId(item['id']) || typeof item['url'] !== 'string' || typeof item['sha256'] !== 'string') {
-        return invalid(`invalid record of the image ${file}`);
+        return invalid(message('state.media-item', { file }));
       }
       media.set(file, { sha256: item['sha256'].toUpperCase(), id: item['id'], url: item['url'] });
     }
@@ -92,6 +97,18 @@ export class ArticleState {
 
   recordPost(post: { id: number; status: string; link: string; modified: string }): void {
     Object.assign(this.entry, { wp_id: post.id, status: post.status, link: post.link, modified_gmt: post.modified });
+  }
+
+  /** Blocks that WordPress stored differently from what it was sent. */
+  get storedBlocks(): StoredBlocks {
+    const stored = this.entry['stored_differently'];
+    const pairs = isObject(stored) ? Object.entries(stored) : [];
+    return new Map(pairs.filter((pair): pair is [string, string] => typeof pair[1] === 'string'));
+  }
+
+  set storedBlocks(pairs: StoredBlocks) {
+    if (pairs.size === 0) delete this.entry['stored_differently'];
+    else this.entry['stored_differently'] = Object.fromEntries(pairs);
   }
 
   recordUpload(): void {

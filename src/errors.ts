@@ -1,3 +1,6 @@
+import { LocalizedError, message } from './messages/message.js';
+import type { Message } from './messages/message.js';
+
 /** Stable identifiers of everything the converter refuses; messages may be translated, codes may not change. */
 export type ConvertErrorCode =
   | 'code-without-language'
@@ -17,17 +20,18 @@ export type ConvertErrorCode =
   | 'list-orphan-item'
   | 'quote-empty'
   | 'callout-unknown'
-  | 'raw-html';
+  | 'raw-html'
+  | 'block-unavailable';
 
-export class ConvertError extends Error {
+export class ConvertError extends LocalizedError {
   override readonly name = 'ConvertError';
 
   constructor(
     readonly code: ConvertErrorCode,
     /** 1-based line in the Markdown passed to `convert`. */
     readonly line: number,
-    message: string,
+    problem: Message,
   ) {
-    super(`Line ${line}: ${message}`);
+    super(message('convert.at-line', { line, problem }));
   }
 }

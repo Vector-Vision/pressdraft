@@ -3,8 +3,52 @@
 Turns Markdown articles into WordPress posts made of core Gutenberg blocks. The goal is a publishing
 pipeline that only ever writes **drafts**: a person always decides what goes live.
 
-> **Status: early development.** The library works: converting, the WordPress client, and the plan / upload
-> workflow. The MCP server and the Claude Code plugin are planned. Nothing is published to npm yet.
+> **Status: early development.** The library works: converting, the WordPress client, the plan / upload
+> workflow, and the setup of a new site. The MCP server and the Claude Code plugin are planned. Nothing is
+> published to npm yet.
+
+## Setting up a site
+
+```sh
+npx pressdraft init
+```
+
+The setup asks for the address of the site and a short name for it, checks the connection and the role of the
+account, reads the categories, tags, authors and blocks, and writes `pressdraft.config.json`, a short style guide and
+rules for anonymization. On a test site it can also create a draft with every kind of block. It never asks for a
+password: it says which two environment variables to set, and stops until they are there. Files that exist already
+are kept, except that the profile gets the new values. `npx pressdraft init --help` lists the options, `setUp` is the
+same thing as a function.
+
+**The account needs the role Author**, not more. WordPress filters the HTML of authors; the blocks this tool writes
+get through, and the upload reports any block that WordPress stored differently from what it was sent.
+
+### The profile
+
+`pressdraft.config.json` describes one or more sites. Its format is in
+[`schema/pressdraft.config.schema.json`](schema/pressdraft.config.schema.json).
+
+| Setting | Meaning |
+|---|---|
+| `language` | language of messages, `en` (default) or `cs` |
+| `styleguide`, `anonymization` | paths to your style guide and anonymization rules |
+| `checks` | `titleMaxLength` (70), `requiredSections`, `checklist` |
+| `scriptLibrary` | optional: a section of the article must contain a script from a folder unchanged |
+| `callouts` | labels and CSS classes of the callouts; the styles themselves belong to your theme |
+| `targets.<name>` | `url`, `restPath`, `test`, `author`, `approver`, `featuredImages` |
+| `targets.<name>.cache`, `.capabilities` | what the setup read from the site; run it again to refresh them |
+
+A profile with a password is refused. Writing drafts only, the approval of plans and the protection of edits made
+in WordPress cannot be switched off there. The cache contains the names of the authors of the site; think of that
+before you publish the file.
+
+```js
+import { checkArticle, checkOptions, loadProfile, openTarget } from 'pressdraft';
+
+const profile = await loadProfile('.');
+const check = await checkArticle('articles/stations', await checkOptions(profile, 'my-blog')); // works offline
+const target = await openTarget(profile, 'my-blog'); // for planUpload and uploadDraft
+```
 
 ## Converting Markdown
 
@@ -37,6 +81,22 @@ const content = convert('## Hello\n\n![A chart](images/chart.webp "Fig. 1")', {
 | `:::tabs`, `::tab Name` … `:::` | tabs (needs a WordPress version with the core tabs block) |
 | `:::accordion`, `::item Question` … `:::` | accordion (needs a WordPress version with the core accordion block) |
 | `**bold**`, `*italic*`, `` `code` ``, `[text](url)` | inline formatting |
+
+### Sites without the newer blocks
+
+`detectBlocks` asks the site which blocks it has, and the setup stores the answer. Where a block is missing, the
+converter replaces it and the plan says so:
+
+| In Markdown | Site without the block |
+|---|---|
+| `:::tabs` | a heading for every tab, followed by its content |
+| `:::accordion` | one details block for every item; without details, headings |
+| `:::details` | a heading followed by the content |
+
+When the site does not tell its blocks, they count as unknown: the tool does not guess from the version of
+WordPress, and uses the replacements. `convert` without the option `blocks` takes everything as available.
+
+### What is refused
 
 HTML comments are removed. Raw HTML, H1, images missing from the media map and anything else outside the
 syntax are errors: the converter never invents media IDs or URLs.
@@ -91,7 +151,7 @@ The text in Markdown.
 ```js
 import { planUpload, uploadDraft } from 'pressdraft';
 
-const target = { name: 'my-blog', client };
+const target = { name: 'my-blog', client }; // or openTarget(profile, 'my-blog')
 const plan = await planUpload(target, 'articles/stations'); // writes nothing
 // Show the plan to a person. When they approve it:
 await uploadDraft(target, 'articles/stations', plan.code);
@@ -107,18 +167,25 @@ await uploadDraft(target, 'articles/stations', plan.code);
   discards the edit instead; offer it only to a person who asks for exactly that.
 - **Running it again** updates the same post and uploads only new and changed images. The file `pressdraft.json` in
   the folder of the article remembers the IDs WordPress returned. Keep it: without it the tool does not know the post.
+- **Private data** is looked for in the article and in its folders `scripts` and `skripty`. A value listed in the
+  anonymization rules stops the upload; something that only looks like private data, e.g. an e-mail address, is a
+  warning. Reports give the line, never the value. Nothing is replaced for you, and **images are not checked**.
 - **Categories** must exist. New tags are created only with `createTags`, and the plan lists them.
 
 `planBlockEdit` and `applyBlockEdit` change a single top-level block, also in a published post. They start from the
 current content in WordPress and keep every other block byte for byte. Make the same change in the article as well:
 after a block edit of a draft that nobody edited in WordPress, the next upload puts the text of the article back.
 
+Messages are `Message` objects: `String(message)` is English, `message.in('cs')` Czech. `describePlan` and
+`describeUpload` write a whole plan or result as text. Errors have an English `message`; `localize(error, 'cs')`
+translates it. Use the stable `code` in programs.
+
 ### Older Czech format
 
 The header fields `titulek`, `perex`, `kategorie`, `stitky`, `nahled`, `nahled_alt`, `stav` and `datum` work as
 aliases of the English ones, and `clanek.md` is accepted instead of `article.md`. Such an article keeps its state in
-`publikace.json` with the field names `nahrano` and `korektura`, so older tools can go on working with it. No
-migration is needed. To switch to the new format, rename both files and these two fields (to `uploaded` and
+`publikace.json` with the field names `nahrano` and `korektura`, so older tools can go on working with it. The older
+Czech site configuration and the Czech names in the anonymization rules are read too. No migration is needed. To switch to the new format, rename both files and these two fields (to `uploaded` and
 `wordpress_edit`).
 
 ## Development
@@ -133,13 +200,17 @@ npm run scan
 
 The integration tests are skipped unless `PRESSDRAFT_TEST_URL`, `PRESSDRAFT_TEST_USER` and
 `PRESSDRAFT_TEST_PASSWORD` are set. They accept only a WordPress on this computer, where they create drafts and
-images, publish one of the posts, and delete them all.
+images, publish one of the posts, and delete them all. Run them as an Author, and on an older WordPress too.
+
+The profile schema has one source, `src/profile/schema.ts`; `npm run schema` writes the JSON copy. Every text a user
+can see is in `src/messages`, in both languages.
 
 `npm run scan` fails when a file or a commit contains private data (e-mail and IP addresses, real URLs, local
 paths). List your own private words in `.private-denylist`, one per line; git ignores that file.
 
 `test/fixtures/expected-blocks.html` and the `expected` values in `edge-cases.json` come from the reference
-converter that this package is a port of. Do not edit them by hand or regenerate them from this package.
+converter that this package is a port of. Do not edit them by hand or regenerate them from this package. The one
+difference made on purpose, the escaping of `<`, `>` and `--` in block attributes, is named in the test.
 
 ## License
 

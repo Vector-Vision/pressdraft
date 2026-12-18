@@ -233,7 +233,7 @@ describe('uploading again', () => {
     assert.equal((await publish()).uploadedMedia.length, 1);
     wordpress.media.clear();
     const plan = await planUpload(target, folder);
-    assert.ok(plan.items.some((item) => item.action === 'upload' && item.detail === 'no longer in WordPress'));
+    assert.ok(plan.items.some((item) => item.action === 'upload' && String(item.detail) === 'no longer in WordPress'));
   });
 
   it('recognizes a renamed image by its content', async () => {
@@ -319,7 +319,7 @@ describe('drafts only', () => {
       for (const options of [{}, { overwrite: true }]) {
         const plan = await planUpload(target, folder, options);
         assert.deepEqual([plan.result, plan.code, plan.changes], ['published', '', ['title', 'content']]);
-        assert.deepEqual(plan.differences.items.map(describeDifference), ['only in article: paragraph – "More."']);
+        assert.deepEqual(plan.differences.items.map((item) => String(describeDifference(item))), ['only in article: paragraph – "More."']);
         await refused(() => uploadDraft(target, folder, plan.code, options), 'published');
       }
     });
@@ -336,7 +336,7 @@ describe('an edit made in WordPress', () => {
     assert.deepEqual([plan.result, plan.code], ['edited-in-wordpress', '']);
     assert.deepEqual(plan.wordpressEdit, { at: wordpress.post.modified, by: 'Eva' });
     assert.notEqual(plan.wordpressEdit?.at, first.modified);
-    assert.deepEqual(plan.differences.items.map(describeDifference), [
+    assert.deepEqual(plan.differences.items.map((item) => String(describeDifference(item))), [
       'changed in WordPress: block 6 paragraph – WordPress: "Last paragraph, proofread." | article: "Last paragraph."',
     ]);
     await refused(() => uploadDraft(target, folder, plan.code), 'edited-in-wordpress', /This is fine/);
@@ -370,7 +370,7 @@ describe('an edit made in WordPress', () => {
     wordpress.editByHand({ content: edited() });
     const plan = await planUpload(target, folder, { overwrite: true });
     assert.equal(plan.result, 'update');
-    assert.ok(plan.items.some((item) => item.action === 'overwrite' && item.detail.includes('Eva')));
+    assert.ok(plan.items.some((item) => item.action === 'overwrite' && String(item.detail).includes('Eva')));
     await refused(() => uploadDraft(target, folder, plan.code), 'edited-in-wordpress');
     await uploadDraft(target, folder, plan.code, { overwrite: true });
     assert.doesNotMatch(wordpress.post.content, /proofread/);
@@ -487,7 +487,7 @@ describe('categories, tags and the author', () => {
     await writeArticle({ tags: '[Stations, Snow, snow]' });
     await refused(() => planUpload(target, folder), 'tag-missing', /Snow/);
     const plan = await planUpload(target, folder, { createTags: true });
-    assert.deepEqual(plan.items.filter((item) => item.action === 'create').map((item) => item.subject), ['tag Snow', 'post']);
+    assert.deepEqual(plan.items.filter((item) => item.action === 'create').map((item) => String(item.subject)), ['tag Snow', 'post']);
     await refused(() => uploadDraft(target, folder, plan.code), 'tag-missing');
     await uploadDraft(target, folder, plan.code, { createTags: true });
     assert.equal(wordpress.tags.length, 2);
@@ -511,7 +511,7 @@ describe('categories, tags and the author', () => {
     target.author = 'eva';
     wordpress.canEditOthers = false;
     const plan = await planUpload(target, folder);
-    assert.ok(plan.items.some((item) => item.action === 'skip' && item.subject === 'author eva'));
+    assert.ok(plan.items.some((item) => item.action === 'skip' && String(item.subject) === 'author eva'));
     await publish();
     assert.equal(wordpress.post.author, 2);
   });
@@ -630,7 +630,7 @@ describe('blocks', () => {
     const h = '<!-- wp:heading -->\n<h2>T</h2>\n<!-- /wp:heading -->';
     const { items, omitted } = compareBlocks([p('a'), h, p('new'), p('c')].join('\n\n'), [p('a'), p('b'), h, p('c'), p('d')].join('\n\n'));
     assert.equal(omitted, 0);
-    assert.deepEqual(items.map(describeDifference), [
+    assert.deepEqual(items.map((item) => String(describeDifference(item))), [
       'only in article: paragraph – "b"',
       'only in WordPress: block 3 paragraph – "new"',
       'only in article: paragraph – "d"',

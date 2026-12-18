@@ -1,3 +1,6 @@
+import { LocalizedError } from '../messages/message.js';
+import type { Message } from '../messages/message.js';
+
 /** Stable identifiers of failures when talking to WordPress; messages may be translated, codes may not change. */
 export type WpErrorCode =
   | 'credentials-missing'
@@ -26,7 +29,7 @@ export interface WpErrorDetails {
 }
 
 /** Any failure of the WordPress client. Never contains the password or the Authorization header. */
-export class WpError extends Error {
+export class WpError extends LocalizedError {
   override readonly name = 'WpError';
   readonly status: number | undefined;
   readonly wpCode: string | undefined;
@@ -35,10 +38,10 @@ export class WpError extends Error {
 
   constructor(
     readonly code: WpErrorCode,
-    message: string,
+    text: Message,
     details: WpErrorDetails = {},
   ) {
-    super(message);
+    super(text);
     this.status = details.status;
     this.wpCode = details.wpCode;
     this.wpMessage = details.wpMessage;

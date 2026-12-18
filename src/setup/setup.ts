@@ -1,0 +1,328 @@
+import { mkdir, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { USED_BLOCKS } from '../block-support.js';
+import { LANGUAGES, localize, LocalizedError, message } from '../messages/message.js';
+import type { Language, Message } from '../messages/message.js';
+import { loadProfile, openTarget, PROFILE_FILE, readSite, saveProfile } from '../profile/profile.js';
+import type { LoadedProfile, OpenTargetOptions, Profile, TargetProfile } from '../profile/profile.js';
+import { WpClient } from '../wp/client.js';
+import { whoami } from '../wp/connection.js';
+import type { Connection } from '../wp/connection.js';
+import { credentialsFromEnv, credentialVariables } from '../wp/credentials.js';
+import { WpError } from '../wp/errors.js';
+import { describePlan, describeUpload } from '../workflow/describe.js';
+import { WorkflowError } from '../workflow/errors.js';
+import { missingFile } from '../workflow/files.js';
+import { planUpload } from '../workflow/plan.js';
+import { uploadDraft } from '../workflow/upload.js';
+import type { UploadResult } from '../workflow/upload.js';
+import { TEMPLATES } from './templates.js';
+
+/** How the setup talks to a person. */
+export interface Dialog {
+  tell(text: string): void;
+  /** Returns the answer, or undefined when nobody can answer. */
+  ask(question: string): Promise<string | undefined>;
+}
+
+/** Answers known in advance; the setup asks for the others. */
+export interface SetupAnswers {
+  language?: Language;
+  url?: string;
+  target?: string;
+  test?: boolean;
+  /** Slug of the author of new posts; empty for the signed-in user. */
+  author?: string;
+  approver?: string;
+  /** Whether to create a test draft; possible on a test site only. */
+  draft?: boolean;
+}
+
+export interface SetupOptions extends OpenTargetOptions {
+  /** Folder of the project; the profile is written there. */
+  folder: string;
+  dialog: Dialog;
+  answers?: SetupAnswers;
+  /** Takes the defaults instead of asking. */
+  acceptDefaults?: boolean;
+  /** Told the language once it is known, so that an error can be shown in it. */
+  onLanguage?: (language: Language) => void;
+}
+
+export type SetupResult =
+  | { status: 'done'; profile: LoadedProfile; target: string; testDraft: UploadResult | undefined }
+  /** The instructions were shown; the setup has to run again with the environment variables. */
+  | { status: 'credentials-missing'; variables: { user: string; password: string } }
+  | { status: 'cancelled' };
+
+const TEST_ARTICLE = 'articles/pressdraft-test';
+const LOCAL = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/;
+
+/**
+ * Sets up a WordPress site step by step: connection, account, categories and blocks. Writes the profile and, where
+ * missing, the templates of the style guide and the anonymization rules. Running it again refreshes the profile.
+ * Passwords are only read from the environment.
+ */
+export async function setUp(options: SetupOptions): Promise<SetupResult> {
+  return new Setup(options).run();
+}
+
+class Setup {
+  private readonly folder: string;
+  private readonly answers: SetupAnswers;
+  private language: Language = 'en';
+
+  constructor(private readonly options: SetupOptions) {
+    this.folder = path.resolve(options.folder);
+    this.answers = options.answers ?? {};
+  }
+
+  async run(): Promise<SetupResult> {
+    const file = path.join(this.folder, PROFILE_FILE);
+    const old = (await stat(file).catch(missingFile)) && (await loadProfile(file));
+    this.language = await this.askLanguage(old?.profile.language);
+    this.options.onLanguage?.(this.language);
+    this.tell(message('setup.welcome', { folder: this.folder }));
+
+    const sites = old?.profile.targets ?? {};
+    const only = Object.values(sites).length === 1 ? Object.values(sites)[0] : undefined;
+    const url = await this.askUrl(only?.url);
+    const name = await this.askTarget(url, sites);
+    const site: TargetProfile = { ...(Object.hasOwn(sites, name) ? sites[name] : undefined), url };
+    if (Object.hasOwn(sites, name) && !(await this.confirm(message('setup.ask-replace', { target: name }), true))) {
+      this.tell(message('setup.cancelled'));
+      return { status: 'cancelled' };
+    }
+
+    const client = await this.connect(name, url);
+    if (!client) return { status: 'credentials-missing', variables: credentialVariables(name) };
+    const account = await whoami(client);
+    this.reportAccount(account);
+    site.restPath = account.restPath;
+
+    site.test = this.answers.test ?? (await this.confirm(message('setup.ask-test'), site.test ?? LOCAL.test(url)));
+    const { cache, capabilities, unknownBlocks } = await readSite(client);
+    Object.assign(site, { cache, capabilities });
+    const count = { categories: cache.categories.length, tags: cache.tags.length, authors: cache.authors.length };
+    this.tell(message('setup.terms', count));
+    this.reportBlocks(capabilities.blocks, unknownBlocks);
+
+    setOrDelete(site, 'author', await this.askAuthor(account, site));
+    const nobody = localize(message('approver.default'), this.language);
+    const approver = await this.question('approver', message('setup.ask-approver'), site.approver ?? nobody);
+    setOrDelete(site, 'approver', approver === nobody ? '' : approver);
+
+    const profile = await this.writeFiles(file, old?.profile, name, site);
+    const testDraft = await this.createTestDraft(profile, name, site);
+    this.tell(message('setup.done', { file }));
+    return { status: 'done', profile, target: name, testDraft };
+  }
+
+  // --- questions ---
+
+  private tell(text: Message): void {
+    this.options.dialog.tell(localize(text, this.language));
+  }
+
+  /**
+   * Takes the answer given in advance, else asks until the answer is accepted. A wrong answer given in advance is an
+   * error: nobody may be there to correct it.
+   */
+  private async question(
+    name: 'language' | 'url' | 'target' | 'author' | 'approver',
+    text: Message,
+    preset: string | undefined,
+    check: (answer: string) => Promise<Message | undefined> | Message | undefined = () => undefined,
+  ): Promise<string> {
+    const given = this.answers[name] ?? (this.options.acceptDefaults ? preset : undefined);
+    if (given !== undefined) {
+      const problem = await check(given);
+      if (problem) throw new WorkflowError('setup-invalid', problem);
+      return given;
+    }
+    for (;;) {
+      const answer = (await this.ask(text, preset)) || preset;
+      const problem = answer === undefined ? message('setup.answer-invalid') : await check(answer);
+      if (!problem) return answer ?? '';
+      this.tell(problem);
+    }
+  }
+
+  private async ask(text: Message, hint: string | undefined): Promise<string> {
+    const question = localize(text, this.language);
+    const answer = this.options.acceptDefaults
+      ? undefined
+      : await this.options.dialog.ask(hint ? `${question} [${hint}]: ` : `${question}: `);
+    if (answer === undefined) throw new WorkflowError('setup-invalid', message('setup.no-answer', { question: text }));
+    return answer.trim();
+  }
+
+  private async confirm(text: Message, preset: boolean): Promise<boolean> {
+    if (this.options.acceptDefaults) return preset;
+    const choice = localize(message('setup.yes-no'), this.language);
+    const [yes = 'y', no = 'n'] = choice.split('/');
+    for (;;) {
+      const answer = (await this.ask(text, choice.replace(preset ? yes : no, (letter) => letter.toUpperCase()))).toLowerCase();
+      if (answer === '') return preset;
+      if (answer.startsWith(yes) || answer.startsWith(no)) return answer.startsWith(yes);
+      this.tell(message('setup.answer-invalid'));
+    }
+  }
+
+  private async askLanguage(old: Language | undefined): Promise<Language> {
+    const isLanguage = (answer: string): answer is Language => (LANGUAGES as readonly string[]).includes(answer);
+    const check = (answer: string): Message | undefined => (isLanguage(answer) ? undefined : message('setup.answer-invalid'));
+    const answer = await this.question('language', message('setup.ask-language'), old ?? 'en', check);
+    return isLanguage(answer) ? answer : 'en';
+  }
+
+  private async askUrl(old: string | undefined): Promise<string> {
+    let url = '';
+    await this.question('url', message('setup.ask-url'), old, (answer) =>
+      this.problemOf(async () => {
+        const client = this.client(answer);
+        this.tell(message('setup.rest-found', { path: await client.restPath() }));
+        url = client.url;
+      }),
+    );
+    return url;
+  }
+
+  private askTarget(url: string, sites: Profile['targets']): Promise<string> {
+    const known = Object.keys(sites).find((name) => sites[name]?.url === url);
+    return this.question('target', message('setup.ask-target'), known ?? (LOCAL.test(url) ? 'test' : 'blog'), (answer) =>
+      this.problemOf(() => {
+        credentialVariables(answer);
+      }),
+    );
+  }
+
+  private async askAuthor({ user, can }: Connection, { author = '', cache }: TargetProfile): Promise<string> {
+    if (!can.editOthersPosts && !this.answers.author) return author; // WordPress would not allow a change
+    const slugs = (cache?.authors ?? []).map(({ slug }) => slug);
+    return this.question('author', message('setup.ask-author', { user: user.slug }), author, (answer) =>
+      answer === '' || slugs.includes(answer) ? undefined : message('setup.author-unknown', { slug: answer, authors: slugs }),
+    );
+  }
+
+  /** The text of an expected error, so that a person can correct the answer. */
+  private async problemOf(action: () => Promise<void> | void): Promise<Message | undefined> {
+    try {
+      await action();
+      return undefined;
+    } catch (error) {
+      if (!(error instanceof WpError)) throw error;
+      return error.text;
+    }
+  }
+
+  // --- steps ---
+
+  private client(url: string, name?: string): WpClient {
+    const { env, fetch, timeoutMs } = this.options;
+    return new WpClient({
+      url,
+      ...(name !== undefined && { credentials: credentialsFromEnv(name, env) }),
+      ...(fetch && { fetch }),
+      ...(timeoutMs !== undefined && { timeoutMs }),
+    });
+  }
+
+  private async connect(name: string, url: string): Promise<WpClient | undefined> {
+    try {
+      return this.client(url, name);
+    } catch (error) {
+      if (!(error instanceof WpError && error.code === 'credentials-missing')) throw error;
+    }
+    const command = ['npx pressdraft init', `--language ${this.language}`, `--target ${name}`, `--url "${url}"`];
+    if (this.folder !== process.cwd()) command.push(`--folder "${this.folder}"`);
+    this.tell(message('setup.password-how'));
+    this.tell(message('setup.password-variables', credentialVariables(name)));
+    this.tell(message('setup.password-again', { command: command.join(' ') }));
+    return undefined;
+  }
+
+  private reportAccount({ user, can }: Connection): void {
+    this.tell(message('setup.signed-in', { user: user.name, roles: user.roles }));
+    if (!can.createPosts || !can.uploadMedia) {
+      throw new WorkflowError('role-insufficient', message('setup.role-insufficient', { user: user.slug }));
+    }
+    if (can.editOthersPosts || can.manageCategories) this.tell(message('setup.role-strong'));
+    if (!can.unfilteredHtml) this.tell(message('setup.role-filtered'));
+  }
+
+  private reportBlocks(blocks: NonNullable<TargetProfile['capabilities']>['blocks'], reason: Message | undefined): void {
+    const missing = USED_BLOCKS.filter((name) => blocks[name] === 'missing');
+    if (reason) this.tell(message('setup.blocks-unknown', { reason }));
+    else this.tell(missing.length > 0 ? message('setup.blocks-missing', { blocks: missing }) : message('setup.blocks-all'));
+  }
+
+  private async writeFiles(file: string, old: Profile | undefined, name: string, site: TargetProfile): Promise<LoadedProfile> {
+    const templates = TEMPLATES[this.language];
+    const { targets = {}, ...settings }: Partial<Profile> = old ?? { callouts: templates.callouts };
+    const styleguide = settings.styleguide ?? 'styleguide.md';
+    const anonymization = settings.anonymization ?? 'anonymization.json';
+    await this.writeNew(path.resolve(this.folder, styleguide), templates.styleguide);
+    await this.writeNew(path.resolve(this.folder, anonymization), templates.anonymization);
+    this.tell(message('setup.keep-private', { file: anonymization }));
+    const loaded: LoadedProfile = {
+      file,
+      legacy: false,
+      profile: { ...settings, language: this.language, styleguide, anonymization, targets: { ...targets, [name]: site } },
+    };
+    await saveProfile(loaded);
+    this.tell(message('setup.file-written', { file }));
+    return loaded;
+  }
+
+  /** Never changes a file that exists: somebody may have filled it in. */
+  private async writeNew(file: string, content: string): Promise<void> {
+    await mkdir(path.dirname(file), { recursive: true });
+    try {
+      await writeFile(file, content, { encoding: 'utf8', flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      this.tell(message('setup.file-kept', { file }));
+      return;
+    }
+    this.tell(message('setup.file-written', { file }));
+  }
+
+  private async createTestDraft(profile: LoadedProfile, name: string, site: TargetProfile): Promise<UploadResult | undefined> {
+    if (!site.test) {
+      if (this.answers.draft) this.tell(message('setup.test-not-written', { reason: message('setup.not-test-site') }));
+      return undefined;
+    }
+    // Without a person to ask, nothing is written to the site unless it was requested.
+    const ask = (): boolean | Promise<boolean> => !this.options.acceptDefaults && this.confirm(message('setup.ask-draft'), true);
+    if (!(this.answers.draft ?? (await ask()))) return undefined;
+    try {
+      const category = site.cache?.categories[0]?.name;
+      if (category === undefined) throw new WorkflowError('category-missing', message('setup.no-category'));
+      const folder = path.join(this.folder, TEST_ARTICLE);
+      await this.writeNew(path.join(folder, 'article.md'), TEMPLATES[this.language].testArticle(category));
+      const { env, fetch, timeoutMs } = this.options;
+      const target = await openTarget(profile, name, {
+        ...(env && { env }),
+        ...(fetch && { fetch }),
+        ...(timeoutMs !== undefined && { timeoutMs }),
+      });
+      const plan = await planUpload(target, folder);
+      this.options.dialog.tell(describePlan(plan, this.language));
+      const result = await uploadDraft(target, folder, plan.code);
+      this.options.dialog.tell(describeUpload(result, this.language));
+      this.tell(message('setup.test-look'));
+      return result;
+    } catch (error) {
+      // The profile is written already; a failed test must not hide that.
+      if (!(error instanceof LocalizedError)) throw error;
+      this.tell(message('setup.test-not-written', { reason: error.text }));
+      return undefined;
+    }
+  }
+}
+
+function setOrDelete(site: TargetProfile, name: 'author' | 'approver', value: string): void {
+  if (value) site[name] = value;
+  else delete site[name];
+}

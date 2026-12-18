@@ -360,7 +360,14 @@ describe('whoami', () => {
     const { client, calls } = site(() => json(me));
     assert.deepEqual(await whoami(client), {
       user: { id: 3, name: 'Tom & Co', slug: 'tom', roles: ['author'] },
-      can: { createPosts: true, uploadMedia: true, publishPosts: true, editOthersPosts: false, manageCategories: false },
+      can: {
+        createPosts: true,
+        uploadMedia: true,
+        publishPosts: true,
+        editOthersPosts: false,
+        manageCategories: false,
+        unfilteredHtml: false,
+      },
       restPath: '?rest_route=',
       wordpressVersion: undefined,
     });

@@ -1,5 +1,8 @@
+import { message } from '../messages/message.js';
 import { uploadMedia } from '../wp/upload.js';
 import { convertArticle } from './article.js';
+import { compareBlocks, findStoredBlocks } from './blocks.js';
+import type { BlockDifferences, StoredBlocks } from './blocks.js';
 import { WorkflowError } from './errors.js';
 import { assertPlanCode, preparePlan } from './plan.js';
 import type { PlanOptions, PlanWork, Target } from './plan.js';
@@ -13,7 +16,11 @@ export interface UploadResult extends WrittenPost {
   uploadedMedia: number[];
   /** True when only the time of an edit made in WordPress was recorded, because the article contains it. */
   acceptedWordpressEdit: boolean;
+  /** Blocks that WordPress stored differently, because it filters the HTML of the account or a plugin changes it. */
+  storedDifferently: BlockDifferences;
 }
+
+const NO_DIFFERENCES: BlockDifferences = { items: [], omitted: 0 };
 
 /**
  * Uploads the article as a draft, when the plan is still the one whose `code` a person approved. The options must be
@@ -27,17 +34,12 @@ export async function uploadDraft(
 ): Promise<UploadResult> {
   const { plan, work } = await preparePlan(target, folder, options);
   if (plan.result === 'edited-in-wordpress') {
-    throw new WorkflowError(
-      'edited-in-wordpress',
-      `Post ${plan.postId} was edited in WordPress (${plan.wordpressEdit?.at}). This is fine and that version counts; nothing was uploaded. ` +
-        'To go on with the article, take the edit over into it first; the plan shows the differences.',
-    );
+    const values = { id: plan.postId ?? 0, at: plan.wordpressEdit?.at ?? '' };
+    throw new WorkflowError('edited-in-wordpress', message('plan.edited', values));
   }
   if (plan.result === 'published') {
-    throw new WorkflowError(
-      'published',
-      `Post ${plan.postId} is published (${plan.postStatus}) and is not overwritten; nothing was uploaded. Edit single blocks instead.`,
-    );
+    const values = { id: plan.postId ?? 0, status: plan.postStatus ?? '' };
+    throw new WorkflowError('published', message('plan.published', values));
   }
   assertPlanCode(code, plan.code);
 
@@ -50,7 +52,17 @@ export async function uploadDraft(
       await state.save();
     }
     const { id, status, link, modified } = post;
-    return { target: target.name, result: 'unchanged', id, status, link, modified, uploadedMedia: [], acceptedWordpressEdit };
+    return {
+      target: target.name,
+      result: 'unchanged',
+      id,
+      status,
+      link,
+      modified,
+      uploadedMedia: [],
+      acceptedWordpressEdit,
+      storedDifferently: NO_DIFFERENCES,
+    };
   }
 
   const uploadedMedia = await uploadImages(target, work);
@@ -62,12 +74,32 @@ export async function uploadDraft(
 
   // Uploading images can take minutes; do not overwrite what somebody wrote in the meantime.
   if (post) await assertUnmodified(target.client, post);
+  const { content = '' } = data;
   const written = await writePost(target.client, post?.id, data);
-  state.recordPost(written);
+  state.recordPost(written.post);
   state.recordUpload();
+  const stored = compareStored(content, written.content);
+  state.storedBlocks = stored.blocks;
   state.wordpressEdit = undefined; // an edit gets here only with `overwrite`
   await state.save();
-  return { target: target.name, result: post ? 'updated' : 'created', ...written, uploadedMedia, acceptedWordpressEdit: false };
+  return {
+    target: target.name,
+    result: post ? 'updated' : 'created',
+    ...written.post,
+    uploadedMedia,
+    acceptedWordpressEdit: false,
+    storedDifferently: stored.differences,
+  };
+}
+
+/** What WordPress made of the content. Never fails: the post has been written by now. */
+export function compareStored(sent: string, stored: string): { blocks: StoredBlocks; differences: BlockDifferences } {
+  try {
+    return { blocks: findStoredBlocks(sent, stored), differences: compareBlocks(stored, sent) };
+  } catch (error) {
+    if (!(error instanceof WorkflowError)) throw error;
+    return { blocks: new Map(), differences: { items: [], omitted: 1 } }; // not even the block marks survived
+  }
 }
 
 async function uploadImages(target: Target, work: PlanWork): Promise<number[]> {

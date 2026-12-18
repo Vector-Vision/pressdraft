@@ -1,13 +1,20 @@
 import { createHash } from 'node:crypto';
-import { readFile, realpath } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { convert, scanImages } from '../convert.js';
 import type { ConvertOptions, MediaMap } from '../convert.js';
+import { Message, message } from '../messages/message.js';
 import { isAnimatedWebp } from '../media.js';
 import { WpError } from '../wp/errors.js';
 import { mediaType } from '../wp/upload.js';
+import { defaultAnonymizationRules, scanScripts, scanText } from './anonymization.js';
+import type { AnonymizationFinding } from './anonymization.js';
+import { splitBlocks, visiblePieces } from './blocks.js';
 import { WorkflowError } from './errors.js';
-import { parseArticle } from './header.js';
+import { fileInside, missingFile } from './files.js';
+import { fieldName, parseArticle } from './header.js';
+import { checkScript, checkSections, checkTitle, readOpenTasks } from './rules.js';
+import type { ArticleRules } from './rules.js';
 
 /** An image file of the article. */
 export interface ArticleImage {
@@ -38,19 +45,45 @@ export interface Article {
   images: ArticleImage[];
 }
 
+/** Names the site had when they were last read, to check an article without contacting the site. */
+export interface KnownTerms {
+  /** Date of the reading. */
+  read: string;
+  categories: readonly { name: string; slug: string }[];
+  tags: readonly { name: string; slug: string }[];
+}
+
+export interface CheckOptions {
+  convert?: ConvertOptions;
+  rules?: ArticleRules;
+  known?: KnownTerms;
+}
+
 export interface ArticleCheck {
   /** Problems that prevent an upload; empty when the article is fine. */
-  problems: string[];
+  problems: Message[];
+  /** Things a person should look at; they prevent nothing. */
+  warnings: Message[];
+  /** Places with private data, never the data itself. They are among the problems and warnings too. */
+  findings: AnonymizationFinding[];
+  /** Open tasks of the checklist. */
+  openTasks: string[];
+  /** Number of top-level blocks and of images; a person has to look at the images, the scan cannot read them. */
+  blocks: number;
+  images: number;
   /** Present only without problems. */
   article?: Article;
 }
 
-const ARTICLE_FILES = ['article.md', 'clanek.md'];
+const ARTICLE_FILES = ['article.md', 'clanek.md'] as const;
 
 /** Reads and checks the article in a folder without contacting WordPress. Reports all problems at once. */
-export async function checkArticle(folder: string, options: ConvertOptions = {}): Promise<ArticleCheck> {
-  const { header, body, bodyOffset } = parseArticle(await readArticleFile(folder));
-  const problems: string[] = [];
+export async function checkArticle(folder: string, options: CheckOptions = {}): Promise<ArticleCheck> {
+  const { convert: convertOptions = {}, rules = {}, known } = options;
+  const source = await readArticleFile(folder);
+  const { header, body, bodyOffset } = parseArticle(source.text);
+  const problems: Message[] = [];
+  const warnings: Message[] = [];
   const text = (name: string): string => {
     const value = header.get(name) ?? '';
     return Array.isArray(value) ? value.join(', ') : value;
@@ -61,25 +94,41 @@ export async function checkArticle(folder: string, options: ConvertOptions = {})
   };
 
   for (const name of ['title', 'slug', 'excerpt', 'categories']) {
-    if (text(name) === '') problems.push(`The header field "${name}" is missing.`);
+    if (text(name) === '') problems.push(message('article.field-missing', { field: name }));
   }
   const slug = text('slug');
   if (slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-    problems.push(`The slug "${slug}" may contain only a-z, 0-9 and single hyphens.`);
+    problems.push(message('article.slug-invalid', { slug }));
+  }
+  const longTitle = checkTitle(text('title'), rules.titleMaxLength);
+  if (longTitle) warnings.push(longTitle);
+  if (known) {
+    const has = (terms: KnownTerms['tags'], name: string): boolean =>
+      terms.some((term) => term.slug === name || term.name.toLowerCase() === name.toLowerCase());
+    const date = known.read.slice(0, 10);
+    for (const name of list('categories')) {
+      if (!has(known.categories, name)) problems.push(message('article.category-not-cached', { name, date }));
+    }
+    for (const name of list('tags')) {
+      if (!has(known.tags, name)) warnings.push(message('article.tag-not-cached', { name, date }));
+    }
   }
 
   const load = async (file: string, alt: string, caption: string): Promise<ArticleImage | undefined> => {
-    if (!alt) problems.push(`The image ${file} has no alternative text.`);
+    if (!alt) problems.push(message('article.image-no-alt', { file }));
     const loaded = await loadImage(folder, file);
-    if (typeof loaded === 'string') {
+    if (loaded instanceof Message) {
       problems.push(loaded);
       return undefined;
     }
     return { ...loaded, path: file, alt, caption };
   };
 
-  const scan = scanImages(body, { ...options, lineOffset: bodyOffset });
-  if (scan.error) problems.push(scan.error.message);
+  const onFallback = (note: Message): void => {
+    warnings.push(note);
+  };
+  const scan = scanImages(body, { ...convertOptions, onFallback, lineOffset: bodyOffset });
+  if (scan.error) problems.push(scan.error.text);
   const images = new Map<string, ArticleImage>();
   for (const { path: file, alt, caption } of scan.images) {
     if (images.has(file)) continue;
@@ -96,10 +145,33 @@ export async function checkArticle(folder: string, options: ConvertOptions = {})
     if (image) featuredImage = { kind: 'file', image };
   }
 
+  problems.push(...checkSections(body, rules.requiredSections));
+  if (rules.scriptLibrary) {
+    const problem = await checkScript(body, rules.scriptLibrary, (field) => text(fieldName(field)));
+    if (problem) problems.push(problem);
+  }
+  const openTasks = await readOpenTasks(folder, rules.checklist);
+  if (openTasks.length > 0) warnings.push(message('article.open-tasks', { file: rules.checklist ?? '', count: openTasks.length }));
 
-  if (problems.length > 0) return { problems };
-  return {
+  const anonymization = rules.anonymization ?? defaultAnonymizationRules();
+  const findings = [...scanText(source.text, anonymization, source.file), ...(await scanScripts(folder, anonymization))];
+  for (const { file, line, rule } of findings) {
+    // A listed value is certainly private; a pattern also matches e.g. a version number that looks like an IP address.
+    if (typeof rule === 'number') problems.push(message('anonymization.found-value', { file, line, number: rule }));
+    else warnings.push(message('anonymization.found-pattern', { file, line, kind: rule }));
+  }
+
+  const checked = {
     problems,
+    warnings,
+    findings,
+    openTasks,
+    blocks: scan.error ? 0 : visiblePieces(splitBlocks(scan.content)).length,
+    images: images.size + (featuredImage.kind === 'file' && !images.has(featuredImage.image.path) ? 1 : 0),
+  };
+  if (problems.length > 0) return checked;
+  return {
+    ...checked,
     article: {
       title: text('title'),
       slug,
@@ -116,57 +188,57 @@ export async function checkArticle(folder: string, options: ConvertOptions = {})
 }
 
 /** Like `checkArticle`, but refuses an article with problems. */
-export async function readArticle(folder: string, options: ConvertOptions = {}): Promise<Article> {
-  const { article, problems } = await checkArticle(folder, options);
-  if (!article) throw new WorkflowError('article-invalid', `The article has problems:\n- ${problems.join('\n- ')}`);
-  return article;
+export async function readArticle(
+  folder: string,
+  options: CheckOptions = {},
+): Promise<{ article: Article; warnings: Message[] }> {
+  const { article, problems, warnings, images } = await checkArticle(folder, options);
+  if (!article) throw new WorkflowError('article-invalid', message('article.has-problems', { problems: { lines: problems } }));
+  if (images > 0) warnings.push(message('anonymization.images', { count: images }));
+  return { article, warnings };
 }
 
 /** Tells whether an uploaded image is animated, from its local file; false when the file is gone. */
 export async function isAnimatedFile(folder: string, file: string): Promise<boolean> {
   const loaded = await loadImage(folder, file);
-  return typeof loaded !== 'string' && loaded.animated;
+  return !(loaded instanceof Message) && loaded.animated;
 }
 
 export function convertArticle(article: Article, media: MediaMap, options: ConvertOptions = {}): string {
   return convert(article.body, media, { ...options, lineOffset: article.bodyOffset });
 }
 
-async function readArticleFile(folder: string): Promise<string> {
-  const found: string[] = [];
+async function readArticleFile(folder: string): Promise<{ file: string; text: string }> {
+  const found: { file: string; text: string }[] = [];
   for (const name of ARTICLE_FILES) {
-    const content = await readFile(path.join(folder, name), 'utf8').catch(missingFile);
-    if (content !== undefined) found.push(content);
+    const text = await readFile(path.join(folder, name), 'utf8').catch(missingFile);
+    if (text !== undefined) found.push({ file: name, text });
   }
-  if (found.length > 1) throw new WorkflowError('article-invalid', `The folder has both ${ARTICLE_FILES.join(' and ')}; keep one.`);
-  if (found[0] === undefined) throw new WorkflowError('article-invalid', `No ${ARTICLE_FILES[0]} in ${folder}.`);
+  if (found.length > 1) {
+    const files = message('text.and', { first: ARTICLE_FILES[0], second: ARTICLE_FILES[1] });
+    throw new WorkflowError('article-invalid', message('article.two-files', { files }));
+  }
+  if (!found[0]) throw new WorkflowError('article-invalid', message('article.no-file', { file: ARTICLE_FILES[0], folder }));
   return found[0];
 }
 
 type LoadedFile = Pick<ArticleImage, 'filename' | 'data' | 'sha256' | 'animated'>;
 
 /** Returns the file, or the problem with it. */
-async function loadImage(folder: string, file: string): Promise<LoadedFile | string> {
-  if (/^[a-z][a-z0-9+.-]+:/i.test(file)) return `The image ${file} must be a file of the article, not a URL.`;
-  const target = await realpath(path.join(folder, file)).catch(missingFile);
-  if (target === undefined) return `The image ${file} does not exist in the folder of the article.`;
+async function loadImage(folder: string, file: string): Promise<LoadedFile | Message> {
+  if (/^[a-z][a-z0-9+.-]+:/i.test(file)) return message('article.image-url', { file });
   // An article must not be able to publish other files of the computer.
-  const relative = path.relative(await realpath(folder), target);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) return `The image ${file} is outside the folder of the article.`;
+  const target = await fileInside(folder, file);
+  if (target === 'missing') return message('article.image-missing', { file });
+  if (target === 'outside') return message('article.image-outside', { file });
   const filename = path.basename(file);
   try {
     mediaType(filename);
   } catch (error) {
     if (!(error instanceof WpError)) throw error;
-    return error.message;
+    return error.text;
   }
-  const data = await readFile(target);
+  const data = await readFile(target.path);
   const sha256 = createHash('sha256').update(data).digest('hex').toUpperCase();
   return { filename, data, sha256, animated: isAnimatedWebp(data) };
-}
-
-export function missingFile(error: unknown): undefined {
-  const code = (error as NodeJS.ErrnoException).code;
-  if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error;
-  return undefined;
 }

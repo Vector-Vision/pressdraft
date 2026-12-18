@@ -1,3 +1,4 @@
+import { message } from '../messages/message.js';
 import type { WpClient } from '../wp/client.js';
 import { WpError } from '../wp/errors.js';
 import { decodeEntities } from '../wp/html.js';
@@ -64,16 +65,10 @@ export async function readPost(client: WpClient, id: number): Promise<Post> {
     raw = (await client.get<RawPost>(`/wp/v2/posts/${id}`, { context: 'edit', _fields: FIELDS })).data;
   } catch (error) {
     if (!(error instanceof WpError && error.wpCode === 'rest_post_invalid_id')) throw error;
-    throw new WorkflowError(
-      'post-missing',
-      `Post ${id} does not exist at ${client.url} any more. If it was deleted on purpose, remove its wp_id from the state file of the article.`,
-    );
+    throw new WorkflowError('post-missing', message('post.missing', { id, url: client.url }));
   }
   if (raw.status === 'trash') {
-    throw new WorkflowError(
-      'post-trashed',
-      `Post ${id} is in the trash. Restore it, or delete it for good and remove its wp_id from the state file.`,
-    );
+    throw new WorkflowError('post-trashed', message('post.trashed', { id }));
   }
   return {
     id: raw.id,
@@ -100,28 +95,30 @@ export interface WrittenPost {
   modified: string;
 }
 
-/** The only place that writes posts. */
-export async function writePost(client: WpClient, id: number | undefined, data: PostData): Promise<WrittenPost> {
+/** The only place that writes posts. `content` is what WordPress stored, which can differ from what it was sent. */
+export async function writePost(
+  client: WpClient,
+  id: number | undefined,
+  data: PostData,
+): Promise<{ post: WrittenPost; content: string }> {
   assertDraftStatus(data.status);
   const route = id === undefined ? '/wp/v2/posts' : `/wp/v2/posts/${id}`;
   // Without a status WordPress creates a draft too, but the rule should not depend on a default.
   const body = id === undefined ? { ...data, status: 'draft' } : data;
   const { data: raw, status } = await client.post<RawPost | null>(route, body, {
     context: 'edit',
-    _fields: 'id,status,link,modified_gmt',
+    _fields: 'id,status,link,modified_gmt,content',
   });
-  if (typeof raw?.id !== 'number' || typeof raw.modified_gmt !== 'string') {
-    throw new WpError('response-invalid', `POST ${route}: the answer does not describe a post.`, { status });
+  if (typeof raw?.id !== 'number' || typeof raw.modified_gmt !== 'string' || typeof raw.content?.raw !== 'string') {
+    throw new WpError('response-invalid', message('wp.not-post', { request: `POST ${route}` }), { status });
   }
-  return { id: raw.id, status: raw.status, link: raw.link, modified: raw.modified_gmt.slice(0, 19) };
+  const post = { id: raw.id, status: raw.status, link: raw.link, modified: raw.modified_gmt.slice(0, 19) };
+  return { post, content: raw.content.raw };
 }
 
 export function assertDraftStatus(status: unknown): void {
   if (status !== undefined && status !== 'draft') {
-    throw new WorkflowError(
-      'status-not-draft',
-      `Refusing the status "${String(status)}": this tool writes drafts only. Publish the post yourself in WordPress.`,
-    );
+    throw new WorkflowError('status-not-draft', message('post.status', { status: String(status) }));
   }
 }
 
@@ -129,10 +126,7 @@ export function assertDraftStatus(status: unknown): void {
 export async function assertUnmodified(client: WpClient, expected: Post): Promise<void> {
   const current = await readPost(client, expected.id);
   if (current.modified !== expected.modified || current.status !== expected.status) {
-    throw new WorkflowError(
-      'plan-changed',
-      `Post ${expected.id} was changed in WordPress a moment ago (${current.modified}) and was not overwritten. Make a new plan.`,
-    );
+    throw new WorkflowError('plan-changed', message('post.changed-now', { id: expected.id, at: current.modified }));
   }
 }
 
