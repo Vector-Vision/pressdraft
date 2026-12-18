@@ -1,29 +1,78 @@
 # pressdraft
 
-Turns Markdown articles into WordPress posts made of core Gutenberg blocks. The goal is a publishing
-pipeline that only ever writes **drafts**: a person always decides what goes live.
+Write articles in Markdown and store them as **drafts** on your own WordPress site, with Claude Code or from your own
+program. Before every write you see a plan and approve it. Nothing is ever published: you do that in WordPress.
 
-> **Status: early development.** The library works: converting, the WordPress client, the plan / upload
-> workflow, and the setup of a new site. The MCP server and the Claude Code plugin are planned. Nothing is
+> **Status: early development**, version 0.1.0. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
 > published to npm yet.
 
-## Setting up a site
+What you get:
 
-```sh
-npx pressdraft init
+- a **plugin for Claude Code** with an MCP server, the skill `/pressdraft:article` (from source material to a draft) and
+  the agent `pressdraft:editor`,
+- a **library** for Node.js without dependencies, and a small command line program for the setup of a site.
+
+## Install the plugin
+
+You need Claude Code and **Node.js 22 or newer** on the `PATH`. The server is a single file in the plugin; nothing else
+is installed.
+
+```
+/plugin marketplace add <owner>/pressdraft
+/plugin install pressdraft@pressdraft
 ```
 
-The setup asks for the address of the site and a short name for it, checks the connection and the role of the
-account, reads the categories, tags, authors and blocks, and writes `pressdraft.config.json`, a short style guide and
-rules for anonymization. On a test site it can also create a draft with every kind of block. It never asks for a
-password: it says which two environment variables to set, and stops until they are there. Files that exist already
-are kept, except that the profile gets the new values. `npx pressdraft init --help` lists the options, `setUp` is the
-same thing as a function.
+Or in one step, with Claude Code 2.1.275 or later: `/plugin install pressdraft --marketplace <owner>/pressdraft`.
 
-**The account needs the role Author**, not more. WordPress filters the HTML of authors; the blocks this tool writes
-get through, and the upload reports any block that WordPress stored differently from what it was sent.
+Replace `<owner>` with the GitHub account this repository is in. To try it from a copy on your disk:
+`claude --plugin-dir ./plugin`.
 
-### The profile
+## Connect your site
+
+1. **Use an account with the role Author.** It may create posts and upload images, and it cannot change the posts
+   of others. Do not use an administrator.
+2. In WordPress, signed in as that user, open **Users > Profile > Application Passwords**, enter a name such as
+   "pressdraft" and add it. It works for programs only (REST API and XML-RPC), not for signing in to the
+   administration, and you can revoke it at any time. The password you sign in with is not needed. Application
+   passwords need https, except on a local site.
+3. Fill in the plugin settings. All are optional, fill in those for the sites you have.
+   `/plugin configure pressdraft` opens them at any time. **Restart Claude Code afterwards.**
+
+   | Settings | Target in your project | Environment variables instead |
+   |---|---|---|
+   | Production: site, user, application password | `production` | `PRESSDRAFT_PRODUCTION_SITE`, `_USER`, `_PASSWORD` |
+   | Test: site, user, application password | `test` | `PRESSDRAFT_TEST_SITE`, `_USER`, `_PASSWORD` |
+   | – | any other name, e.g. `my-blog` | `PRESSDRAFT_MY_BLOG_SITE`, `_USER`, `_PASSWORD` |
+
+   The names line up like this: the settings of the plugin always belong to the targets called `production` and `test`.
+   For more sites, or other names, set the variables before you start Claude Code. A filled-in setting wins over a
+   variable. The address of the site is there for your safety: the password is sent to that site and to no other. It may
+   stay empty only for a site on this computer.
+4. Start Claude Code **in the folder of your project** and say, for example, "Set up my WordPress site with pressdraft".
+   The setup reads the categories, tags, authors and blocks of the site and writes three files: the profile
+   `pressdraft.config.json`, a style guide and anonymization rules. Fill in the last two before the first article.
+
+## Write an article
+
+Put your notes, scripts and screenshots into `inbox/<topic>/` and ask Claude to write an article about them. The skill
+goes through the outline, the text following your style guide, anonymization, the check, the plan and the upload as a
+draft. After that, proofread and publish the article in WordPress.
+
+| Tool of the server | What it does | Writes |
+|---|---|---|
+| `setup` | connects a site, writes or refreshes the profile | files in the project; a test draft only when asked to, on a test site |
+| `check_connection` | account, role and rights | – |
+| `list_terms` | existing categories and tags | the profile |
+| `list_articles` | articles and source material in the project | – |
+| `check_article` | checks an article without the site | – |
+| `plan_upload` | shows what the upload would change, gives a plan code | – |
+| `upload_draft` | stores the article as a draft; needs the plan code | WordPress |
+| `edit_block` | changes one block of a post; needs a plan code as well | WordPress |
+
+The server works in other programs that speak MCP too:
+`node plugin/server/pressdraft-mcp.mjs --project <folder of your project>`, with the environment variables above.
+
+## The profile
 
 `pressdraft.config.json` describes one or more sites. Its format is in
 [`schema/pressdraft.config.schema.json`](schema/pressdraft.config.schema.json).
@@ -33,6 +82,7 @@ get through, and the upload reports any block that WordPress stored differently 
 | `language` | language of messages, `en` (default) or `cs` |
 | `styleguide`, `anonymization` | paths to your style guide and anonymization rules |
 | `checks` | `titleMaxLength` (70), `requiredSections`, `checklist` |
+| `folders` | `inbox`, `drafts`, `published`: where the articles are; by default `inbox/`, `articles/`, `published/` |
 | `scriptLibrary` | optional: a section of the article must contain a script from a folder unchanged |
 | `callouts` | labels and CSS classes of the callouts; the styles themselves belong to your theme |
 | `targets.<name>` | `url`, `restPath`, `test`, `author`, `approver`, `featuredImages` |
@@ -42,27 +92,36 @@ A profile with a password is refused. Writing drafts only, the approval of plans
 in WordPress cannot be switched off there. The cache contains the names of the authors of the site; think of that
 before you publish the file.
 
-```js
-import { checkArticle, checkOptions, loadProfile, openTarget } from 'pressdraft';
+Keep the anonymization rules and your source material out of git once they contain real data.
 
-const profile = await loadProfile('.');
-const check = await checkArticle('articles/stations', await checkOptions(profile, 'my-blog')); // works offline
-const target = await openTarget(profile, 'my-blog'); // for planUpload and uploadDraft
-```
+## What is guaranteed, and what is not
 
-## Converting Markdown
+**Guaranteed by the code:**
 
-```js
-import { convert } from 'pressdraft';
+- Posts are created and updated with the status `draft` only. A published, scheduled or private post is never overwritten
+  as a whole.
+- An upload or an edit needs the code of the current plan. If the article or the post has changed since the plan, nothing
+  is written.
+- An edit made in WordPress is never overwritten by the plugin; there is no option for it. The plan shows the
+  differences.
+- Media IDs and addresses are those WordPress returned. Categories must exist, and the plugin creates no tags.
+- The password is used for one site only, and does not appear in answers, errors or files of the project.
 
-const content = convert('## Hello\n\n![A chart](images/chart.webp "Fig. 1")', {
-  // ID and URL as returned by WordPress when the image was uploaded
-  'images/chart.webp': { id: 101, url: 'https://example.invalid/chart.webp' },
-});
-```
+**Not guaranteed:**
 
-`convert(markdown, media, options)` returns the post content, or throws a `ConvertError` with a stable
-`code` and the `line` of the problem.
+- The code cannot tell whether a person has approved a plan. Claude is told to ask, and Claude Code asks for permission
+  before a tool runs. Do not switch that prompt off for `upload_draft` and `edit_block`.
+- The edit of a block in a published post is public at once.
+- The scan for private data knows only what its rules describe, and **it does not look into images**.
+- WordPress filters the HTML of an Author. The blocks of this tool get through, with one known exception: a label of a tab
+  with angle brackets, e.g. `List<T>`, loses them in the settings of the block. Every upload compares the result and
+  reports what was stored differently. More important: **when an Author edits one block, WordPress filters the whole
+  post**, so an iframe or a script that an administrator put into another block gets lost. The plan warns about it; let an
+  Editor or an administrator make such a change.
+- Plugins of your site can change or refuse what is stored.
+
+More about passwords and risks is in [SECURITY.md](SECURITY.md). The software comes **without any warranty**, see the
+[license](LICENSE). Try it on a test site first, and have a backup of your site.
 
 ## Supported Markdown
 
@@ -103,7 +162,43 @@ syntax are errors: the converter never invents media IDs or URLs.
 
 The labels of callouts are Czech by default; pass `options.callouts` to set your own labels and classes.
 
-## Connecting to WordPress
+## The library
+
+Not on npm yet: build it with `npm ci` and `npm run build`.
+
+### Setting up a site from a terminal
+
+```sh
+node dist/cli.js init      # npx pressdraft init, once it is on npm
+```
+
+It asks for the address of the site and a short name for it and does the same as the tool `setup`. It never asks for a
+password: it says which environment variables to set, and stops until they are there. `--help` lists the options,
+`setUp` is the same thing as a function. With `PRESSDRAFT_<TARGET>_SITE` the password is tied to one site here too.
+
+```js
+import { checkArticle, checkOptions, loadProfile, openTarget } from 'pressdraft';
+
+const profile = await loadProfile('.');
+const check = await checkArticle('articles/stations', await checkOptions(profile, 'my-blog')); // works offline
+const target = await openTarget(profile, 'my-blog'); // for planUpload and uploadDraft
+```
+
+### Converting Markdown
+
+```js
+import { convert } from 'pressdraft';
+
+const content = convert('## Hello\n\n![A chart](images/chart.webp "Fig. 1")', {
+  // ID and URL as returned by WordPress when the image was uploaded
+  'images/chart.webp': { id: 101, url: 'https://example.invalid/chart.webp' },
+});
+```
+
+`convert(markdown, media, options)` returns the post content, or throws a `ConvertError` with a stable
+`code` and the `line` of the problem.
+
+### Connecting to WordPress
 
 ```js
 import { credentialsFromEnv, listCategories, whoami, WpClient } from 'pressdraft';
@@ -130,7 +225,7 @@ console.log(await listCategories(client));
 This low-level client can do whatever the role of the user allows, including publishing and deleting. The
 workflow below uses it to write drafts only. Give the tool an account with a limited role all the same.
 
-## Articles
+### Articles
 
 An article is a folder with `article.md` and its images:
 
@@ -180,7 +275,7 @@ Messages are `Message` objects: `String(message)` is English, `message.in('cs')`
 `describeUpload` write a whole plan or result as text. Errors have an English `message`; `localize(error, 'cs')`
 translates it. Use the stable `code` in programs.
 
-### Older Czech format
+#### Older Czech format
 
 The header fields `titulek`, `perex`, `kategorie`, `stitky`, `nahled`, `nahled_alt`, `stav` and `datum` work as
 aliases of the English ones, and `clanek.md` is accepted instead of `article.md`. Such an article keeps its state in
@@ -196,11 +291,17 @@ Needs Node.js 22 or newer.
 npm ci
 npm test
 npm run scan
+npm run bundle        # builds plugin/server/pressdraft-mcp.mjs; commit the result
+npm run bundle:check
 ```
 
 The integration tests are skipped unless `PRESSDRAFT_TEST_URL`, `PRESSDRAFT_TEST_USER` and
 `PRESSDRAFT_TEST_PASSWORD` are set. They accept only a WordPress on this computer, where they create drafts and
 images, publish one of the posts, and delete them all. Run them as an Author, and on an older WordPress too.
+
+The MCP server is in `src/mcp`, its bundle in `plugin/server`. The bundle is committed, because an installed plugin gets no
+`npm install`; the CI fails when it does not match the source. `claude plugin validate .` checks the marketplace and
+`claude plugin validate plugin` the plugin.
 
 The profile schema has one source, `src/profile/schema.ts`; `npm run schema` writes the JSON copy. Every text a user
 can see is in `src/messages`, in both languages.
@@ -211,6 +312,12 @@ paths). List your own private words in `.private-denylist`, one per line; git ig
 `test/fixtures/expected-blocks.html` and the `expected` values in `edge-cases.json` come from the reference
 converter that this package is a port of. Do not edit them by hand or regenerate them from this package. The one
 difference made on purpose, the escaping of `<`, `>` and `--` in block attributes, is named in the test.
+
+### Versions
+
+`package.json` and `plugin/.claude-plugin/plugin.json` have the same version; the bundle check compares them. Claude Code
+offers an update only when the version changes. Until 1.0 a minor version may change the interface. What changed is in the
+[changelog](CHANGELOG.md).
 
 ## License
 

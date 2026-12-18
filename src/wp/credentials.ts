@@ -1,6 +1,8 @@
 import { message } from '../messages/message.js';
 import { WpError } from './errors.js';
 
+export type Environment = Readonly<Record<string, string | undefined>>;
+
 /**
  * User name and application password. The password is a private field: printing, inspecting or
  * serializing the object does not reveal it.
@@ -45,10 +47,35 @@ export function credentialVariables(target: string): { user: string; password: s
   return { user: `${prefix}_USER`, password: `${prefix}_PASSWORD` };
 }
 
+/** Name of the optional variable with the address the password of a target belongs to. */
+export const siteVariable = (target: string): string => credentialVariables(target).user.replace(/USER$/, 'SITE');
+
+/**
+ * Refuses to use the password of a target for another site than the one named in `PRESSDRAFT_<TARGET>_SITE`. The
+ * address of a target is in a file of the project, and whoever wrote that file must not get the password.
+ * Without the variable nothing is checked, unless `required`.
+ */
+export function assertCredentialSite(target: string, url: string, env: Environment = process.env, required = false): void {
+  const variable = siteVariable(target);
+  const site = env[variable]?.trim();
+  if (!site) {
+    if (required) throw new WpError('credentials-other-site', message('credentials.site-missing', { target, url, variable }));
+  } else if (address(site) !== address(url)) {
+    throw new WpError('credentials-other-site', message('credentials.site-differs', { target, site, url }));
+  }
+}
+
+function address(text: string): string {
+  const full = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+  if (!URL.canParse(full)) return text;
+  const { protocol, host, pathname } = new URL(full);
+  return `${protocol}//${host}${pathname.replace(/\/+$/, '')}`;
+}
+
 /** Reads the credentials of a target from the environment, the only supported source. */
 export function credentialsFromEnv(
   target: string,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Environment = process.env,
 ): Credentials {
   const names = credentialVariables(target);
   const user = env[names.user]?.trim();

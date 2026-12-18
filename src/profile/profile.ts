@@ -5,14 +5,16 @@ import type { CalloutKind, CalloutStyle } from '../convert.js';
 import { message } from '../messages/message.js';
 import type { Language, Message } from '../messages/message.js';
 import { detectBlocks } from '../wp/block-types.js';
-import { WpClient } from '../wp/client.js';
+import { isLocal, WpClient } from '../wp/client.js';
 import type { RestPath, WpClientOptions } from '../wp/client.js';
-import { credentialsFromEnv, credentialVariables } from '../wp/credentials.js';
+import { assertCredentialSite, credentialsFromEnv, credentialVariables } from '../wp/credentials.js';
+import type { Environment } from '../wp/credentials.js';
 import { WpError } from '../wp/errors.js';
 import { listAuthors, listCategories, listTags } from '../wp/taxonomies.js';
 import { parseAnonymizationRules } from '../workflow/anonymization.js';
 import type { AnonymizationRules } from '../workflow/anonymization.js';
 import type { CheckOptions } from '../workflow/article.js';
+import type { ArticleFolders } from '../workflow/articles.js';
 import { WorkflowError } from '../workflow/errors.js';
 import { missingFile } from '../workflow/files.js';
 import type { Target } from '../workflow/plan.js';
@@ -30,6 +32,8 @@ export interface Profile {
   styleguide?: string;
   anonymization?: string;
   checks?: { titleMaxLength?: number; requiredSections?: string[]; checklist?: string };
+  /** Folders with the articles, relative to the file; see `DEFAULT_FOLDERS`. */
+  folders?: Partial<ArticleFolders>;
   scriptLibrary?: { section: string; folder: string; field?: string };
   callouts?: Partial<Record<CalloutKind, CalloutStyle>>;
   targets: Record<string, TargetProfile>;
@@ -117,7 +121,12 @@ function checkTargets({ targets }: Profile): Message[] {
 
 export interface OpenTargetOptions extends Pick<WpClientOptions, 'fetch' | 'timeoutMs'> {
   /** Where the credentials are; the environment of the process by default. */
-  env?: Readonly<Record<string, string | undefined>>;
+  env?: Environment;
+  /**
+   * Uses a password only for the site in `PRESSDRAFT_<TARGET>_SITE`, except on this computer. For programs that work
+   * in projects somebody else may have written.
+   */
+  requireSite?: boolean;
 }
 
 /**
@@ -192,8 +201,13 @@ function chooseTarget({ targets }: Profile, name: string | undefined): [name: st
   return [chosen, site];
 }
 
-function siteClient(name: string, site: TargetProfile, { env, ...options }: OpenTargetOptions): WpClient {
+export function siteClient(
+  name: string,
+  site: Pick<TargetProfile, 'url' | 'restPath'>,
+  { env, requireSite = false, ...options }: OpenTargetOptions,
+): WpClient {
   const credentials = credentialsFromEnv(name, env);
+  assertCredentialSite(name, site.url, env, requireSite && !isLocal(site.url));
   return new WpClient({ url: site.url, credentials, ...(site.restPath && { restPath: site.restPath }), ...options });
 }
 

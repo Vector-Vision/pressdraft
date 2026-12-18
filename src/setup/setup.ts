@@ -1,15 +1,17 @@
+import { existsSync } from 'node:fs';
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { USED_BLOCKS } from '../block-support.js';
 import { LANGUAGES, localize, LocalizedError, message } from '../messages/message.js';
 import type { Language, Message } from '../messages/message.js';
-import { loadProfile, openTarget, PROFILE_FILE, readSite, saveProfile } from '../profile/profile.js';
+import { loadProfile, openTarget, PROFILE_FILE, readSite, saveProfile, siteClient } from '../profile/profile.js';
 import type { LoadedProfile, OpenTargetOptions, Profile, TargetProfile } from '../profile/profile.js';
 import { WpClient } from '../wp/client.js';
 import { whoami } from '../wp/connection.js';
 import type { Connection } from '../wp/connection.js';
-import { credentialsFromEnv, credentialVariables } from '../wp/credentials.js';
+import { credentialVariables } from '../wp/credentials.js';
 import { WpError } from '../wp/errors.js';
+import { DEFAULT_FOLDERS } from '../workflow/articles.js';
 import { describePlan, describeUpload } from '../workflow/describe.js';
 import { WorkflowError } from '../workflow/errors.js';
 import { missingFile } from '../workflow/files.js';
@@ -45,6 +47,8 @@ export interface SetupOptions extends OpenTargetOptions {
   answers?: SetupAnswers;
   /** Takes the defaults instead of asking. */
   acceptDefaults?: boolean;
+  /** Replaces the instructions for a terminal that are shown when the credentials are missing. */
+  credentialsHelp?: (target: string) => Message;
   /** Told the language once it is known, so that an error can be shown in it. */
   onLanguage?: (language: Language) => void;
 }
@@ -55,7 +59,7 @@ export type SetupResult =
   | { status: 'credentials-missing'; variables: { user: string; password: string } }
   | { status: 'cancelled' };
 
-const TEST_ARTICLE = 'articles/pressdraft-test';
+const TEST_ARTICLE = 'pressdraft-test';
 const LOCAL = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/;
 
 /**
@@ -180,7 +184,7 @@ class Setup {
     let url = '';
     await this.question('url', message('setup.ask-url'), old, (answer) =>
       this.problemOf(async () => {
-        const client = this.client(answer);
+        const client = new WpClient({ url: answer, ...this.connection() });
         this.tell(message('setup.rest-found', { path: await client.restPath() }));
         url = client.url;
       }),
@@ -218,21 +222,26 @@ class Setup {
 
   // --- steps ---
 
-  private client(url: string, name?: string): WpClient {
-    const { env, fetch, timeoutMs } = this.options;
-    return new WpClient({
-      url,
-      ...(name !== undefined && { credentials: credentialsFromEnv(name, env) }),
-      ...(fetch && { fetch }),
-      ...(timeoutMs !== undefined && { timeoutMs }),
-    });
+  private connection(): Pick<OpenTargetOptions, 'fetch' | 'timeoutMs'> {
+    const { fetch, timeoutMs } = this.options;
+    return { ...(fetch && { fetch }), ...(timeoutMs !== undefined && { timeoutMs }) };
+  }
+
+  /** The same options for every client that gets the password. */
+  private trusted(): OpenTargetOptions {
+    const { env, requireSite = false } = this.options;
+    return { ...this.connection(), ...(env && { env }), requireSite };
   }
 
   private async connect(name: string, url: string): Promise<WpClient | undefined> {
     try {
-      return this.client(url, name);
+      return siteClient(name, { url }, this.trusted());
     } catch (error) {
       if (!(error instanceof WpError && error.code === 'credentials-missing')) throw error;
+    }
+    if (this.options.credentialsHelp) {
+      this.tell(this.options.credentialsHelp(name));
+      return undefined;
     }
     const command = ['npx pressdraft init', `--language ${this.language}`, `--target ${name}`, `--url "${url}"`];
     if (this.folder !== process.cwd()) command.push(`--folder "${this.folder}"`);
@@ -277,6 +286,11 @@ class Setup {
 
   /** Never changes a file that exists: somebody may have filled it in. */
   private async writeNew(file: string, content: string): Promise<void> {
+    // The paths come from the profile, which may be from somebody else. A file that exists outside is only used.
+    const relative = path.relative(this.folder, file);
+    if ((relative.split(path.sep)[0] === '..' || path.isAbsolute(relative)) && !existsSync(file)) {
+      throw new WorkflowError('profile-invalid', message('setup.file-outside', { file }));
+    }
     await mkdir(path.dirname(file), { recursive: true });
     try {
       await writeFile(file, content, { encoding: 'utf8', flag: 'wx' });
@@ -299,14 +313,9 @@ class Setup {
     try {
       const category = site.cache?.categories[0]?.name;
       if (category === undefined) throw new WorkflowError('category-missing', message('setup.no-category'));
-      const folder = path.join(this.folder, TEST_ARTICLE);
+      const folder = path.join(this.folder, profile.profile.folders?.drafts ?? DEFAULT_FOLDERS.drafts, TEST_ARTICLE);
       await this.writeNew(path.join(folder, 'article.md'), TEMPLATES[this.language].testArticle(category));
-      const { env, fetch, timeoutMs } = this.options;
-      const target = await openTarget(profile, name, {
-        ...(env && { env }),
-        ...(fetch && { fetch }),
-        ...(timeoutMs !== undefined && { timeoutMs }),
-      });
+      const target = await openTarget(profile, name, this.trusted());
       const plan = await planUpload(target, folder);
       this.options.dialog.tell(describePlan(plan, this.language));
       const result = await uploadDraft(target, folder, plan.code);

@@ -1,0 +1,14 @@
+{
+  "name": "pressdraft",
+  "description": "Writes articles as WordPress drafts; a person approves every plan and publishes.",
+  "owner": { "name": "Radek Vlach" },
+  "plugins": [
+    {
+      "name": "pressdraft",
+      "source": "./plugin",
+      "description": "Write articles in Markdown and store them as WordPress drafts, with a plan you approve before every write.",
+      "category": "productivity",
+      "tags": ["wordpress", "writing"]
+    }
+  ]
+}

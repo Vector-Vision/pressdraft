@@ -75,7 +75,7 @@ export interface ArticleCheck {
   article?: Article;
 }
 
-const ARTICLE_FILES = ['article.md', 'clanek.md'] as const;
+export const ARTICLE_FILES = ['article.md', 'clanek.md'] as const;
 
 /** Reads and checks the article in a folder without contacting WordPress. Reports all problems at once. */
 export async function checkArticle(folder: string, options: CheckOptions = {}): Promise<ArticleCheck> {

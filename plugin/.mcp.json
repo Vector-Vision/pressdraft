@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "pressdraft": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/pressdraft-mcp.mjs"],
+      "env": {
+        "PRESSDRAFT_OPTION_PRODUCTION_SITE": "${user_config.production_site}",
+        "PRESSDRAFT_OPTION_PRODUCTION_USER": "${user_config.production_user}",
+        "PRESSDRAFT_OPTION_PRODUCTION_PASSWORD": "${user_config.production_app_password}",
+        "PRESSDRAFT_OPTION_TEST_SITE": "${user_config.test_site}",
+        "PRESSDRAFT_OPTION_TEST_USER": "${user_config.test_user}",
+        "PRESSDRAFT_OPTION_TEST_PASSWORD": "${user_config.test_app_password}"
+      }
+    }
+  }
+}

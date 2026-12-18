@@ -51,6 +51,28 @@
       },
       "additionalProperties": false
     },
+    "folders": {
+      "type": "object",
+      "description": "Folders with the articles, relative to this file. Every article has a folder of its own in them.",
+      "properties": {
+        "inbox": {
+          "type": "string",
+          "description": "Source material; inbox by default.",
+          "pattern": "\\S"
+        },
+        "drafts": {
+          "type": "string",
+          "description": "Articles in progress; articles by default.",
+          "pattern": "\\S"
+        },
+        "published": {
+          "type": "string",
+          "description": "Finished articles; published by default.",
+          "pattern": "\\S"
+        }
+      },
+      "additionalProperties": false
+    },
     "scriptLibrary": {
       "type": "object",
       "description": "Optional rule: a section of the article must contain a script from the library without any change.",

@@ -80,6 +80,12 @@ export class ArticleState {
     return this.entry['wp_id'] as number | undefined;
   }
 
+  /** The post as WordPress returned it last time; its status may have changed since. */
+  get lastPost(): { id: number; status: string; link: string } | undefined {
+    const { postId: id } = this;
+    return id === undefined ? undefined : { id, status: String(this.entry['status'] ?? ''), link: String(this.entry['link'] ?? '') };
+  }
+
   /** `modified_gmt` of the post after the last write of this tool. */
   get modified(): string | undefined {
     return time(this.entry['modified_gmt']);

@@ -51,6 +51,9 @@ interface RawResponse {
 const DEFAULT_TIMEOUT_MS = 30_000;
 const PER_PAGE = 100; // the maximum WordPress allows
 const REST_PATHS: readonly RestPath[] = ['/wp-json/', '?rest_route='];
+/** Whether an address leads to this computer. */
+export const isLocal = (url: string): boolean => LOCAL_HOST.test(new URL(url).hostname);
+
 const LOCAL_HOST = /^(?:localhost|(?:[\w-]+\.)+localhost|127(?:\.\d+){3}|\[::1\])$/;
 
 /** Minimal WordPress REST client: JSON, raw uploads, pagination. It follows no redirects and never retries. */

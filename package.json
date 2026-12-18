@@ -27,10 +27,14 @@
     "pretest": "tsc -p tsconfig.test.json",
     "test": "node --test \".test-build/test/**/*.test.js\"",
     "scan": "node scripts/scan-private.mjs",
-    "schema": "npm run build && node scripts/write-schema.mjs"
+    "schema": "npm run build && node scripts/write-schema.mjs",
+    "bundle": "node scripts/bundle.mjs",
+    "bundle:check": "node scripts/bundle.mjs --check"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^22.20.8",
+    "esbuild": "0.28.2",
     "typescript": "^7.0.2"
   }
 }

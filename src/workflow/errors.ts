@@ -4,12 +4,14 @@ import type { Message } from '../messages/message.js';
 /** Stable identifiers of everything the article workflow refuses; messages may be translated, codes may not change. */
 export type WorkflowErrorCode =
   | 'article-invalid'
+  | 'article-missing'
   | 'state-invalid'
   | 'rules-invalid'
   | 'profile-missing'
   | 'profile-invalid'
   | 'target-unknown'
   | 'setup-invalid'
+  | 'arguments-invalid'
   | 'role-insufficient'
   | 'status-not-draft'
   | 'category-missing'

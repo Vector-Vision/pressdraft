@@ -286,7 +286,7 @@ export async function preparePlan(
   };
 }
 
-const describeEditor = ({ at, by }: WordpressEdit): Message =>
+export const describeEditor = ({ at, by }: WordpressEdit): Message =>
   by ? message('detail.edit', { at, by }) : message('detail.edit-time', { at });
 
 /** Short fingerprint of what would be written. The caller fixes the order of the keys. */

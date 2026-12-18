@@ -1,0 +1,43 @@
+{
+  "name": "pressdraft",
+  "displayName": "pressdraft",
+  "version": "0.1.0",
+  "description": "Write articles in Markdown and store them as WordPress drafts. Every write needs a plan you approved; nothing is ever published.",
+  "author": { "name": "Radek Vlach" },
+  "license": "MIT",
+  "keywords": ["wordpress", "gutenberg", "markdown", "drafts", "publishing", "blog"],
+  "userConfig": {
+    "production_site": {
+      "type": "string",
+      "title": "Production: address of the site",
+      "description": "The only site the production password may be sent to, for example https://blog.example.com - used for the target named production."
+    },
+    "production_user": {
+      "type": "string",
+      "title": "Production: WordPress user",
+      "description": "User name of an account with the role Author. Do not use an administrator."
+    },
+    "production_app_password": {
+      "type": "string",
+      "title": "Production: application password",
+      "description": "From WordPress: Users > Profile > Application Passwords. Not the password you sign in with.",
+      "sensitive": true
+    },
+    "test_site": {
+      "type": "string",
+      "title": "Test: address of the site (optional)",
+      "description": "Needed only when the test site is not on this computer. Used for the target named test."
+    },
+    "test_user": {
+      "type": "string",
+      "title": "Test: WordPress user (optional)",
+      "description": "User name on the test site."
+    },
+    "test_app_password": {
+      "type": "string",
+      "title": "Test: application password (optional)",
+      "description": "Application password on the test site.",
+      "sensitive": true
+    }
+  }
+}

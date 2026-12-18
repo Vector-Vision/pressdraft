@@ -5,6 +5,7 @@ import type { Message } from '../messages/message.js';
 export type WpErrorCode =
   | 'credentials-missing'
   | 'credentials-invalid'
+  | 'credentials-other-site'
   | 'url-invalid'
   | 'url-insecure'
   | 'request-invalid'

@@ -54,6 +54,11 @@ export const PROFILE_SCHEMA = {
         requiredSections: { type: 'array', items: { type: 'string', pattern: '\\S' }, description: 'H2 sections every article must have.' },
         checklist: text('Markdown file in the folder of the article whose open tasks are reported.'),
       }),
+      folders: object('Folders with the articles, relative to this file. Every article has a folder of its own in them.', {
+        inbox: text('Source material; inbox by default.'),
+        drafts: text('Articles in progress; articles by default.'),
+        published: text('Finished articles; published by default.'),
+      }),
       scriptLibrary: object(
         'Optional rule: a section of the article must contain a script from the library without any change.',
         {

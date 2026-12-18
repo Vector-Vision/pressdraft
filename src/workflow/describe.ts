@@ -1,7 +1,9 @@
 import { localize, message } from '../messages/message.js';
 import type { Language, Message } from '../messages/message.js';
+import type { BlockEditPlan, BlockEditResult } from './block-edit.js';
 import { describeDifference } from './blocks.js';
 import type { BlockDifferences } from './blocks.js';
+import { describeEditor } from './plan.js';
 import type { UploadPlan } from './plan.js';
 import type { UploadResult } from './upload.js';
 
@@ -31,6 +33,28 @@ export function describeUpload(result: UploadResult, language: Language = 'en'):
   const { id, status, link, storedDifferently } = result;
   const values = { id, status, link };
   const lines = [result.result === 'unchanged' ? message('summary.kept', values) : message('summary.uploaded', values)];
+  const count = storedDifferently.items.length + storedDifferently.omitted;
+  if (count > 0) lines.push(message('summary.warning', { warning: message('upload.filtered', { count }) }));
+  return [...lines.map((line) => localize(line, language)), ...differenceLines(storedDifferently, language)].join('\n');
+}
+
+/** The plan of a block edit as text for the person who approves it. */
+export function describeBlockPlan(plan: BlockEditPlan, language: Language = 'en'): string {
+  const { postId: id, postStatus: status, title, block, wordpressEdit } = plan;
+  const lines = [message('summary.block', { id, status, title, ...block })];
+  if (wordpressEdit) lines.push(message('summary.block-edited', { edit: describeEditor(wordpressEdit) }));
+  if (plan.action === 'insert-after') lines.push(message('summary.block-insert'));
+  lines.push(message('summary.block-original', { text: plan.original }), message('summary.block-new', { text: plan.replacement }));
+  for (const warning of plan.warnings) lines.push(message('summary.warning', { warning }));
+  lines.push(message('summary.block-code', { approver: plan.approver ?? message('approver.default'), code: plan.code }));
+  return lines.map((line) => localize(line, language)).join('\n');
+}
+
+/** The result of a block edit as text. */
+export function describeBlockEdit(result: BlockEditResult, language: Language = 'en'): string {
+  const { id, status, link, storedDifferently } = result;
+  const lines = [message('summary.block-done', { id, status, link })];
+  if (!result.otherBlocksUnchanged) lines.push(message('summary.warning', { warning: message('summary.block-others') }));
   const count = storedDifferently.items.length + storedDifferently.omitted;
   if (count > 0) lines.push(message('summary.warning', { warning: message('upload.filtered', { count }) }));
   return [...lines.map((line) => localize(line, language)), ...differenceLines(storedDifferently, language)].join('\n');
