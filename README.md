@@ -3,8 +3,8 @@
 Turns Markdown articles into WordPress posts made of core Gutenberg blocks. The goal is a publishing
 pipeline that only ever writes **drafts**: a person always decides what goes live.
 
-> **Status: early development.** The Markdown → block converter and the WordPress REST client exist so far. The
-> check / plan / upload workflow and the Claude Code plugin are planned. Nothing is published to npm yet.
+> **Status: early development.** The library works: converting, the WordPress client, and the plan / upload
+> workflow. The MCP server and the Claude Code plugin are planned. Nothing is published to npm yet.
 
 ## Converting Markdown
 
@@ -68,7 +68,58 @@ console.log(await listCategories(client));
   WordPress.
 
 This low-level client can do whatever the role of the user allows, including publishing and deleting. The
-draft-only workflow will be built on top of it; until then, use an account with a limited role.
+workflow below uses it to write drafts only. Give the tool an account with a limited role all the same.
+
+## Articles
+
+An article is a folder with `article.md` and its images:
+
+```markdown
+---
+title: "Reading the weather stations"
+slug: reading-weather-stations
+excerpt: "How to read the stations and what the values mean."
+categories: [Weather]            # existing categories only
+tags: [stations, "wind, rain"]
+featured_image: auto             # auto | media ID | file in the folder (then also featured_image_alt)
+status: draft                    # nothing else is accepted
+---
+
+The text in Markdown.
+```
+
+```js
+import { planUpload, uploadDraft } from 'pressdraft';
+
+const target = { name: 'my-blog', client };
+const plan = await planUpload(target, 'articles/stations'); // writes nothing
+// Show the plan to a person. When they approve it:
+await uploadDraft(target, 'articles/stations', plan.code);
+```
+
+- **Drafts only.** No other status is ever sent. A published, scheduled or private post is never overwritten as a
+  whole; the result of its plan is `published`.
+- **The plan code** identifies everything the upload would write. The upload makes the plan again and writes nothing
+  when the code differs, because the article or the post has changed.
+- **Edits made in WordPress are fine.** When somebody edits the draft there, e.g. the final proofreading, that version
+  counts: the result is `edited-in-wordpress`, with the differences block by block, and nothing is uploaded. Once
+  the article contains the edit, the plan says `unchanged` and the upload just records it. The option `overwrite`
+  discards the edit instead; offer it only to a person who asks for exactly that.
+- **Running it again** updates the same post and uploads only new and changed images. The file `pressdraft.json` in
+  the folder of the article remembers the IDs WordPress returned. Keep it: without it the tool does not know the post.
+- **Categories** must exist. New tags are created only with `createTags`, and the plan lists them.
+
+`planBlockEdit` and `applyBlockEdit` change a single top-level block, also in a published post. They start from the
+current content in WordPress and keep every other block byte for byte. Make the same change in the article as well:
+after a block edit of a draft that nobody edited in WordPress, the next upload puts the text of the article back.
+
+### Older Czech format
+
+The header fields `titulek`, `perex`, `kategorie`, `stitky`, `nahled`, `nahled_alt`, `stav` and `datum` work as
+aliases of the English ones, and `clanek.md` is accepted instead of `article.md`. Such an article keeps its state in
+`publikace.json` with the field names `nahrano` and `korektura`, so older tools can go on working with it. No
+migration is needed. To switch to the new format, rename both files and these two fields (to `uploaded` and
+`wordpress_edit`).
 
 ## Development
 
@@ -81,8 +132,8 @@ npm run scan
 ```
 
 The integration tests are skipped unless `PRESSDRAFT_TEST_URL`, `PRESSDRAFT_TEST_USER` and
-`PRESSDRAFT_TEST_PASSWORD` are set. They accept only a WordPress on this computer, where they create one draft
-and one image and delete both.
+`PRESSDRAFT_TEST_PASSWORD` are set. They accept only a WordPress on this computer, where they create drafts and
+images, publish one of the posts, and delete them all.
 
 `npm run scan` fails when a file or a commit contains private data (e-mail and IP addresses, real URLs, local
 paths). List your own private words in `.private-denylist`, one per line; git ignores that file.

@@ -24,15 +24,27 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 const UPLOAD_TIMEOUT_MS = 120_000;
 
-/** Uploads an image to the media library and sets its alternative text and caption. */
-export async function uploadMedia(client: WpClient, upload: Upload): Promise<UploadedMedia> {
-  const { filename, alt, caption } = upload;
+/** Content type of an image by its file name; refuses names and types WordPress would change or reject. */
+export function mediaType(filename: string): string {
   if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(filename)) {
     throw new WpError('request-invalid', `File name "${filename}" may contain only a-z, 0-9, ".", "_" and "-".`);
   }
   const contentType = TYPES[/\.([a-z]+)$/i.exec(filename)?.[1]?.toLowerCase() ?? ''];
   if (!contentType) throw new WpError('request-invalid', `Unsupported image type: ${filename}.`);
+  return contentType;
+}
 
+/**
+ * Uploads an image to the media library and sets its alternative text and caption. `onUploaded` runs as soon as
+ * the file has its ID, before the texts are set.
+ */
+export async function uploadMedia(
+  client: WpClient,
+  upload: Upload,
+  onUploaded?: (media: UploadedMedia) => Promise<void>,
+): Promise<UploadedMedia> {
+  const { filename, alt, caption } = upload;
+  const contentType = mediaType(filename);
   const { data, status } = await client.request<{ id?: unknown; source_url?: unknown } | null>('POST', '/wp/v2/media', {
     raw: { data: upload.data, contentType, contentDisposition: `attachment; filename="${filename}"` },
     timeoutMs: UPLOAD_TIMEOUT_MS,
@@ -41,6 +53,7 @@ export async function uploadMedia(client: WpClient, upload: Upload): Promise<Upl
     throw new WpError('response-invalid', 'POST /wp/v2/media: the answer has no ID and URL of the file.', { status });
   }
   const media = { id: data.id, url: data.source_url };
+  await onUploaded?.(media);
 
   if (alt || caption) {
     try {

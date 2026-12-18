@@ -1,0 +1,122 @@
+import { readFile, rename, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { missingFile } from './article.js';
+import { WorkflowError } from './errors.js';
+
+/** An uploaded image, exactly as WordPress returned it. */
+export interface StoredMedia {
+  sha256: string;
+  id: number;
+  url: string;
+}
+
+type Json = Record<string, unknown>;
+
+/**
+ * File names and the two field names that differ. The second one is the older Czech format. It stays in use for
+ * articles that have it, or whose text is in `clanek.md`, so that older tools can keep working with them.
+ */
+const FORMATS = [
+  { file: 'pressdraft.json', article: 'article.md', uploaded: 'uploaded', wordpressEdit: 'wordpress_edit' },
+  { file: 'publikace.json', article: 'clanek.md', uploaded: 'nahrano', wordpressEdit: 'korektura' },
+] as const;
+type Format = (typeof FORMATS)[number];
+
+/** What the tool remembers about an article on one target: the post and its uploaded images. */
+export class ArticleState {
+  private constructor(
+    private readonly folder: string,
+    private readonly format: Format,
+    private readonly root: Json,
+    private readonly entry: Json,
+    /** Uploaded images by their path in the article. */
+    readonly media: Map<string, StoredMedia>,
+  ) {}
+
+  static async load(folder: string, target: string): Promise<ArticleState> {
+    if (!/^[A-Za-z0-9][\w-]*$/.test(target)) throw new WorkflowError('state-invalid', `Invalid target name "${target}".`);
+    const found: { format: Format; text: string }[] = [];
+    for (const format of FORMATS) {
+      const text = await readFile(path.join(folder, format.file), 'utf8').catch(missingFile);
+      if (text !== undefined) found.push({ format, text });
+    }
+    if (found.length > 1) {
+      throw new WorkflowError('state-invalid', `The folder has both ${FORMATS.map((f) => f.file).join(' and ')}; keep the current one.`);
+    }
+    let format: Format = found[0]?.format ?? FORMATS[0];
+    if (!found[0] && (await stat(path.join(folder, FORMATS[1].article)).catch(missingFile))) format = FORMATS[1];    // A damaged file must not look like a new article: that would create the post again.
+    const invalid = (what: string): never => {
+      throw new WorkflowError('state-invalid', `${format.file}: ${what}. Repair the file; without it the post would be created again.`);
+    };
+    let root: unknown = {};
+    try {
+      if (found[0]) root = JSON.parse(found[0].text.replace(/^\uFEFF/, ''));
+    } catch {
+      invalid('not valid JSON');
+    }
+    if (!isObject(root)) return invalid('not an object');
+    const entry = Object.hasOwn(root, target) ? root[target] : {};
+    if (!isObject(entry)) return invalid(`"${target}" is not an object`);
+    if (entry['wp_id'] !== undefined && !isId(entry['wp_id'])) return invalid(`"${target}" has an invalid wp_id`);
+    const stored = entry['media'] ?? {};
+    if (!isObject(stored)) return invalid(`"${target}" has an invalid media list`);
+    const media = new Map<string, StoredMedia>();
+    for (const [file, item] of Object.entries(stored)) {
+      if (!isObject(item) || !isId(item['id']) || typeof item['url'] !== 'string' || typeof item['sha256'] !== 'string') {
+        return invalid(`invalid record of the image ${file}`);
+      }
+      media.set(file, { sha256: item['sha256'].toUpperCase(), id: item['id'], url: item['url'] });
+    }
+    root[target] = entry;
+    return new ArticleState(folder, format, root, entry, media);
+  }
+
+  get postId(): number | undefined {
+    return this.entry['wp_id'] as number | undefined;
+  }
+
+  /** `modified_gmt` of the post after the last write of this tool. */
+  get modified(): string | undefined {
+    return time(this.entry['modified_gmt']);
+  }
+
+  /** Time of an edit in WordPress that the article does not contain yet, although a later write moved `modified`. */
+  get wordpressEdit(): string | undefined {
+    return time(this.entry[this.format.wordpressEdit]);
+  }
+
+  set wordpressEdit(value: string | undefined) {
+    if (value === undefined) delete this.entry[this.format.wordpressEdit];
+    else this.entry[this.format.wordpressEdit] = value;
+  }
+
+  recordPost(post: { id: number; status: string; link: string; modified: string }): void {
+    Object.assign(this.entry, { wp_id: post.id, status: post.status, link: post.link, modified_gmt: post.modified });
+  }
+
+  recordUpload(): void {
+    this.entry[this.format.uploaded] = `${new Date().toISOString().slice(0, 19)}Z`;
+  }
+
+  /** Writes the file through a temporary one, so that an interruption cannot damage it. */
+  async save(): Promise<void> {
+    this.entry['media'] = Object.fromEntries(this.media);
+    const file = path.join(this.folder, this.format.file);
+    const temporary = `${file}.tmp`;
+    await writeFile(temporary, `${JSON.stringify(this.root, null, 2)}\n`, 'utf8');
+    await rename(temporary, file);
+  }
+}
+
+function isObject(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isId(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) > 0;
+}
+
+/** Times are compared as text in the form WordPress uses, without fractions and zone. */
+function time(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value.slice(0, 19) : undefined;
+}

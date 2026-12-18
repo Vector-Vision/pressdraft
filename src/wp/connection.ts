@@ -17,7 +17,8 @@ export interface Connection {
   wordpressVersion: string | undefined;
 }
 
-interface Me {
+/** The signed-in user. Capabilities are the rights of the role, e.g. `edit_others_posts`. */
+export interface CurrentUser {
   id: number;
   name: string;
   slug: string;
@@ -25,18 +26,24 @@ interface Me {
   capabilities?: Record<string, boolean>;
 }
 
-/**
- * Checks that the credentials work and tells who is signed in. Changes nothing. The `edit` context
- * requires a valid sign-in, so success proves that the Authorization header reached WordPress.
- */
-export async function whoami(client: WpClient): Promise<Connection> {
-  const { data: me, status } = await client.get<Me | null>('/wp/v2/users/me', {
+/** Reads the signed-in user; fails when the credentials do not work. */
+export async function currentUser(client: WpClient): Promise<CurrentUser> {
+  const { data: me, status } = await client.get<CurrentUser | null>('/wp/v2/users/me', {
     context: 'edit',
     _fields: 'id,name,slug,roles,capabilities',
   });
   if (typeof me?.id !== 'number') {
     throw new WpError('response-invalid', 'GET /wp/v2/users/me: the answer does not describe a user.', { status });
   }
+  return me;
+}
+
+/**
+ * Checks that the credentials work and tells who is signed in. Changes nothing. The `edit` context
+ * requires a valid sign-in, so success proves that the Authorization header reached WordPress.
+ */
+export async function whoami(client: WpClient): Promise<Connection> {
+  const me = await currentUser(client);
   const has = (capability: string): boolean => me.capabilities?.[capability] === true;
   return {
     user: { id: me.id, name: decodeEntities(me.name), slug: me.slug, roles: me.roles ?? [] },

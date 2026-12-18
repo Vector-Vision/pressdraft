@@ -1,0 +1,170 @@
+import { Credentials, WpClient } from '../src/index.js';
+
+export interface FakePost {
+  id: number;
+  status: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  categories: number[];
+  tags: number[];
+  featured_media: number;
+  author: number;
+  coauthors: number[];
+  modified: string;
+}
+
+interface Revision {
+  author: number;
+  modified_gmt: string;
+}
+
+type Body = Record<string, unknown>;
+
+export const SITE = 'https://blog.example.invalid';
+
+/** The part of WordPress the article workflow uses, in memory. `writes` lists every request that is not a GET. */
+export class FakeWordPress {
+  readonly posts = new Map<number, FakePost>();
+  readonly media = new Map<number, { id: number; source_url: string; alt_text: string }>();
+  readonly revisions = new Map<number, Revision[]>();
+  readonly writes: { method: string; route: string; body: Body }[] = [];
+  categories = [
+    { id: 11, name: 'Weather', slug: 'weather', count: 1, parent: 0 },
+    { id: 12, name: 'Q&amp;A', slug: 'q-a', count: 1, parent: 0 },
+    { id: 13, name: 'News', slug: 'news', count: 0, parent: 0 },
+    { id: 14, name: 'News', slug: 'weather-news', count: 0, parent: 11 },
+  ];
+  tags = [{ id: 21, name: 'stations', slug: 'stations', count: 1 }];
+  users = [
+    { id: 1, name: 'Eva', slug: 'eva' },
+    { id: 2, name: 'Writer', slug: 'writer' },
+  ];
+  /** Terms of the Co-Authors Plus plugin; undefined without it. */
+  coauthors: { id: number; slug: string }[] | undefined;
+  canEditOthers = true;
+  /** Runs before a request is answered; may change the site or answer itself. */
+  intercept: ((method: string, route: string) => Response | undefined) | undefined;
+  /** Mimics the notation WordPress stores for users without the right to unfiltered HTML. */
+  rewriteOnSave: (content: string) => string = (content) => content;
+  private nextId = 101;
+  private clock = Date.UTC(2030, 0, 1);
+
+  readonly client = new WpClient({
+    url: SITE,
+    credentials: new Credentials('writer', 'secret'),
+    restPath: '?rest_route=',
+    fetch: ((input: unknown, init: RequestInit) => Promise.resolve(this.answer(new URL(String(input)), init))) as typeof fetch,
+  });
+
+  get post(): FakePost {
+    const post = [...this.posts.values()][0];
+    if (!post) throw new Error('no post');
+    return post;
+  }
+
+  /** Somebody edits the post in the WordPress editor. */
+  editByHand(change: Partial<FakePost>, author = 1): void {
+    Object.assign(this.post, change, { modified: this.tick() });
+    this.addRevision(this.post, author);
+  }
+
+  tick(): string {
+    this.clock += 60_000;
+    return new Date(this.clock).toISOString().slice(0, 19);
+  }
+
+  private addRevision(post: FakePost, author: number): void {
+    this.revisions.set(post.id, [{ author, modified_gmt: post.modified }, ...(this.revisions.get(post.id) ?? [])]);
+  }
+
+  private answer(url: URL, init: RequestInit): Response {
+    const method = init.method ?? 'GET';
+    const route = url.searchParams.get('rest_route') ?? '';
+    const intercepted = this.intercept?.(method, route);
+    if (intercepted) return intercepted;
+    const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Body) : {};
+    if (method !== 'GET') this.writes.push({ method, route, body });
+
+    const [, , , collection = '', rawId, sub] = route.split('/');
+    const id = Number(rawId);
+    const query = url.searchParams;
+    const write = method === 'POST';
+    switch (collection) {
+      case 'users':
+        if (rawId === 'me') {
+          return json({ ...this.users[1], roles: ['editor'], capabilities: { edit_others_posts: this.canEditOthers } });
+        }
+        return rawId ? json(this.users.find((user) => user.id === id)) : json(this.users);
+      case 'categories':
+        return json(this.categories);
+      case 'tags':
+        if (!write) return json(this.tags);
+        this.tags.push({ id: this.nextId, name: String(body['name']), slug: `tag-${this.nextId}`, count: 0 });
+        return json({ id: this.nextId++ }, 201);
+      case 'coauthors':
+        if (!this.coauthors) return error(404, 'rest_no_route');
+        return json(this.coauthors.filter((term) => term.slug === query.get('slug')));
+      case 'media':
+        return this.answerMedia(write, rawId === undefined ? undefined : id, body, new Headers(init.headers));
+      case 'posts':
+        if (sub === 'revisions') return json((this.revisions.get(id) ?? []).slice(0, 1));
+        return this.answerPosts(write, rawId === undefined ? undefined : id, body, query.get('slug'));
+      default:
+        return error(404, 'rest_no_route');
+    }
+  }
+
+  private answerMedia(write: boolean, id: number | undefined, body: Body, headers: Headers): Response {
+    if (id === undefined) {
+      const filename = /filename="(.*)"/.exec(headers.get('Content-Disposition') ?? '')?.[1] ?? '';
+      const item = { id: this.nextId++, source_url: `${SITE}/uploads/${filename}`, alt_text: '' };
+      this.media.set(item.id, item);
+      return json(item, 201);
+    }
+    const item = this.media.get(id);
+    if (!item) return error(404, 'rest_post_invalid_id');
+    if (write) item.alt_text = String(body['alt_text'] ?? '');
+    return json(item);
+  }
+
+  private answerPosts(write: boolean, id: number | undefined, body: Body, slug: string | null): Response {
+    if (!write && id === undefined) return json([...this.posts.values()].filter((post) => post.slug === slug));
+    let post = id === undefined ? undefined : this.posts.get(id);
+    if (id !== undefined && !post) return error(404, 'rest_post_invalid_id');
+    if (write) {
+      post ??= {
+        id: this.nextId++,
+        status: 'draft',
+        slug: '',
+        title: '',
+        excerpt: '',
+        content: '',
+        categories: [],
+        tags: [],
+        featured_media: 0,
+        author: 2,
+        coauthors: [],
+        modified: '',
+      };
+      Object.assign(post, body, { modified: this.tick() });
+      if (typeof body['content'] === 'string') post.content = this.rewriteOnSave(body['content']);
+      this.posts.set(post.id, post);
+      this.addRevision(post, 2);
+    }
+    if (!post) return error(404, 'rest_post_invalid_id');
+    const { modified, title, excerpt, content, ...rest } = post;
+    return json({
+      ...rest,
+      link: `${SITE}/?p=${post.id}`,
+      modified_gmt: modified,
+      title: { raw: title },
+      excerpt: { raw: excerpt },
+      content: { raw: content },
+    });
+  }
+}
+
+const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), { status });
+export const error = (status: number, code: string): Response => json({ code, message: code, data: { status } }, status);

@@ -1,0 +1,387 @@
+import { createHash } from 'node:crypto';
+import type { ConvertOptions, MediaItem } from '../convert.js';
+import type { WpClient } from '../wp/client.js';
+import { currentUser } from '../wp/connection.js';
+import { WpError } from '../wp/errors.js';
+import { decodeEntities } from '../wp/html.js';
+import { listAuthors, listCategories, listTags } from '../wp/taxonomies.js';
+import type { Term } from '../wp/taxonomies.js';
+import { convertArticle, readArticle } from './article.js';
+import type { Article, ArticleImage } from './article.js';
+import { comparable, compareBlocks } from './blocks.js';
+import type { BlockDifferences } from './blocks.js';
+import { WorkflowError } from './errors.js';
+import { assertDraftStatus, describeEdit, isPublished, readPost } from './post.js';
+import type { Post, PostData, WordpressEdit } from './post.js';
+import { ArticleState } from './state.js';
+
+/** A WordPress site and how articles are written to it. */
+export interface Target {
+  /** Name under which the state of articles is kept, e.g. `test` or `production`. */
+  name: string;
+  client: WpClient;
+  /** Slug of the user who is to be the author; the signed-in user when missing. */
+  author?: string;
+  /** Media IDs of `featured_image: auto`, by the first category of the article. */
+  featuredImages?: { byCategory?: Readonly<Record<string, number>>; fallback?: number };
+  convert?: ConvertOptions;
+}
+
+export interface PlanOptions {
+  /** Allows tags that the site does not have yet; the plan lists them. */
+  createTags?: boolean;
+  /**
+   * Replaces an edit made in WordPress by the article. It destroys somebody's work: offer it only when a person
+   * asks for exactly that, never as a default. Published posts are protected even so.
+   */
+  overwrite?: boolean;
+  /** Only drafts are possible; anything else is refused. */
+  status?: 'draft';
+}
+
+/**
+ * - `create`, `update`: the upload writes the post.
+ * - `unchanged`: WordPress already has the article; the upload at most records the time of an edit.
+ * - `edited-in-wordpress`: somebody edited the post in WordPress and that version counts. Nothing is uploaded.
+ * - `published`: the post is published, scheduled or private. Only single blocks can be edited.
+ */
+export type PlanResult = 'create' | 'update' | 'unchanged' | 'edited-in-wordpress' | 'published';
+
+export type Change =
+  | 'title'
+  | 'content'
+  | 'slug'
+  | 'excerpt'
+  | 'status'
+  | 'categories'
+  | 'tags'
+  | 'featured image'
+  | 'author';
+
+export interface PlanItem {
+  action: 'use' | 'create' | 'update' | 'upload' | 'keep' | 'skip' | 'unchanged' | 'overwrite';
+  subject: string;
+  detail: string;
+}
+
+export interface UploadPlan {
+  target: string;
+  url: string;
+  title: string;
+  postId: number | undefined;
+  postStatus: string | undefined;
+  result: PlanResult;
+  changes: Change[];
+  /** Set when the post was edited in WordPress, also when the article contains the edit already. */
+  wordpressEdit: WordpressEdit | undefined;
+  /** Blocks that differ, for `edited-in-wordpress` and `published`. */
+  differences: BlockDifferences;
+  items: PlanItem[];
+  warnings: string[];
+  /** Identifies exactly what the upload would write; empty when nothing may be uploaded. */
+  code: string;
+}
+
+/** What the upload needs besides the plan. */
+export interface PlanWork {
+  article: Article;
+  state: ArticleState;
+  post: Post | undefined;
+  data: PostData;
+  media: Record<string, MediaItem>;
+  uploads: ArticleImage[];
+  /** The featured image, when it is among the uploads. */
+  featuredUpload: string | undefined;
+  tagIds: number[];
+  newTags: string[];
+}
+
+/** Tells what an upload of the article would do. Writes nothing, neither to WordPress nor to the disk. */
+export async function planUpload(target: Target, folder: string, options: PlanOptions = {}): Promise<UploadPlan> {
+  return (await preparePlan(target, folder, options)).plan;
+}
+
+export async function preparePlan(
+  target: Target,
+  folder: string,
+  options: PlanOptions,
+): Promise<{ plan: UploadPlan; work: PlanWork }> {
+  assertDraftStatus(options.status);
+  const { client } = target;
+  const article = await readArticle(folder, target.convert);
+  const state = await ArticleState.load(folder, target.name);
+  const items: PlanItem[] = [];
+  const warnings: string[] = [];
+  const add = (action: PlanItem['action'], subject: string, detail = ''): void => {
+    items.push({ action, subject, detail });
+  };
+
+  const post = state.postId === undefined ? undefined : await readPost(client, state.postId);
+  if (!post || !isPublished(post.status)) assertDraftStatus(article.status);
+  if (!post) await assertSlugFree(client, article.slug);
+
+  // --- categories, tags, author ---
+  const categories = await listCategories(client);
+  const categoryIds = new Set<number>();
+  for (const name of article.categories) {
+    const term = findTerm(categories, name, 'category');
+    if (!term) throw new WorkflowError('category-missing', `The site has no category "${name}". Use an existing one.`);
+    categoryIds.add(term.id);
+    add('use', `category ${term.name}`, `id ${term.id}`);
+  }
+  const tags = article.tags.length > 0 ? await listTags(client) : [];
+  const tagIds = new Set<number>();
+  const newTags: string[] = [];
+  for (const name of article.tags) {
+    const term = findTerm(tags, name, 'tag');
+    if (term) {
+      tagIds.add(term.id);
+      add('use', `tag ${term.name}`, `id ${term.id}`);
+    } else if (!options.createTags) {
+      throw new WorkflowError('tag-missing', `The site has no tag "${name}". Use an existing one, or allow new tags.`);
+    } else if (!newTags.some((tag) => sameName(tag, name))) {
+      newTags.push(name);
+      add('create', `tag ${name}`);
+    }
+  }
+  const author = await findAuthor(target);
+  if (author) add(author.id === undefined ? 'skip' : 'use', `author ${author.name}`, author.detail);
+
+  // --- images: only new and changed files are uploaded ---
+  const uploads: ArticleImage[] = [];
+  const resolveImage = async (image: ArticleImage): Promise<MediaItem | undefined> => {
+    const known = state.media.get(image.path);
+    const stored = [known, ...state.media.values()].find((item) => item?.sha256 === image.sha256);
+    const current = stored && (await findMedia(client, stored.id));
+    if (current) {
+      add('unchanged', `image ${image.path}`, `id ${current.id}`);
+      return { ...current, animated: image.animated };
+    }
+    if (!uploads.some((upload) => upload.path === image.path)) {
+      uploads.push(image);
+      add('upload', `image ${image.path}`, stored ? 'no longer in WordPress' : known ? 'the file changed' : 'new');
+    }
+    return undefined;
+  };
+  const media: Record<string, MediaItem> = {};
+  for (const image of article.images) {
+    // A stand-in: the real ID and URL exist only after the upload.
+    const standIn = { id: 0, url: `(after upload) ${image.path}`, animated: image.animated };
+    media[image.path] = (await resolveImage(image)) ?? standIn;
+  }
+
+  // --- featured image; without one in the article, the image set in WordPress stays ---
+  let featuredId: number | undefined;
+  let featuredUpload: string | undefined;
+  const featured = article.featuredImage;
+  if (featured.kind === 'file') {
+    const inBody = media[featured.image.path];
+    featuredId = (inBody && inBody.id > 0 ? inBody : await resolveImage(featured.image))?.id;
+    if (featuredId === undefined) featuredUpload = featured.image.path;
+    add('use', 'featured image', featuredId === undefined ? `${featured.image.path}, after upload` : `id ${featuredId}`);
+  } else {
+    const id = featured.kind === 'media' ? featured.id : automaticImage(target, article);
+    if (id !== undefined && (await findMedia(client, id))) {
+      featuredId = id;
+      add('use', 'featured image', `id ${id}`);
+    } else if (id !== undefined) {
+      warnings.push(`The featured image, media ${id}, does not exist on the site; the featured image will not be set.`);
+    }
+  }
+
+  const data: PostData = {
+    title: article.title,
+    slug: article.slug,
+    excerpt: article.excerpt,
+    content: convertArticle(article, media, target.convert),
+    categories: [...categoryIds],
+    tags: [...tagIds],
+    ...(featuredId === undefined ? {} : { featured_media: featuredId }),
+    ...(author?.id === undefined ? {} : { author: author.id }),
+    ...(author?.term === undefined ? {} : { coauthors: [author.term] }),
+  };
+
+  // --- compare with the post ---
+  let result: PlanResult = 'create';
+  let changes: Change[] = [];
+  let edit: WordpressEdit | undefined;
+  let differences: BlockDifferences = { items: [], omitted: 0 };
+  if (!post) {
+    data.status = 'draft';
+    add('create', 'post', `draft, slug ${article.slug}`);
+  } else {
+    const published = isPublished(post.status);
+    // E.g. `pending`. The status of a draft is not sent, so that it cannot undo a publication.
+    if (!published && post.status !== 'draft') data.status = 'draft';
+    changes = findChanges(post, data, newTags.length > 0, featuredUpload !== undefined);
+    if (post.modified !== state.modified || state.wordpressEdit !== undefined) edit = await describeEdit(client, post);
+    if (published) result = 'published';
+    else if (changes.length === 0) result = 'unchanged';
+    else if (edit && !options.overwrite) result = 'edited-in-wordpress';
+    else result = 'update';
+
+    const subject = `post ${post.id} (${post.status})`;
+    const who = edit ? [edit.at, edit.by].filter(Boolean).join(', ') : '';
+    if (result === 'published') {
+      add('keep', subject, 'a published post is not overwritten; edit single blocks');
+    } else if (result === 'edited-in-wordpress') {
+      add('keep', subject, `edited in WordPress (${who}); that version counts and is not overwritten`);
+    } else if (result === 'unchanged') {
+      add('unchanged', subject, edit ? `the article contains the edit made in WordPress (${who})` : '');
+    } else {
+      if (edit) add('overwrite', 'edit made in WordPress', who);
+      add('update', subject, changes.join(', '));
+    }
+    if (changes.includes('content') && (result === 'published' || result === 'edited-in-wordpress')) {
+      differences = compareBlocks(post.content, data.content ?? '');
+    }
+  }
+
+  const code =
+    result === 'published' || result === 'edited-in-wordpress'
+      ? ''
+      : planCode({
+          target: target.name,
+          url: client.url,
+          post: post?.id ?? null,
+          modified: post?.modified ?? null,
+          data,
+          newTags,
+          uploads: uploads.map(({ path, sha256, alt, caption }) => [path, sha256, alt, caption]),
+          featuredUpload: featuredUpload ?? null,
+        });
+  return {
+    plan: {
+      target: target.name,
+      url: client.url,
+      title: article.title,
+      postId: post?.id,
+      postStatus: post?.status,
+      result,
+      changes,
+      wordpressEdit: edit,
+      differences,
+      items,
+      warnings,
+      code,
+    },
+    work: { article, state, post, data, media, uploads, featuredUpload, tagIds: [...tagIds], newTags },
+  };
+}
+
+/** Short fingerprint of what would be written. The caller fixes the order of the keys. */
+export function planCode(content: Readonly<Record<string, unknown>>): string {
+  return createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 16).toUpperCase();
+}
+
+/** Compares the code a person approved with the current plan. */
+export function assertPlanCode(given: string, current: string): void {
+  if (!given) {
+    throw new WorkflowError('plan-code-missing', 'The code of the approved plan is missing. Make a plan and have it approved first.');
+  }
+  if (given !== current) {
+    throw new WorkflowError(
+      'plan-changed',
+      `The plan code does not match (given ${given}, current ${current}): the article or WordPress has changed. ` +
+        'Nothing was written. Make a new plan and have it approved.',
+    );
+  }
+}
+
+function findChanges(post: Post, data: PostData, hasNewTags: boolean, hasNewFeaturedImage: boolean): Change[] {
+  const sameText = (a: string, b = ''): boolean => decodeEntities(a).trim() === decodeEntities(b).trim();
+  const differs: Record<Change, boolean> = {
+    title: !sameText(post.title, data.title),
+    content: comparable(post.content).trim() !== comparable(data.content ?? '').trim(),
+    slug: post.slug !== data.slug,
+    excerpt: !sameText(post.excerpt, data.excerpt),
+    status: data.status !== undefined,
+    categories: !sameSet(post.categories, data.categories ?? []),
+    tags: hasNewTags || !sameSet(post.tags, data.tags ?? []),
+    'featured image': hasNewFeaturedImage || (data.featured_media ?? post.featuredMedia) !== post.featuredMedia,
+    author:
+      (data.author ?? post.author) !== post.author ||
+      (data.coauthors !== undefined && data.coauthors.join() !== post.coauthors.join()),
+  };
+  return (Object.keys(differs) as Change[]).filter((change) => differs[change]);
+}
+
+const sameSet = (a: number[], b: number[]): boolean => new Set(a).size === new Set(b).size && a.every((id) => b.includes(id));
+const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** By name, ignoring case, or else by slug. */
+function findTerm<T extends Term>(terms: readonly T[], name: string, kind: string): T | undefined {
+  const matches = terms.filter((term) => sameName(term.name, name));
+  if (matches.length > 1) {
+    const slugs = matches.map((term) => term.slug).join(', ');
+    throw new WorkflowError('term-ambiguous', `The site has more than one ${kind} "${name}"; write one of the slugs instead: ${slugs}.`);
+  }
+  return matches[0] ?? terms.find((term) => term.slug === name);
+}
+
+async function findMedia(client: WpClient, id: number): Promise<{ id: number; url: string } | undefined> {
+  try {
+    // The default context: authors may read images of others, e.g. a category logo, only this way.
+    const { data } = await client.get<{ id: number; source_url: string }>(`/wp/v2/media/${id}`, { _fields: 'id,source_url' });
+    return { id: data.id, url: data.source_url };
+  } catch (error) {
+    if (error instanceof WpError && error.wpCode === 'rest_post_invalid_id') return undefined;
+    throw error;
+  }
+}
+
+function automaticImage(target: Target, article: Article): number | undefined {
+  const { byCategory = {}, fallback } = target.featuredImages ?? {};
+  const category = Object.keys(byCategory).find((name) => sameName(name, article.categories[0] ?? ''));
+  return category === undefined ? fallback : byCategory[category];
+}
+
+interface PlannedAuthor {
+  name: string;
+  detail: string;
+  id?: number;
+  /** Term of the Co-Authors Plus plugin, which otherwise overrides the author of the post. */
+  term?: number;
+}
+
+async function findAuthor({ client, author: slug }: Target): Promise<PlannedAuthor | undefined> {
+  if (!slug) return undefined;
+  const me = await currentUser(client);
+  if (me.slug === slug) return undefined;
+  if (me.capabilities?.['edit_others_posts'] !== true) {
+    return { name: slug, detail: 'the role of the signed-in user does not allow it; set the author in WordPress' };
+  }
+  const author = (await listAuthors(client)).find((user) => user.slug === slug);
+  if (!author) throw new WorkflowError('author-missing', `The site has no author with the slug "${slug}".`);
+  const term = await findCoauthorTerm(client, slug);
+  const { id, name } = author;
+  if (term === undefined) return { name, id, detail: `user ${id}` };
+  return { name, id, term, detail: `user ${id}, Co-Authors term ${term}` };
+}
+
+async function findCoauthorTerm(client: WpClient, slug: string): Promise<number | undefined> {
+  try {
+    const { data } = await client.get<{ id: number }[]>('/wp/v2/coauthors', { slug: `cap-${slug}`, _fields: 'id' });
+    return data[0]?.id;
+  } catch (error) {
+    if (error instanceof WpError && error.wpCode === 'rest_no_route') return undefined; // without the plugin
+    throw error;
+  }
+}
+
+/** A post with this slug may come from an upload whose answer got lost; a second one must not follow. */
+async function assertSlugFree(client: WpClient, slug: string): Promise<void> {
+  const { data } = await client.get<{ id: number; status: string }[]>('/wp/v2/posts', {
+    slug,
+    status: ['publish', 'future', 'draft', 'pending', 'private'],
+    _fields: 'id,status',
+  });
+  const other = data[0];
+  if (other) {
+    throw new WorkflowError(
+      'slug-taken',
+      `The site already has post ${other.id} (${other.status}) with the slug "${slug}", which the state file of the article does not know. ` +
+        'Nothing is created, to avoid a duplicate. Use another slug, or delete that post.',
+    );
+  }
+}

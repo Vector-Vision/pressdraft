@@ -11,7 +11,7 @@ export interface MediaItem {
   animated?: boolean;
 }
 
-/** Image path as written in the Markdown → uploaded image. Paths are matched case-insensitively. */
+/** Image path as written in the Markdown → uploaded image. Without an exact match, letter case is ignored. */
 export type MediaMap = Readonly<Record<string, MediaItem>>;
 
 export type CalloutKind = 'TIP' | 'NOTE' | 'WARNING';
@@ -25,6 +25,15 @@ export interface CalloutStyle {
 
 export interface ConvertOptions {
   callouts?: Partial<Record<CalloutKind, CalloutStyle>>;
+  /** Lines in front of the Markdown in its file, e.g. of a header; only for error messages. */
+  lineOffset?: number;
+}
+
+/** An image as written in the Markdown. */
+export interface ImageReference {
+  path: string;
+  alt: string;
+  caption: string;
 }
 
 /** Defaults of the reference converter (Czech labels); sites override them through `ConvertOptions`. */
@@ -35,7 +44,7 @@ export const DEFAULT_CALLOUTS: Readonly<Record<CalloutKind, CalloutStyle>> = {
 };
 
 interface Context {
-  media: ReadonlyMap<string, MediaItem>;
+  findMedia: (image: ImageReference) => MediaItem | undefined;
   callouts: Readonly<Record<CalloutKind, CalloutStyle>>;
 }
 
@@ -339,7 +348,7 @@ class DocumentConverter {
   }
 
   private image(alt: string, path: string, caption: string | undefined): void {
-    const item = this.context.media.get(path.toLowerCase());
+    const item = this.context.findMedia({ path, alt, caption: caption ?? '' });
     if (!item) this.fail('image-not-uploaded', `Image "${path}" is not in the media map, so it has no ID and URL.`);
     this.add(imageBlock(item, alt, caption));
     this.index++;
@@ -427,9 +436,28 @@ class DocumentConverter {
  * Throws `ConvertError` on anything outside the supported syntax; it never guesses.
  */
 export function convert(markdown: string, media: MediaMap = {}, options: ConvertOptions = {}): string {
-  const context: Context = {
-    media: new Map(Object.entries(media).map(([path, item]) => [path.toLowerCase(), item])),
-    callouts: { ...DEFAULT_CALLOUTS, ...options.callouts },
-  };
-  return new DocumentConverter(markdown, context).run();
+  const anyCase = new Map(Object.entries(media).map(([path, item]) => [path.toLowerCase(), item]));
+  const findMedia: Context['findMedia'] = ({ path }) =>
+    Object.hasOwn(media, path) ? media[path] : anyCase.get(path.toLowerCase());
+  return run(markdown, findMedia, options);
+}
+
+/** Finds the images `convert` will need, and the error it would end with; images behind the error are not found. */
+export function scanImages(
+  markdown: string,
+  options: ConvertOptions = {},
+): { images: ImageReference[]; error: ConvertError | undefined } {
+  const images: ImageReference[] = [];
+  try {
+    run(markdown, (image) => (images.push(image), { id: 0, url: image.path }), options);
+  } catch (error) {
+    if (!(error instanceof ConvertError)) throw error;
+    return { images, error };
+  }
+  return { images, error: undefined };
+}
+
+function run(markdown: string, findMedia: Context['findMedia'], options: ConvertOptions): string {
+  const callouts = { ...DEFAULT_CALLOUTS, ...options.callouts };
+  return new DocumentConverter(markdown, { findMedia, callouts }, options.lineOffset).run();
 }
