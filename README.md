@@ -3,7 +3,7 @@
 Write articles in Markdown and store them as **drafts** on your own WordPress site, with Claude Code or from your own
 program. Before every write you see a plan and approve it. Nothing is ever published: you do that in WordPress.
 
-> **Status: early development**, version 0.1.0. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
+> **Status: early development**, version 0.2.0. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
 > published to npm yet.
 
 What you get:
@@ -49,9 +49,13 @@ below. To try it from a copy on your disk: `claude --plugin-dir ./plugin`.
    "pressdraft" and add it. It works for programs only (REST API and XML-RPC), not for signing in to the
    administration, and you can revoke it at any time. The password you sign in with is not needed. Application
    passwords need https, except on a local site.
-3. **Fill in the plugin settings.** The installation asks for the required ones. Later you find them in `/plugin` →
-   **Installed** → pressdraft → **Configure options**, or with `/plugin configure pressdraft@pressdraft`.
-   **Restart Claude Code after a change.**
+3. **Fill in the plugin settings.**
+   - **Claude app (desktop):** the installation opens no form. Open **Settings → Plugins → pressdraft → Settings**
+     (marked **Needs setup**), fill in the fields and click **Save**. New sessions use the values.
+   - **Claude Code in a terminal:** `/plugin install` asks for the required fields. Later you find them in `/plugin` →
+     **Installed** → pressdraft → **Configure options**, or with `/plugin configure pressdraft@pressdraft`.
+     **Restart Claude Code after a change.**
+   - **An update from 0.1.0** asks for nothing: open the settings yourself and fill in the new fields.
 
    | Field | Required | Meaning |
    |---|---|---|

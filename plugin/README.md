@@ -33,8 +33,11 @@ In the Claude app: **+** → **Add plugins**.
 
 ## Settings
 
-The installation asks for the required fields. Later: `/plugin` → **Installed** → pressdraft → **Configure options**, or
-`/plugin configure pressdraft@pressdraft`. Restart Claude Code after a change.
+- **Claude app (desktop):** the installation opens no form. Open **Settings → Plugins → pressdraft → Settings** (marked
+  **Needs setup**), fill in the fields and click **Save**. New sessions use the values.
+- **Claude Code in a terminal:** `/plugin install` asks for the required fields. Later: `/plugin` → **Installed** →
+  pressdraft → **Configure options**, or `/plugin configure pressdraft@pressdraft`. Restart Claude Code after a change.
+- **An update from 0.1.0** asks for nothing: open the settings yourself and fill in the new fields.
 
 | Fields | Used for |
 |---|---|
@@ -52,5 +55,11 @@ an existing WordPress user.
 Never use an administrator.
 
 Then start Claude Code in the folder of your project and ask it to set up your site.
+
+## Uninstall
+
+`/plugin uninstall pressdraft@pressdraft`, and `/plugin marketplace remove pressdraft` for the marketplace. The
+uninstall keeps the settings and the stored application passwords of the plugin in the configuration of Claude Code.
+To make the password useless, revoke it in WordPress: **Users > Profile > Application Passwords**.
 
 The source code, the full documentation and the limits of the protections are in the repository of this plugin.

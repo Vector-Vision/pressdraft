@@ -4,9 +4,10 @@ The versions follow [semantic versioning](README.md#versions). Until 1.0 a minor
 
 ## 0.2.0 – not released yet
 
-- **Required plugin settings for the main site:** address, account and application password. Claude Code asks for them
-  at the installation. The settings are now called `main_*` and `test_*`; the former `production_*` fields are gone,
-  so fill in the new ones.
+- **Required plugin settings for the main site:** address, account and application password. Claude Code in a terminal
+  asks for them at a new installation; the Claude desktop app marks the plugin **Needs setup** in Settings → Plugins
+  instead. The settings are now called `main_*` and `test_*`; the former `production_*` fields are gone.
+  **An update from 0.1.0 does not ask:** open the settings yourself and fill in the new fields.
 - **The settings belong to a target by its address**, not by the name `production`: a target called `produkce` or
   `blog` gets them too. The test fields belong to the target at the test address, or to a test site on this computer.
 - **Author of new drafts** in the plugin settings, for the main site and the test site. It wins over the variable
