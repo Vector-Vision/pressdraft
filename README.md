@@ -17,7 +17,7 @@ stored in WordPress as a draft. You proofread and publish it there; edits you ma
 
 What you get:
 
-- a **plugin for Claude Code** with an MCP server of nine tools, the skill `/pressdraft:article` (from source material
+- a **plugin for Claude Code** with an MCP server of ten tools, the skill `/pressdraft:article` (from source material
   to a draft) and the agent `pressdraft:editor` (checking, uploading, single edits); images are anonymized by the
   plugin itself, nothing else has to be installed,
 - a **library** for Node.js without dependencies, and a small command line program for the setup of a site.
@@ -39,15 +39,17 @@ In older versions, two:
 /plugin install pressdraft@pressdraft
 ```
 
-In the Claude app you can also add it with **+** → **Add plugins** once the marketplace is added. Then fill in the
-settings: the address of your site, the WordPress account for the upload and its application password.
+In the Claude app you can also add it with **+** → **Add plugins** once the marketplace is added. Then enter the
+address of your site in the settings; that is the only required field.
 
 - **Claude app:** the installation opens no form. Open **Settings → Plugins → pressdraft → Settings** (marked **Needs
-  setup**), fill in the fields and click **Save**.
-- **Claude Code in a terminal:** `/plugin install` asks for the required fields. Later: `/plugin` → **Installed** →
-  pressdraft → **Configure options**, or `/plugin configure pressdraft@pressdraft`.
+  setup**), enter the address and click **Save**.
+- **Claude Code in a terminal:** `/plugin install` asks for it. Later: `/plugin` → **Installed** → pressdraft →
+  **Configure options**, or `/plugin configure pressdraft@pressdraft`.
 
-New sessions use the settings. What each field means, which role the account should have, and the requirements of
+New sessions use the settings. You do not copy any password: the first setup opens WordPress in your browser, you
+approve the connection there, and pressdraft keeps the application password in the password store of your system
+(Windows Credential Manager, the macOS keychain, the Secret Service on Linux), for that site only. What each field means, which role the account should have, and the requirements of
 your WordPress are in [getting started](docs/getting-started.md#2-prepare-wordpress). To try the plugin from a copy on
 your disk: `claude --plugin-dir ./plugin`.
 
@@ -58,9 +60,10 @@ the new version is used from the next session on. Plugins from this marketplace 
 you switch auto-update on for it under `/plugin` → **Marketplaces**
 ([source](https://code.claude.com/docs/en/discover-plugins)). Read the [changelog](CHANGELOG.md) after an update.
 
-**Uninstall:** `/plugin uninstall pressdraft@pressdraft`, and `/plugin marketplace remove pressdraft` for the
-marketplace. The settings and the stored application password stay in the configuration of Claude Code; revoke the
-password in WordPress (**Users → Profile → Application Passwords**).
+**Uninstall:** first say "Forget the stored password of my site" (the tool `forget_password` deletes it from the
+password store of your system), then `/plugin uninstall pressdraft@pressdraft`, and `/plugin marketplace remove
+pressdraft` for the marketplace. Settings you filled in stay in the configuration of Claude Code. Revoke the password
+in WordPress too (**Users → Profile → Application Passwords**).
 
 ## Documentation
 

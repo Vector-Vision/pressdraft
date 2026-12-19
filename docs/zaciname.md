@@ -73,18 +73,10 @@ zrušit zvlášť. Zvolte jeho roli:
 
 Nikdy nepoužívejte administrátora.
 
-**Heslo aplikace.** Otevřete anonymní okno prohlížeče, přihlaste se v něm do WordPressu jako tento uživatel a otevřete
-tuto adresu s vaším webem:
-
-```
-https://blog.example.org/wp-admin/authorize-application.php?app_name=pressdraft
-```
-
-Potvrďte schválení připojení (anglicky **Yes, I approve of this connection**) a zkopírujte heslo, které se ukáže;
-WordPress ho ukáže jen jednou. Heslo vznikne tomu, kdo je přihlášený, proto anonymní okno: ne vašemu účtu
-administrátora. Funguje jen pro programy, ne pro přihlášení, a kdykoli ho zrušíte v **Uživatelé → Profil → Hesla
-aplikací** (`/wp-admin/profile.php#application-passwords-section`). Když tento krok vynecháte, dá vám nastavení
-v kroku 6 stejný odkaz s vaší adresou, nebo řekne, že váš web hesla aplikací nenabízí.
+**Heslo: teď nic nedělejte.** pressdraft se přihlašuje *heslem aplikace* tohoto účtu; funguje jen pro programy a dá se
+kdykoli zrušit. Ručně ho nevytváříte: v kroku 6 nastavení otevře WordPress v prohlížeči, vy kliknete na **Schválit**
+a heslo půjde rovnou do úložiště hesel vašeho systému. Stačí znát jméno a heslo, kterými se jako tento účet
+přihlašujete.
 
 ## 3. Nainstalujte plugin
 
@@ -104,24 +96,24 @@ Ve starších verzích dva příkazy:
 V aplikaci Claude jde také **+** → **Add plugins**; pressdraft se tam objeví, až bude přidaný jeho marketplace, třeba
 druhou dvojicí příkazů.
 
-## 4. Vyplňte nastavení
+## 4. Vyplňte adresu
 
 - **Aplikace Claude:** instalace žádný formulář neotevře. Otevřete **Settings → Plugins → pressdraft → Settings**
-  (s označením **Needs setup**), vyplňte pole a klikněte na **Save**.
-- **Terminál:** `/plugin install` se na povinná pole zeptá. Později: `/plugin` → **Installed** → pressdraft →
+  (s označením **Needs setup**), zadejte adresu a klikněte na **Save**.
+- **Terminál:** `/plugin install` se na adresu zeptá. Později: `/plugin` → **Installed** → pressdraft →
   **Configure options**, nebo `/plugin configure pressdraft@pressdraft`.
 
 | Pole | Povinné | Co zadat |
 |---|---|---|
 | Main site: address | ano | adresu webu přesně tak, jak je v prohlížeči, např. `https://blog.example.org` |
-| Main site: account for the upload | ano | uživatelské jméno účtu z kroku 2 |
-| Main site: application password | ano | heslo aplikace z kroku 2 |
+| Main site: account for the upload | ne | nechte prázdné; přinese ho schválení v kroku 6 |
+| Main site: application password | ne | nechte prázdné; přinese ho schválení v kroku 6. Vyplněné má přednost před uloženým |
 | Main site: author of new drafts | ne | uživatelské jméno (slug) uživatele WordPressu, který má být autorem |
 | Test site: … | ne | totéž pro testovací web |
 
 **Nastavení platí pro relace spuštěné po uložení.** Po změně začněte novou relaci.
 
-Heslo se posílá jen na adresu ze stejného nastavení. Claude se na něj nikdy neptá a vy ho do konverzace nikdy nepište.
+Claude se na heslo nikdy neptá a vy ho do konverzace nikdy nepište.
 
 ## 5. Založte projekt a otevřete ho
 
@@ -137,6 +129,19 @@ Kdykoli pracujete na článcích, otevírejte Clauda v této složce.
 Řekněte:
 
 > Nastav můj web s WordPressem pro pressdraft.
+
+**Napoprvé WordPress požádá o schválení.** Nastavení otevře v prohlížeči stránku vašeho webu:
+
+1. Je-li prohlížeč přihlášený do WordPressu jako někdo jiný, třeba jako administrátor, zkopírujte adresu do
+   anonymního okna. Heslo vznikne tomu, kdo je přihlášený.
+2. Přihlaste se jako účet z kroku 2 a potvrďte schválení připojení (anglicky **Yes, I approve of this connection**).
+3. Stránka ukáže *Hotovo*. Vraťte se do konverzace a řekněte „Pokračuj.“ Nastavení heslo převezme a uloží do úložiště
+   hesel systému (Správce pověření Windows, Klíčenka macOS, Secret Service v Linuxu), jen pro tento web. Heslo nikdy
+   neuvidíte ani nekopírujete.
+
+WordPress 7.0 a novější pošle heslo pressdraftu sám. U staršího WordPressu otevře nastavení místo toho stránku
+pressdraftu: připojení schvalte na stránce, na kterou odkazuje, heslo, které WordPress ukáže, zkopírujte a vložte tam.
+Účet administrátora se odmítne a jeho heslo se hned zruší.
 
 Claude se zeptá na pár věcí (jazyk hlášek, jestli jde o testovací web, kdo schvaluje plány) a nastavení pak:
 
@@ -271,8 +276,11 @@ Příspěvek zveřejněte ve WordPressu. pressdraft nikdy nezveřejňuje.
 | Problém | Co dělat |
 |---|---|
 | Claude nemá nástroje pressdraftu nebo říká, že se plugin nespustil | Zeptejte se Clauda: „Je nainstalovaný Node.js 22 nebo novější?“ Pokud ne, nainstalujte ho (krok 1). Ověřte, že je plugin zapnutý (Settings → Plugins, nebo `/plugin` → Installed). Po instalaci nebo změně nastavení začněte novou relaci. |
-| Nastavení hlásí, že chybí přihlašovací údaje | Vyplňte nastavení (krok 4) a začněte novou relaci. |
-| 401, „nepřihlášeno“, „neplatné údaje“ | Použijte heslo **aplikace**, ne přihlašovací heslo, a uživatelské jméno stejného účtu. Nové vytvoříte odkazem z kroku 2. Ověřte, že hesla aplikací nevypnul bezpečnostní plugin. Je-li obojí správně, hosting zahazuje hlavičku `Authorization` (krok 2). |
+| Nastavení čeká na schválení, ale prohlížeč se neotevřel | Řekněte si Claudovi o odkaz na schválení a otevřete ho sami (v anonymním okně, jste-li přihlášení jako někdo jiný). |
+| Nastavení hlásí, že web hesla aplikací nenabízí | Vypnul je bezpečnostní plugin, nebo web nemá https. Požádejte správce webu, aby je povolil. |
+| Nastavení odmítlo administrátora | Přihlaste se jako účet pro nástroj, třeba v anonymním okně, a spusťte nastavení znovu. |
+| Nastavení hlásí, že heslo nejde uložit | Systém nemá úložiště hesel, které pressdraft umí použít (v Linuxu nainstalujte `secret-tool` a klíčenku). Zadejte místo toho účet a heslo aplikace do nastavení (krok 4). |
+| 401, „nepřihlášeno“, „neplatné údaje“ | Heslo bylo ve WordPressu zrušeno, nebo je v nastavení špatné. Řekněte „Zapomeň uložené heslo“ a spusťte nastavení znovu, nebo opravte nastavení (heslo **aplikace**, ne přihlašovací heslo). Ověřte, že hesla aplikací nevypnul bezpečnostní plugin. Je-li obojí správně, hosting zahazuje hlavičku `Authorization` (krok 2). |
 | 403, „nemáte oprávnění“ | Role účtu je příliš nízká (Přispěvatel nebo Odběratel), nebo REST API blokuje bezpečnostní plugin. |
 | Web neodpovídá nebo REST API není nalezeno | Zkontrolujte adresu: přesně jako v prohlížeči, s `www` nebo bez, s `https`. pressdraft nesleduje přesměrování. Otevřete `https://<váš web>/?rest_route=/` v prohlížeči. |
 | „Heslo patří k jinému webu“ | Adresa v profilu a v nastavení se liší, třeba s `www` a bez. Nic se neodeslalo. Sjednoťte je. |
@@ -289,9 +297,11 @@ Aktualizace hned: `/plugin` → **Installed** → pressdraft → **Update now**,
 verze může mít nová nastavení. Zdroj:
 [dokumentace Claude Code, Discover and install plugins](https://code.claude.com/docs/en/discover-plugins).
 
-**Odinstalace.** `/plugin uninstall pressdraft@pressdraft` a pro marketplace `/plugin marketplace remove pressdraft`.
-Nastavení a uložené heslo aplikace zůstanou v konfiguraci Claude Code; aby bylo heslo k ničemu, zrušte ho ve WordPressu
-(**Uživatelé → Profil → Hesla aplikací**). Složky projektu a vašich článků se odinstalace nedotkne.
+**Odinstalace.** Nejdřív řekněte „Zapomeň uložené heslo mého webu“: nástroj `forget_password` ho smaže z úložiště
+hesel systému. Pak `/plugin uninstall pressdraft@pressdraft` a pro marketplace `/plugin marketplace remove
+pressdraft`. Vyplněná nastavení zůstanou v konfiguraci Claude Code. Zrušte heslo i ve WordPressu (**Uživatelé →
+Profil → Hesla aplikací**, `/wp-admin/profile.php#application-passwords-section`), pak je k ničemu, ať zůstalo kdekoli.
+Složky projektu a vašich článků se odinstalace nedotkne.
 
 ## Dál
 

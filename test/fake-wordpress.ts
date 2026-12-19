@@ -47,6 +47,11 @@ export class FakeWordPress {
   /** Where the REST index says application passwords are approved; null: the site does not offer them. */
   passwordApproval: string | null = `${SITE}/wp-admin/authorize-application.php`;
   capabilities: Record<string, boolean> = { edit_posts: true, upload_files: true };
+  roles = ['editor'];
+  /** In the generator tag of the home page; undefined: hidden. */
+  version: string | undefined;
+  /** The application password the request was made with, as WordPress names it. */
+  readonly passwordUuid = '0f5b9c2e-1d3a-4b6c-8e7f-9a0b1c2d3e4f';
   blockTypes: string[] = [...USED_BLOCKS];
   fixedTables = true;
   /** Runs before a request is answered; may change the site or answer itself. */
@@ -86,12 +91,22 @@ export class FakeWordPress {
     this.revisions.set(post.id, [{ author, modified_gmt: post.modified }, ...(this.revisions.get(post.id) ?? [])]);
   }
 
+  /** The user names of the logins requests were made with, in order; null without one. */
+  readonly logins: (string | null)[] = [];
+
   private answer(url: URL, init: RequestInit): Response {
     const method = init.method ?? 'GET';
+    const authorization = new Headers(init.headers).get('Authorization');
+    if (url.searchParams.has('rest_route') && url.searchParams.get('rest_route') !== '/') {
+      this.logins.push(authorization ? Buffer.from(authorization.replace(/^Basic /, ''), 'base64').toString('utf8').split(':')[0] ?? null : null);
+    }
     const route = url.searchParams.get('rest_route') ?? '';
     const intercepted = this.intercept?.(method, route);
     if (intercepted) return intercepted;
-    if (!url.searchParams.has('rest_route')) return new Response('<!DOCTYPE html><title>Home</title>');
+    if (!url.searchParams.has('rest_route')) {
+      const generator = this.version ? `<meta name="generator" content="WordPress ${this.version}">` : '';
+      return new Response(`<!DOCTYPE html><title>Home</title>${generator}`);
+    }
     if (route === '/') {
       const passwords = this.passwordApproval && { 'application-passwords': { endpoints: { authorization: this.passwordApproval } } };
       return json({ namespaces: ['wp/v2'], authentication: passwords || [] });
@@ -105,8 +120,9 @@ export class FakeWordPress {
     const write = method === 'POST';
     switch (collection) {
       case 'users':
+        if (rawId === 'me' && sub === 'application-passwords') return json({ uuid: this.passwordUuid });
         if (rawId === 'me') {
-          return json({ ...this.users[1], roles: ['editor'], capabilities: { ...this.capabilities, edit_others_posts: this.canEditOthers } });
+          return json({ ...this.users[1], roles: this.roles, capabilities: { ...this.capabilities, edit_others_posts: this.canEditOthers } });
         }
         return rawId ? json(this.users.find((user) => user.id === id)) : json(this.users);
       case 'block-types':

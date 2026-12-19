@@ -8,11 +8,18 @@ Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a
    takes the address of the main site from the settings (with `test`: of the test site).
 2. Call `setup` with `target`, and with `url`, `language` (`en` or `cs`) and `approver` as far as the user gave them.
    Pass on what the setup says about the role of the account and about the author from the settings.
-3. Status `credentials-missing`: give the user the instructions from the result, above all the link to the page where
-   WordPress approves an application password, if the result has one. They create an **application password**
-   in WordPress, enter it with `/plugin configure pressdraft@pressdraft` and restart Claude Code. The role of the
-   account is their choice: Editor sets the author of the settings automatically but may edit the posts of others;
-   Author is safer, and the author is then set in WordPress. Never ask for the password in the conversation.
+3. Status `awaiting-approval`: the browser shows the approval of an application password in WordPress (or, for an
+   older WordPress, a page of pressdraft with a form). Tell the user to sign in there as the account for the tool, not
+   as an administrator (in a private window if the browser is signed in as somebody else), and to approve. If
+   `browser_opened` is false, give them `approval_link`, or `form_link` for an older WordPress. When they say it is
+   done, call `setup` again with the same arguments; it waits for the approval and goes on, and stores the password in
+   the password store of the system. Status `account-refused`: an administrator was signed in; the password was
+   revoked; repeat with the right account. `approval-rejected`, `approval-expired`: ask whether to try again.
+   The role of the account is the user's choice: Editor sets the author of the settings automatically but may edit the
+   posts of others; Author is safer, and the author is then set in WordPress. Never ask for the password in the
+   conversation.
+   Status `credentials-missing` (the site offers no approval): give the user the instructions from the result.
+   `forget_password` deletes a stored password, e.g. before an uninstall or when it was revoked in WordPress.
 4. Status `done`: the project has `pressdraft.config.json`, a style guide, anonymization rules, the folders
    `inbox/` (source material, with a short README), `articles/` (articles in progress) and `published/` (finished
    ones), and a `.gitignore` that keeps `source/` folders and the anonymization rules out of git. The setup changes no

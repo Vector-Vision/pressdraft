@@ -8,6 +8,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import pngjs from 'pngjs';
 import { assertCredentialSite, PROFILE_FILE } from '../src/index.js';
+import { message } from '../src/messages/message.js';
+import { itemName } from '../src/mcp/secret-store.js';
+import type { SecretStore, StoredLogin } from '../src/mcp/secret-store.js';
 import { readPluginSettings, settingsFor, withSettings } from '../src/mcp/settings.js';
 import { INSTRUCTIONS, ToolRunner, TOOLS } from '../src/mcp/tools.js';
 import type { ToolContext } from '../src/mcp/tools.js';
@@ -350,6 +353,166 @@ describe('credentials', () => {
   });
 });
 
+/** The password store of the system, in memory. */
+class MemoryStore implements SecretStore {
+  readonly label = message('store.windows');
+  readonly items = new Map<string, StoredLogin>();
+  write(site: string, login: StoredLogin): Promise<void> {
+    this.items.set(itemName(site), login);
+    return Promise.resolve();
+  }
+  read(site: string): Promise<StoredLogin | undefined> {
+    return Promise.resolve(this.items.get(itemName(site)));
+  }
+  delete(site: string): Promise<boolean> {
+    return Promise.resolve(this.items.delete(itemName(site)));
+  }
+}
+
+describe('the password from an approval in WordPress', () => {
+  let store: MemoryStore;
+  let opened: string[];
+  const approving = (context: Partial<ToolContext> = {}): ToolRunner =>
+    runner({ env: {}, store, approvalWaitMs: 300, openBrowser: (url) => Promise.resolve(Boolean(opened.push(url))), ...context });
+
+  beforeEach(() => {
+    store = new MemoryStore();
+    opened = [];
+    tools = approving();
+  });
+
+  /** What WordPress does after the approval: it sends the browser to success_url with the login. */
+  async function approve(link: string, user = 'writer', password = SECRET): Promise<void> {
+    const back = new URL(new URL(link).searchParams.get('success_url') ?? '');
+    back.searchParams.set('site_url', SITE);
+    back.searchParams.set('user_login', user);
+    back.searchParams.set('password', password);
+    assert.equal((await fetch(back)).status, 200);
+  }
+
+  it('WordPress 7: opens the approval, takes the password sent back to 127.0.0.1 and stores it for the site', async () => {
+    wordpress.version = '7.2';
+    const waiting = await call('setup', { target: 'production', url: SITE });
+    assert.equal(waiting['status'], 'awaiting-approval');
+    assert.equal(waiting['browser_opened'], true);
+    assert.deepEqual(opened, [waiting['approval_link']]);
+    assert.ok(waiting['approval_link'].startsWith(`${SITE}/wp-admin/authorize-application.php?app_name=pressdraft&app_id=`));
+    assert.match(waiting['form_link'], /^http:\/\/127\.0\.0\.1:\d+\/\?state=/);
+    assert.match(waiting['next_step'], /call setup again/);
+    await assert.rejects(readFile(path.join(project, PROFILE_FILE)), { code: 'ENOENT' });
+
+    await approve(waiting['approval_link']);
+    const done = await call('setup', { target: 'production', url: SITE });
+    assert.equal(done['status'], 'done');
+    assert.equal(done['password_stored'], true);
+    assert.match(done['summary'], /stored in Windows Credential Manager as pressdraft:https:\/\/blog\.example\.invalid/);
+    assert.deepEqual([...store.items.entries()], [['pressdraft:https://blog.example.invalid', { user: 'writer', password: SECRET }]]);
+    assert.doesNotMatch(JSON.stringify(done), new RegExp(SECRET));
+
+    // From now on the other tools take the login from the store.
+    wordpress.logins.length = 0;
+    assert.equal((await call('check_connection'))['user']['slug'], 'writer');
+    assert.ok(wordpress.logins.every((login) => login === 'writer'));
+  });
+
+  it('older or unknown WordPress: opens the local page; a password typed into its form is taken', async () => {
+    const waiting = await call('setup', { target: 'production', url: SITE });
+    assert.deepEqual(opened, [waiting['form_link']]);
+    const state = new URL(waiting['form_link']).searchParams.get('state') ?? '';
+    const answer = await fetch(new URL('/form', waiting['form_link']), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ state, user: 'writer', password: SECRET }),
+    });
+    assert.equal(answer.status, 200);
+    assert.equal((await call('setup', { target: 'production', url: SITE }))['status'], 'done');
+    assert.equal(store.items.size, 1);
+  });
+
+  it('waits again in the next call without opening the browser again', async () => {
+    const first = await call('setup', { target: 'production', url: SITE });
+    const second = await call('setup', { target: 'production', url: SITE });
+    assert.equal(second['status'], 'awaiting-approval');
+    assert.equal(second['approval_link'], first['approval_link']);
+    assert.equal(opened.length, 1);
+    assert.equal(second['browser_opened'], undefined);
+  });
+
+  it('does not open the browser when asked not to', async () => {
+    const waiting = await call('setup', { target: 'production', url: SITE, open_browser: false });
+    assert.equal(waiting['browser_opened'], false);
+    assert.deepEqual(opened, []);
+  });
+
+  it('refuses an administrator and revokes the password it was given', async () => {
+    wordpress.version = '7.1';
+    wordpress.roles = ['administrator'];
+    const waiting = await call('setup', { target: 'production', url: SITE });
+    await approve(waiting['approval_link'], 'admin');
+    const refused = await call('setup', { target: 'production', url: SITE });
+    assert.equal(refused['status'], 'account-refused');
+    assert.equal(refused['password_revoked'], true);
+    assert.match(refused['summary'], /administrator.*revoked that password/);
+    assert.match(refused['next_step'], /private window/);
+    assert.deepEqual(wordpress.writes, [{ method: 'DELETE', route: `/wp/v2/users/me/application-passwords/${wordpress.passwordUuid}`, body: {} }]);
+    assert.equal(store.items.size, 0);
+    await assert.rejects(readFile(path.join(project, PROFILE_FILE)), { code: 'ENOENT' });
+  });
+
+  it('reports a rejection', async () => {
+    wordpress.version = '7.0';
+    const waiting = await call('setup', { target: 'production', url: SITE });
+    const back = new URL(new URL(waiting['approval_link']).searchParams.get('reject_url') ?? '');
+    await fetch(back);
+    const rejected = await call('setup', { target: 'production', url: SITE });
+    assert.equal(rejected['status'], 'approval-rejected');
+    assert.equal(store.items.size, 0);
+  });
+
+  it('falls back to the instructions when the site offers no application passwords', async () => {
+    wordpress.passwordApproval = null;
+    const data = await call('setup', { target: 'production', url: SITE });
+    assert.equal(data['status'], 'credentials-missing');
+    assert.match(data['summary'], /does not offer application passwords/);
+    assert.deepEqual(opened, []);
+  });
+
+  it('order: plugin settings, then environment variables, then the store', async () => {
+    store.items.set(itemName(SITE), { user: 'stored', password: 'stored-secret' });
+    await writeFile(path.join(project, PROFILE_FILE), JSON.stringify({ targets: { production: { url: SITE } } }));
+    const used = async (context: Partial<ToolContext>): Promise<string | null | undefined> => {
+      tools = approving(context);
+      wordpress.logins.length = 0;
+      await call('check_connection');
+      return wordpress.logins.at(-1);
+    };
+    assert.equal(await used({}), 'stored');
+    assert.equal(await used({ env: ENV }), 'writer');
+    assert.equal(await used({ env: ENV, settings: { main: { site: SITE, user: 'from-settings', password: 'x' }, test: {} } }), 'from-settings');
+    // A half login in the environment is not completed from the store: its own message says what is missing.
+    tools = approving({ env: { PRESSDRAFT_PRODUCTION_USER: 'writer' } });
+    assert.equal((await tools.run('check_connection', {})).data['code'], 'credentials-missing');
+  });
+
+  it('never gives a stored password to another site', async () => {
+    store.items.set(itemName('https://other.example.invalid'), { user: 'other', password: 'other-secret' });
+    await writeFile(path.join(project, PROFILE_FILE), JSON.stringify({ targets: { production: { url: SITE } } }));
+    tools = approving();
+    assert.equal((await tools.run('check_connection', {})).data['code'], 'credentials-missing');
+  });
+
+  it('forget_password deletes the item of the site, and nothing else', async () => {
+    store.items.set(itemName(SITE), { user: 'writer', password: SECRET });
+    store.items.set(itemName('https://other.example.invalid'), { user: 'other', password: 'x' });
+    const forgotten = await call('forget_password', { url: `${SITE}/` });
+    assert.equal(forgotten['removed'], true);
+    assert.match(forgotten['summary'], /profile\.php#application-passwords-section/);
+    assert.deepEqual([...store.items.keys()], ['pressdraft:https://other.example.invalid']);
+    assert.equal((await call('forget_password', { url: SITE }))['removed'], false);
+    assert.equal((await tools.run('forget_password', {})).data['code'], 'profile-missing');
+  });
+});
+
 describe('the plugin settings', () => {
   it('belong to the target with the address of the main site, whatever its name', async () => {
     tools = pluginRunner();
@@ -437,7 +600,7 @@ describe('the bundled server in the plugin', () => {
     for (const [name, option] of Object.entries(userConfig)) {
       const { sensitive, required } = option as { sensitive?: boolean; required?: boolean };
       assert.equal(sensitive === true, name.endsWith('password'), name);
-      assert.equal(required === true, ['main_site', 'main_user', 'main_app_password'].includes(name), name);
+      assert.equal(required === true, ['main_site'].includes(name), name);
     }
     // Each field reaches the server under the name that readPluginSettings reads.
     const names = Object.keys(env).map((name) => name.replace(/^PRESSDRAFT_OPTION_/, ''));

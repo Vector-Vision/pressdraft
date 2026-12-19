@@ -74,18 +74,10 @@ password alone. Choose its role:
 
 Never use an administrator.
 
-**An application password.** Open a private browser window, sign in to WordPress there as that user, and open this
-address with your site in it:
-
-```
-https://blog.example.org/wp-admin/authorize-application.php?app_name=pressdraft
-```
-
-Click **Yes, I approve of this connection** and copy the password that appears; WordPress shows it only once. The
-password is made for whoever is signed in, which is why the private window: not for your own administrator account.
-It works only for programs, not for signing in, and you can revoke it at any time under **Users → Profile →
-Application Passwords** (`/wp-admin/profile.php#application-passwords-section`). If you skip this step, the setup in
-step 6 gives you the same link with your address in it, or says that your site does not offer application passwords.
+**The password: nothing to do now.** pressdraft signs in with an *application password* of this account, which works
+only for programs and can be revoked at any time. You do not make it by hand: in step 6 the setup opens WordPress in
+your browser, you click **Approve**, and the password goes straight to the password store of your system. Just know
+the user name and password you sign in with as that account.
 
 ## 3. Install the plugin
 
@@ -105,25 +97,24 @@ In older versions, two commands:
 In the Claude app you can also use **+** → **Add plugins**; pressdraft appears there once its marketplace was added,
 e.g. with the second set of commands.
 
-## 4. Fill in the settings
+## 4. Fill in the address
 
 - **Claude app:** the installation opens no form. Open **Settings → Plugins → pressdraft → Settings** (marked **Needs
-  setup**), fill in the fields and click **Save**.
-- **Terminal:** `/plugin install` asks for the required fields. Later: `/plugin` → **Installed** → pressdraft →
+  setup**), enter the address and click **Save**.
+- **Terminal:** `/plugin install` asks for the address. Later: `/plugin` → **Installed** → pressdraft →
   **Configure options**, or `/plugin configure pressdraft@pressdraft`.
 
 | Field | Required | What to enter |
 |---|---|---|
 | Main site: address | yes | the address of your site exactly as it appears in the browser, e.g. `https://blog.example.org` |
-| Main site: account for the upload | yes | the user name of the account from step 2 |
-| Main site: application password | yes | the application password from step 2 |
+| Main site: account for the upload | no | leave empty; the approval in step 6 brings it |
+| Main site: application password | no | leave empty; the approval in step 6 brings it. Filled in, it wins over the stored one |
 | Main site: author of new drafts | no | the user name (slug) of the WordPress user who should be the author |
 | Test site: … | no | the same for a test site |
 
 **The settings apply to sessions started after you saved them.** Start a new session after a change.
 
-The password is sent only to the address in the same settings. Claude never asks for it, and you should never type it
-into the conversation.
+Claude never asks for the password, and you should never type it into the conversation.
 
 ## 5. Create the project and open it
 
@@ -139,6 +130,19 @@ Every time you work on articles, open Claude in this folder.
 Say:
 
 > Set up my WordPress site with pressdraft.
+
+**The first time, WordPress asks for your approval.** The setup opens a page of your site in the browser:
+
+1. If the browser is signed in to WordPress as somebody else, e.g. as the administrator, copy the address into a
+   private window. The password is made for whoever is signed in.
+2. Sign in as the account from step 2 and click **Yes, I approve of this connection**.
+3. The page says *Done*. Go back to the conversation and say "Go on." The setup takes the password and stores it in
+   the password store of your system (Windows Credential Manager, the macOS keychain, the Secret Service on Linux),
+   only for this site. You never see or copy it.
+
+WordPress 7.0 and newer send the password back to pressdraft by themselves. With an older WordPress, the setup opens a
+page of pressdraft instead: approve on the page it links to, copy the password WordPress shows and paste it there.
+An administrator account is refused: its password is revoked at once.
 
 Claude asks a few questions (the language of the messages, whether it is a test site, who approves the plans) and then
 the setup:
@@ -278,8 +282,11 @@ Publish the post in WordPress. pressdraft never publishes.
 | Problem | What to do |
 |---|---|
 | Claude has no pressdraft tools, or says the plugin did not start | Ask Claude: "Is Node.js 22 or newer installed?" If not, install it (step 1). Check that the plugin is enabled (Settings → Plugins, or `/plugin` → Installed). After installing or changing the settings, start a new session. |
-| The setup says that credentials are missing | Fill in the settings (step 4), then start a new session. |
-| 401, "not signed in", "credentials invalid" | Use the **application** password, not the login password, and the user name of the same account. Make a new one with the link in step 2. Check that a security plugin has not switched application passwords off. If both are right, the hosting drops the header `Authorization` (step 2). |
+| The setup waits for an approval, but no browser opened | Ask Claude for the approval link and open it yourself (in a private window if you are signed in as somebody else). |
+| The setup says that the site does not offer application passwords | A security plugin switched them off, or the site has no https. Ask the administrator of the site to allow them. |
+| The setup refused an administrator | Sign in as the account for the tool, e.g. in a private window, and run the setup again. |
+| The setup says that the password could not be stored | Your system has no password store pressdraft can use (on Linux: install `secret-tool` and a keyring). Enter the account and the application password in the settings (step 4) instead. |
+| 401, "not signed in", "credentials invalid" | The password was revoked in WordPress, or the settings hold a wrong one. Say "Forget the stored password" and run the setup again, or correct the settings (the **application** password, not the login password). Check that a security plugin has not switched application passwords off. If both are right, the hosting drops the header `Authorization` (step 2). |
 | 403, "not allowed" | The role of the account is too low (Contributor or Subscriber), or a security plugin blocks the REST API. |
 | The site does not answer, or the REST API is not found | Check the address: exactly as in the browser, with or without `www`, with `https`. pressdraft does not follow redirects. Open `https://<your site>/?rest_route=/` in the browser. |
 | "The password belongs to another site" | The address in the profile and in the settings differ, e.g. with and without `www`. Nothing was sent. Make them the same. |
@@ -296,10 +303,11 @@ in a terminal. The new version is used from the next session on. To update autom
 version may have new settings. Source:
 [Claude Code documentation, Discover and install plugins](https://code.claude.com/docs/en/discover-plugins).
 
-**Uninstall.** `/plugin uninstall pressdraft@pressdraft`, and `/plugin marketplace remove pressdraft` for the
-marketplace. The settings and the stored application password stay in the configuration of Claude Code; to make the
-password useless, revoke it in WordPress (**Users → Profile → Application Passwords**). Your project folder and your
-articles are not touched.
+**Uninstall.** First say "Forget the stored password of my site": the tool `forget_password` deletes it from the
+password store of your system. Then `/plugin uninstall pressdraft@pressdraft`, and `/plugin marketplace remove
+pressdraft` for the marketplace. Settings you filled in stay in the configuration of Claude Code. Revoke the password
+in WordPress too (**Users → Profile → Application Passwords**, `/wp-admin/profile.php#application-passwords-section`),
+then it is useless wherever it is left. Your project folder and your articles are not touched.
 
 ## More
 

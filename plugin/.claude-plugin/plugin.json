@@ -1,11 +1,20 @@
 {
   "name": "pressdraft",
   "displayName": "pressdraft",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Write articles in Markdown and store them as WordPress drafts. Every write needs a plan you approved; nothing is ever published.",
-  "author": { "name": "Radek Vlach" },
+  "author": {
+    "name": "Radek Vlach"
+  },
   "license": "MIT",
-  "keywords": ["wordpress", "gutenberg", "markdown", "drafts", "publishing", "blog"],
+  "keywords": [
+    "wordpress",
+    "gutenberg",
+    "markdown",
+    "drafts",
+    "publishing",
+    "blog"
+  ],
   "userConfig": {
     "main_site": {
       "type": "string",
@@ -15,16 +24,14 @@
     },
     "main_user": {
       "type": "string",
-      "title": "Main site: account for the upload",
-      "description": "User name of the WordPress account that writes the drafts. Role Editor: the author below is set automatically, but the account may edit the posts of others. Role Author: safer; another author is then set in WordPress. Not an administrator.",
-      "required": true
+      "title": "Main site: account for the upload (optional)",
+      "description": "Leave empty: the setup opens WordPress, you approve the connection there and the password goes to the password store of your system. Fill in only to set the account here: the user name of the account that writes the drafts. Role Editor: the author below is set automatically, but the account may edit the posts of others. Role Author: safer. Not an administrator."
     },
     "main_app_password": {
       "type": "string",
-      "title": "Main site: application password",
-      "description": "Of the account above, from WordPress: Users > Profile > Application Passwords. Not the password you sign in with.",
-      "sensitive": true,
-      "required": true
+      "title": "Main site: application password (optional)",
+      "description": "Leave empty to approve the connection in WordPress during the setup. Otherwise the application password of the account above (Users > Profile > Application Passwords), not the password you sign in with. A password here wins over the stored one.",
+      "sensitive": true
     },
     "main_author": {
       "type": "string",

@@ -60,6 +60,7 @@ Every step in detail: [references/workflow.md](references/workflow.md).
 | store the draft | `upload_draft` with `plan_code` |
 | one block of a post | `edit_block`, first without `plan_code`, then with it |
 | anonymized copy of an image | `redact_image`, then look at the copy |
+| forget the stored password of a site | `forget_password` |
 
 An article is given by the name of its folder. Every result has `next_step`; follow it. If the tools are missing, the
 plugin is not enabled or its server did not start (it needs Node.js 22 or newer): tell the user. Do not replace the

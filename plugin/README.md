@@ -5,7 +5,7 @@ and writes only after you have approved it. Nothing is ever published: you do th
 
 The plugin contains
 
-- the MCP server `pressdraft` with nine tools, from the setup of a site and the anonymization of images to the edit of a
+- the MCP server `pressdraft` with ten tools, from the setup of a site and the anonymization of images to the edit of a
   single block,
 - the skill `/pressdraft:article`: from source material to a draft, with the style guide of your site and anonymization,
 - the agent `pressdraft:editor` for checking and uploading finished articles.
@@ -13,7 +13,8 @@ The plugin contains
 ## What you need
 
 - Node.js 22 or newer on the `PATH`. Nothing is installed or downloaded when the plugin runs.
-- A WordPress account with the role **Editor** or **Author** and an application password for it.
+- A WordPress account with the role **Editor** or **Author**. Its application password comes from an approval in
+  WordPress during the setup; you do not make or copy it.
 
 ## Install
 
@@ -35,17 +36,19 @@ In the Claude app: **+** → **Add plugins**.
 ## Settings
 
 - **Claude app (desktop):** the installation opens no form. Open **Settings → Plugins → pressdraft → Settings** (marked
-  **Needs setup**), fill in the fields and click **Save**. New sessions use the values.
-- **Claude Code in a terminal:** `/plugin install` asks for the required fields. Later: `/plugin` → **Installed** →
+  **Needs setup**), enter the address and click **Save**. New sessions use the values.
+- **Claude Code in a terminal:** `/plugin install` asks for the address. Later: `/plugin` → **Installed** →
   pressdraft → **Configure options**, or `/plugin configure pressdraft@pressdraft`. Restart Claude Code after a change.
 - **An update from 0.1.0** asks for nothing: open the settings yourself and fill in the new fields.
 
 | Fields | Used for |
 |---|---|
-| Main site: address, account, application password (required), author (optional) | the target in your profile with this address, whatever its name |
+| Main site: address (required); account, application password, author (optional) | the target in your profile with this address, whatever its name |
 | Test site: the same, all optional | the target at the test address, or a test site on this computer when the address is empty |
 
-The password is sent only to the address next to it, even when a project says something else. The author is the slug of
+Leave account and password empty: the setup opens the approval in WordPress and stores the password in the password
+store of your system, for that site only. Filled in, the fields win over the stored password. A password is sent only
+to the address it belongs to, even when a project says something else. The author is the slug of
 an existing WordPress user.
 
 | Role of the account | Author of new drafts | Risk |
@@ -59,9 +62,10 @@ Then start Claude Code in the folder of your project and ask it to set up your s
 
 ## Uninstall
 
-`/plugin uninstall pressdraft@pressdraft`, and `/plugin marketplace remove pressdraft` for the marketplace. The
-uninstall keeps the settings and the stored application passwords of the plugin in the configuration of Claude Code.
-To make the password useless, revoke it in WordPress: **Users > Profile > Application Passwords**.
+First ask Claude to forget the stored password of your site (the tool `forget_password`). Then `/plugin uninstall
+pressdraft@pressdraft`, and `/plugin marketplace remove pressdraft` for the marketplace. The uninstall keeps settings
+you filled in, in the configuration of Claude Code. To make the password useless, revoke it in WordPress: **Users >
+Profile > Application Passwords**.
 
 A step-by-step guide from the installation to the published article, in English and Czech, the full documentation and
 the limits of the protections are in the repository of this plugin (`docs/getting-started.md`, `docs/zaciname.md`).

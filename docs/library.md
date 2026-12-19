@@ -55,7 +55,7 @@ console.log(await listCategories(client));
 - **Credentials** come only from environment variables. The password must be an *application password*
   (WordPress: Users > Profile > Application Passwords), not the login password. The package never reads or
   writes a password file, and the password does not appear in errors or when objects are printed. The
-  keychain of the operating system is not supported yet.
+  password store of the operating system is used by the MCP server only (setup, `forget_password`), not by the library.
 - **REST path:** the client tries `/wp-json/` and falls back to `?rest_route=`, which works without pretty
   permalinks too. It sends no password until the site has answered like WordPress (unless you set `restPath` yourself).
 - **Safety:** a password is sent over `https://` only, except to this computer. Redirects are not followed, so use

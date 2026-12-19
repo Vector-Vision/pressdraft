@@ -63,7 +63,8 @@ export async function whoami(client: WpClient): Promise<Connection> {
   };
 }
 
-async function wordpressVersion(client: WpClient): Promise<string | undefined> {
+/** The version of WordPress from the generator tag of the home page; undefined where the site hides it. */
+export async function wordpressVersion(client: WpClient): Promise<string | undefined> {
   try {
     const tag = /<meta\s[^>]*name=["']generator["'][^>]*>/gi;
     for (const [meta] of (await client.getPage()).matchAll(tag)) {

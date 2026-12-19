@@ -7,7 +7,7 @@ of articles.
 
 | Tool of the server | What it does | Writes |
 |---|---|---|
-| `setup` | connects a site, writes or refreshes the profile | files in the project; a test draft only when asked to, on a test site |
+| `setup` | connects a site, writes or refreshes the profile; without credentials it gets an application password by an approval in WordPress | files in the project and the password store of the system; a test draft only when asked to, on a test site; revokes the password of a refused administrator |
 | `check_connection` | account, role and rights | – |
 | `list_terms` | existing categories and tags | the profile |
 | `list_articles` | articles and source material in the project | – |
@@ -16,6 +16,7 @@ of articles.
 | `upload_draft` | stores the article as a draft; needs the plan code | WordPress |
 | `redact_image` | anonymized copy of a PNG or JPEG image, without metadata | a file in `images/` of the article |
 | `edit_block` | changes one block of a post; needs a plan code as well | WordPress |
+| `forget_password` | deletes the stored application password of a site | the password store of the system |
 
 ## The profile
 

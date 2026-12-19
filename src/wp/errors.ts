@@ -17,7 +17,9 @@ export type WpErrorCode =
   | 'forbidden'
   | 'not-found'
   | 'http'
-  | 'response-invalid';
+  | 'response-invalid'
+  /** The password store of the operating system failed. */
+  | 'secret-store';
 
 export interface WpErrorDetails {
   /** HTTP status, when WordPress (or the server in front of it) answered. */

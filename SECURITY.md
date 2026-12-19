@@ -16,11 +16,23 @@ Only the latest version gets fixes.
   changed since, nothing is written.
 - **Edits made in WordPress are not overwritten.** The MCP server has no parameter for it.
 - **A password goes to one site only.** It is sent to the address in `PRESSDRAFT_<TARGET>_SITE` (in the plugin: the
-  field next to the password) and nowhere else, over https, and redirects are not followed. The MCP server insists on
+  field next to the password; for a stored password: the site it was approved for) and nowhere else, over https, and redirects are not followed. The MCP server insists on
   that address for every site that is not on your computer. So a project from somebody else cannot redirect your
   password with its own profile.
-- **Passwords are not printed or saved.** They are read from the environment, removed from error messages, and a
-  profile that contains one is refused.
+- **Passwords are not printed or written to files.** They come from the plugin settings, the environment or the
+  password store of the system, in this order; they are removed from error messages, and a profile that contains one is
+  refused.
+- **Where the setup keeps a password, and why.** Without a password in the settings, the setup asks WordPress for one:
+  the user approves the connection on the page of the site, and WordPress 7.0 or newer sends the password to a
+  receiver of pressdraft on `127.0.0.1` (older versions: the user pastes it into a form of that receiver). The receiver
+  listens on the loopback address only, on a random port, needs a random token, accepts one password for the expected
+  site, and closes after it or after 10 minutes. The password is then stored in the password store of the system, as
+  the item `pressdraft:<address of the site>`: Windows Credential Manager (generic credential, this user on this
+  computer), the macOS login keychain, or the Secret Service on Linux. The store encrypts it for your account, no file of
+  the project contains it, and it is handed to the store through stdin, never as an argument other programs could see.
+  `forget_password` deletes it. An administrator account is refused, and the password it was given is revoked at once.
+- **The address with the password is removed from the browser history** by the page of the receiver; a private window
+  keeps no history at all.
 - **Articles come from the project only.** They are chosen by name, images must be in the folder of the article,
   and folders outside the project are refused. The setup creates files in the project only.
 - **Images are copied, never changed.** `redact_image` reads an image from the folder of the article and writes the
@@ -41,6 +53,8 @@ Only the latest version gets fixes.
   unless the site has revisions switched off.
 - **The scan for private data finds only what its rules describe.** Images are not examined at all. `redact_image`
   covers exactly the areas it is given; whether they are the right ones, a person has to see by looking at every copy.
+- **A stored password is as safe as your account on this computer.** Programs that run under your account can ask the
+  password store for it. Revoke the application password in WordPress when you no longer use it.
 - **The plugin settings are as safe as your Claude Code configuration.** Claude Code keeps sensitive settings in the
   keychain on macOS. On Windows and Linux they are in the file `.credentials.json` in its configuration folder, readable
   by programs that run under your account. Revoke the application password in WordPress (Users > Profile) when a computer

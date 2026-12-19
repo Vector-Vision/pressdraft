@@ -2,6 +2,21 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
+## 0.4.0 – not released yet
+
+- **The password without copying:** without a password in the settings or the environment, `setup` opens the
+  approval page of the site in the default browser and waits about half a minute; the call returns
+  `awaiting-approval`, and the next call goes on. WordPress 7.0 and later send the password to a one-time receiver on
+  `127.0.0.1` (random port, random token, one password, 10 minutes); for older versions the receiver offers a form for
+  a password copied by hand. An administrator account is refused, and the password it was given is revoked at once.
+- **The password store of the system:** the approved password is kept in Windows Credential Manager, the macOS keychain
+  or the Secret Service on Linux, as the item `pressdraft:<address of the site>`, handed over through stdin and never
+  as a command line argument. All tools read it from there. Order: plugin settings, environment variables, password
+  store. `PRESSDRAFT_PASSWORD_STORE=off` switches the store off. This works without the settings form of an app.
+- **The tool `forget_password`** deletes the stored password of a site.
+- **Plugin settings:** the account and the application password of the main site are optional; only the address is
+  required.
+
 ## 0.3.0 – not released yet
 
 - **Anonymization of images in the plugin:** the new tool `redact_image` covers areas of a PNG or JPEG image with a

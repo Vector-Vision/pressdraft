@@ -51,7 +51,7 @@ export function credentialVariables(target: string): { user: string; password: s
 export const authorVariable = (target: string): string => credentialVariables(target).user.replace(/USER$/, 'AUTHOR');
 
 /** Whether two addresses name the same site, in any notation of it. */
-export const sameSite = (first: string, second: string): boolean => address(first) === address(second);
+export const sameSite = (first: string, second: string): boolean => siteAddress(first) === siteAddress(second);
 
 /** Name of the optional variable with the address the password of a target belongs to. */
 export const siteVariable = (target: string): string => credentialVariables(target).user.replace(/USER$/, 'SITE');
@@ -66,12 +66,13 @@ export function assertCredentialSite(target: string, url: string, env: Environme
   const site = env[variable]?.trim();
   if (!site) {
     if (required) throw new WpError('credentials-other-site', message('credentials.site-missing', { target, url, variable }));
-  } else if (address(site) !== address(url)) {
+  } else if (siteAddress(site) !== siteAddress(url)) {
     throw new WpError('credentials-other-site', message('credentials.site-differs', { target, site, url }));
   }
 }
 
-function address(text: string): string {
+/** One notation of the address of a site: scheme, host and path, without a trailing slash. */
+export function siteAddress(text: string): string {
   const full = /^https?:\/\//i.test(text) ? text : `https://${text}`;
   if (!URL.canParse(full)) return text;
   const { protocol, host, pathname } = new URL(full);

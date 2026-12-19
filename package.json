@@ -1,6 +1,6 @@
 {
   "name": "pressdraft",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Draft-only publishing pipeline for WordPress: Markdown to Gutenberg blocks, approved plans, and a setup for any site.",
   "license": "MIT",
