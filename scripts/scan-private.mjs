@@ -12,7 +12,8 @@ import { existsSync, readFileSync } from 'node:fs';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 process.chdir(git('rev-parse', '--show-toplevel').trim());
 
-const ALLOWED_HOSTS = /^(?:(?:[\w-]+\.)*example\.(?:invalid|com|net|org)|registry\.npmjs\.org|json-schema\.org|localhost|127\.0\.0\.1)$/i;
+/* Public documentation the guides link to may be named; any other real host is reported. */
+const ALLOWED_HOSTS = /^(?:(?:[\w-]+\.)*example\.(?:invalid|com|net|org)|registry\.npmjs\.org|json-schema\.org|code\.claude\.com|nodejs\.org|localhost|127\.0\.0\.1)$/i;
 /** Where npm says who maintains a package and how to support it. */
 const LOCK_FILE_HOSTS = /^(?:github|opencollective)\.com$/i;
 const ALLOWED_IPS = /^(?:127\.0\.0\.1|0\.0\.0\.0)$/;

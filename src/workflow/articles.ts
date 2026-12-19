@@ -13,6 +13,8 @@ export type ArticleStage = 'inbox' | 'drafts' | 'published';
 export type ArticleFolders = Record<ArticleStage, string>;
 
 export const DEFAULT_FOLDERS: Readonly<ArticleFolders> = { inbox: 'inbox', drafts: 'articles', published: 'published' };
+/** The note the setup writes into the inbox. */
+export const INBOX_NOTE = 'README.md';
 const STAGES = ['drafts', 'published', 'inbox'] as const;
 const MAX_FILES = 50;
 
@@ -47,7 +49,7 @@ export async function listArticles(project: string, { folders, targets = [], che
     for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
       if (entry.name.startsWith('.')) continue;
       if (entry.isDirectory()) list.push({ stage, name: entry.name, ...(await describe(path.join(root, entry.name), targets, checklist)) });
-      else if (stage === 'inbox' && entry.isFile()) list.push({ stage, name: entry.name });
+      else if (stage === 'inbox' && entry.isFile() && entry.name !== INBOX_NOTE) list.push({ stage, name: entry.name });
     }
   }
   return list;
@@ -79,7 +81,12 @@ async function describe(
 }
 
 /** Finds the folder of an article by its name. Only a name is accepted, never a path: nothing outside is reachable. */
-export async function findArticle(project: string, name: string, folders?: Partial<ArticleFolders>): Promise<string> {
+export async function findArticle(
+  project: string,
+  name: string,
+  folders?: Partial<ArticleFolders>,
+  { withoutText = false }: { withoutText?: boolean } = {},
+): Promise<string> {
   if (!/^[\p{L}\p{N}_][\p{L}\p{N}_. -]*$/u.test(name) || /[. ]$/.test(name)) {
     throw new WorkflowError('article-missing', message('articles.name', { name }));
   }
@@ -87,7 +94,10 @@ export async function findArticle(project: string, name: string, folders?: Parti
   for (const stage of STAGES) {
     const root = await stageFolder(project, stage, folders);
     const inside = root && (await fileInside(root, name));
-    if (typeof inside === 'object' && (await articleFile(inside.path))) found.push(inside.path);
+    if (typeof inside !== 'object') continue;
+    // Before the text is written, e.g. for its images, the folder is enough; not in the inbox, which has no articles.
+    const folder = withoutText && stage !== 'inbox' && (await stat(inside.path)).isDirectory();
+    if (folder || (await articleFile(inside.path))) found.push(inside.path);
   }
   if (found.length > 1) throw new WorkflowError('article-missing', message('articles.twice', { name, folders: found }));
   if (!found[0]) throw new WorkflowError('article-missing', message('articles.missing', { name }));

@@ -28,7 +28,8 @@ export type WorkflowErrorCode =
   | 'published'
   | 'block-request-invalid'
   | 'block-not-found'
-  | 'block-ambiguous';
+  | 'block-ambiguous'
+  | 'image-invalid';
 
 export class WorkflowError extends LocalizedError {
   override readonly name = 'WorkflowError';

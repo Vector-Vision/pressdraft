@@ -23,6 +23,9 @@ Only the latest version gets fixes.
   profile that contains one is refused.
 - **Articles come from the project only.** They are chosen by name, images must be in the folder of the article,
   and folders outside the project are refused. The setup creates files in the project only.
+- **Images are copied, never changed.** `redact_image` reads an image from the folder of the article and writes the
+  anonymized copy to its `images/` folder only, encoded anew without metadata. It never replaces the original, refuses
+  paths outside the folder of the article, and does not contact WordPress.
 
 ## What it does not protect
 
@@ -36,8 +39,8 @@ Only the latest version gets fixes.
   work with it.
 - **The edit of a block in a published post is public at once.** WordPress keeps the previous version as a revision,
   unless the site has revisions switched off.
-- **The scan for private data finds only what its rules describe.** Images are not examined at all. A person has to look
-  at them.
+- **The scan for private data finds only what its rules describe.** Images are not examined at all. `redact_image`
+  covers exactly the areas it is given; whether they are the right ones, a person has to see by looking at every copy.
 - **The plugin settings are as safe as your Claude Code configuration.** Claude Code keeps sensitive settings in the
   keychain on macOS. On Windows and Linux they are in the file `.credentials.json` in its configuration folder, readable
   by programs that run under your account. Revoke the application password in WordPress (Users > Profile) when a computer

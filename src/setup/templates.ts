@@ -8,6 +8,10 @@ interface Templates {
   anonymization: string;
   callouts: Record<CalloutKind, CalloutStyle>;
   testArticle: (category: string) => string;
+  /** README.md in the inbox. */
+  inbox: string;
+  /** Comment above the lines pressdraft adds to .gitignore. */
+  gitignore: string;
 }
 
 const callouts = (tip: string, note: string, warning: string): Templates['callouts'] => ({
@@ -25,6 +29,18 @@ function anonymization(help: string, patternNames: readonly string[]): string {
 const quoted = (text: string): string => `"${text.replaceAll('"', '\\"')}"`;
 
 const en: Templates = {
+  inbox: `# Inbox
+
+Put the source material for an article here, one folder for each article, for example \`inbox/weather-station/\`.
+
+- Notes and links in text or Markdown files, scripts, screenshots and photos (PNG, JPEG), PDF files.
+- Word documents: save them as PDF or text first.
+- Say in a sentence what the article should be about, e.g. in a file \`brief.md\`, or tell Claude.
+
+Then ask Claude, for example: "Write an article from inbox/weather-station". Claude moves the material to the folder
+\`source/\` of the new article in \`articles/\`. Nothing in \`source/\` is uploaded, and git ignores it.
+`,
+  gitignore: '# pressdraft: originals of the source material and the anonymization rules stay out of git',
   styleguide: `# Style guide
 
 Fill in or delete every point. Whoever writes an article for this site follows this file.
@@ -121,6 +137,18 @@ Text that is hidden at first.
 };
 
 const cs: Templates = {
+  inbox: `# Podklady
+
+Sem patří podklady k článku, pro každý článek jedna složka, například \`inbox/meteostanice/\`.
+
+- Poznámky a odkazy v textových nebo Markdown souborech, skripty, screenshoty a fotky (PNG, JPEG), soubory PDF.
+- Dokumenty Wordu nejdřív uložte jako PDF nebo text.
+- Jednou větou napište, o čem má článek být, třeba do souboru \`zadani.md\`, nebo to řekněte Claudovi.
+
+Pak Clauda požádejte, například: „Napiš článek z inbox/meteostanice“. Claude přesune podklady do složky \`source/\`
+nového článku v \`articles/\`. Nic ze \`source/\` se nenahrává a git to ignoruje.
+`,
+  gitignore: '# pressdraft: originály podkladů a pravidla anonymizace nepatří do gitu',
   styleguide: `# Pravidla stylu
 
 Každý bod vyplňte, nebo smažte. Kdo píše článek pro tento web, řídí se tímto souborem.

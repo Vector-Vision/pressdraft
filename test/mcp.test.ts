@@ -6,6 +6,7 @@ import { after, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import pngjs from 'pngjs';
 import { assertCredentialSite, PROFILE_FILE } from '../src/index.js';
 import { readPluginSettings, settingsFor, withSettings } from '../src/mcp/settings.js';
 import { INSTRUCTIONS, ToolRunner, TOOLS } from '../src/mcp/tools.js';
@@ -204,6 +205,71 @@ describe('the tools', () => {
   it('do not take the folder of the plugin for a project', async () => {
     tools = runner({ env: { ...ENV, CLAUDE_PLUGIN_ROOT: project } });
     await refused('setup', { target: 'production' }, 'profile-missing', /folder of the plugin/);
+  });
+});
+
+describe('the anonymization of images', () => {
+  const shot = (): Buffer => {
+    const image = new pngjs.PNG({ width: 20, height: 10 });
+    image.data = Buffer.alloc(20 * 10 * 4, 200);
+    return pngjs.PNG.sync.write(image);
+  };
+  const folder = (): string => path.join(project, 'articles', '2026-12-19-shots');
+
+  beforeEach(async () => {
+    await setUp();
+    await mkdir(path.join(folder(), 'source'), { recursive: true });
+    await writeFile(path.join(folder(), 'source', 'screen 1.png'), shot());
+  });
+
+  it('writes a copy to images/, also before the text of the article exists, and never touches the original', async () => {
+    const data = await call('redact_image', {
+      article: '2026-12-19-shots',
+      source: 'source/screen 1.png',
+      boxes: [{ x: 0, y: 0, width: 5, height: 5 }],
+      max_width: 16,
+    });
+    assert.deepEqual(
+      [data['output'], data['source_size'], data['size'], data['covered'], data['metadata']],
+      ['images/screen-1.png', { width: 20, height: 10 }, { width: 16, height: 8 }, 1, 'removed'],
+    );
+    assert.match(data['next_step'], /Open images\/screen-1\.png with the Read tool now and look at the whole image/);
+    assert.deepEqual(await readFile(path.join(folder(), 'source', 'screen 1.png')), shot());
+    const copy = pngjs.PNG.sync.read(await readFile(path.join(folder(), 'images', 'screen-1.png')));
+    assert.deepEqual([...copy.data.subarray(0, 4)], [0, 0, 0, 255]);
+
+    // A second call needs replace, and may then cover more.
+    await refused('redact_image', { article: '2026-12-19-shots', source: 'source/screen 1.png' }, 'image-invalid', /exists\. Give another name, or replace: true/);
+    const again = await call('redact_image', { article: '2026-12-19-shots', source: 'source/screen 1.png', output: 'shot.jpg', color: '#FFFFFF' });
+    assert.deepEqual([again['output'], again['format']], ['images/shot.jpg', 'jpeg']);
+    await call('redact_image', { article: '2026-12-19-shots', source: 'source/screen 1.png', replace: true });
+    assert.deepEqual((await readdir(path.join(folder(), 'images'))).sort(), ['screen-1.png', 'shot.jpg']);
+  });
+
+  it('use files in the folder of the article only, and never replace the original', async () => {
+    const shots = '2026-12-19-shots';
+    await writeFile(path.join(project, 'outside.png'), shot());
+    await refused('redact_image', { article: shots, source: '../../outside.png' }, 'image-invalid', /Only files in the folder of the article/);
+    await refused('redact_image', { article: shots, source: path.join(project, 'outside.png') }, 'image-invalid');
+    await refused('redact_image', { article: shots, source: 'source/missing.png' }, 'image-invalid', /has no file source\/missing\.png/);
+    for (const output of ['../x.png', 'sub/x.png', 'x.gif', '..png', 'x.png.txt']) {
+      await refused('redact_image', { article: shots, source: 'source/screen 1.png', output }, 'image-invalid', /plain file name/);
+    }
+    await mkdir(path.join(folder(), 'images'));
+    await writeFile(path.join(folder(), 'images', 'original.png'), shot());
+    await refused('redact_image', { article: shots, source: 'images/original.png', output: 'original.png', replace: true }, 'image-invalid', /replace the original/);
+    await refused('redact_image', { article: shots, source: 'source/screen 1.png', color: 'red' }, 'arguments-invalid');
+    await refused('redact_image', { article: shots, source: 'source/screen 1.png', boxes: [{ x: 1, y: 1, width: 0, height: 1 }] }, 'arguments-invalid');
+    await writeFile(path.join(folder(), 'source', 'photo.webp'), Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBPVP8 ', 'latin1'), Buffer.alloc(20)]));
+    const webp = await refused('redact_image', { article: shots, source: 'source/photo.webp' }, 'image-invalid', /WebP image/);
+    assert.match(webp['next_step'], /saved as PNG first/);
+    await refused('redact_image', { article: 'nothing', source: 'source/screen 1.png' }, 'article-missing');
+  });
+
+  it('leave the note of the setup in the inbox out of the source material', async () => {
+    await writeFile(path.join(project, 'inbox', 'idea.md'), 'Idea.');
+    const { articles } = await call('list_articles');
+    assert.deepEqual(articles.filter((item: { stage: string }) => item.stage === 'inbox').map((item: { name: string }) => item.name), ['idea.md']);
   });
 });
 

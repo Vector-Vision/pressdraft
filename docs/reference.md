@@ -1,0 +1,137 @@
+# pressdraft reference
+
+The details behind [getting started](getting-started.md): the tools, the profile, what is guaranteed, and the Markdown
+of articles.
+
+## Tools of the MCP server
+
+| Tool of the server | What it does | Writes |
+|---|---|---|
+| `setup` | connects a site, writes or refreshes the profile | files in the project; a test draft only when asked to, on a test site |
+| `check_connection` | account, role and rights | – |
+| `list_terms` | existing categories and tags | the profile |
+| `list_articles` | articles and source material in the project | – |
+| `check_article` | checks an article without the site | – |
+| `plan_upload` | shows what the upload would change, gives a plan code | – |
+| `upload_draft` | stores the article as a draft; needs the plan code | WordPress |
+| `redact_image` | anonymized copy of a PNG or JPEG image, without metadata | a file in `images/` of the article |
+| `edit_block` | changes one block of a post; needs a plan code as well | WordPress |
+
+## The profile
+
+`pressdraft.config.json` describes one or more sites. Its format is in
+[`schema/pressdraft.config.schema.json`](../schema/pressdraft.config.schema.json).
+
+| Setting | Meaning |
+|---|---|
+| `language` | language of messages, `en` (default) or `cs` |
+| `styleguide`, `anonymization` | paths to your style guide and anonymization rules |
+| `checks` | `titleMaxLength` (70), `requiredSections`, `checklist` |
+| `folders` | `inbox`, `drafts`, `published`: where the articles are; by default `inbox/`, `articles/`, `published/` |
+| `scriptLibrary` | optional: a section of the article must contain a script from a folder unchanged |
+| `callouts` | labels and CSS classes of the callouts; the styles themselves belong to your theme |
+| `targets.<name>` | `url`, `restPath`, `test`, `author`, `approver`, `featuredImages` |
+| `targets.<name>.cache`, `.capabilities` | what the setup read from the site; run it again to refresh them |
+
+A profile with a password is refused. Writing drafts only, the approval of plans and the protection of edits made
+in WordPress cannot be switched off there. The cache contains the names of the authors of the site; think of that
+before you publish the file.
+
+The setup writes a `.gitignore` that keeps the anonymization rules and the `source/` folders out of git.
+
+## The header of an article
+
+Every `article.md` starts with a header:
+
+```markdown
+---
+title: "Reading the weather stations"
+slug: reading-weather-stations
+excerpt: "How to read the stations and what the values mean."
+categories: [Weather]            # existing categories only
+tags: [stations, "wind, rain"]
+featured_image: images/station.jpg
+featured_image_alt: "A weather station in a garden"
+status: draft                    # nothing else is accepted
+---
+```
+
+**The featured image** (`featured_image`) can be
+
+- a file in the folder of the article, e.g. `images/station.jpg`, with `featured_image_alt`: uploaded with the article;
+- the number (ID) of an image that is already in the media library of the site. In WordPress, open **Media → Library**
+  and click the image: the number is in the address after `item=`;
+- `auto`: the image named in the profile for the first category of the article, in
+  `targets.<name>.featuredImages.byCategory`, else `featuredImages.fallback`. Without these settings the article gets
+  no featured image. Ask Claude to fill them in when every article of a category should have the same picture.
+
+Without `featured_image` the post has no featured image, unless you set one in WordPress.
+
+## What is guaranteed, and what is not
+
+**Guaranteed by the code:**
+
+- Posts are created and updated with the status `draft` only. A published, scheduled or private post is never overwritten
+  as a whole.
+- An upload or an edit needs the code of the current plan. If the article or the post has changed since the plan, nothing
+  is written.
+- An edit made in WordPress is never overwritten by the plugin; there is no option for it. The plan shows the
+  differences.
+- Media IDs and addresses are those WordPress returned. Categories must exist, and the plugin creates no tags.
+- The password is used for one site only, and does not appear in answers, errors or files of the project.
+
+**Not guaranteed:**
+
+- The code cannot tell whether a person has approved a plan. Claude is told to ask, and Claude Code asks for permission
+  before a tool runs. Do not switch that prompt off for `upload_draft` and `edit_block`.
+- The edit of a block in a published post is public at once.
+- The scan for private data knows only what its rules describe, and **it does not look into images**. The tool
+  `redact_image` covers exactly the areas it is given; a person has to look at every image.
+- WordPress filters the HTML of an Author (an Editor on a single site is not filtered). The blocks of this tool get through, with one known exception: a label of a tab
+  with angle brackets, e.g. `List<T>`, loses them in the settings of the block. Every upload compares the result and
+  reports what was stored differently. More important: **when an Author edits one block, WordPress filters the whole
+  post**, so an iframe or a script that an administrator put into another block gets lost. The plan warns about it; let an
+  Editor or an administrator make such a change.
+- Plugins of your site can change or refuse what is stored.
+
+More about passwords and risks is in [SECURITY.md](../SECURITY.md). The software comes **without any warranty**, see the
+[license](../LICENSE). Try it on a test site first, and have a backup of your site.
+
+## Supported Markdown
+
+| Markdown | Block |
+|---|---|
+| `##`, `###`, `####` | heading; every H2 gets a separator in front of it |
+| paragraphs, two trailing spaces = line break | paragraph |
+| `-`, `*`, `1.` with one level of nesting | list |
+| fenced code, language required | code with the class `language-…` |
+| `![alt](path "caption")` on its own line | image, centred, linked to the original; PNG, JPEG, GIF or WebP |
+| tables with a header row | table |
+| `> text` | quote |
+| `> [!TIP]`, `> [!NOTE]`, `> [!WARNING]` | callout: a group with a CSS class |
+| `---` | separator |
+| `:::details Title` … `:::` | details |
+| `:::tabs`, `::tab Name` … `:::` | tabs (needs a WordPress version with the core tabs block) |
+| `:::accordion`, `::item Question` … `:::` | accordion (needs a WordPress version with the core accordion block) |
+| `**bold**`, `*italic*`, `` `code` ``, `[text](url)` | inline formatting |
+
+## Sites without the newer blocks
+
+`detectBlocks` asks the site which blocks it has, and the setup stores the answer. Where a block is missing, the
+converter replaces it and the plan says so:
+
+| In Markdown | Site without the block |
+|---|---|
+| `:::tabs` | a heading for every tab, followed by its content |
+| `:::accordion` | one details block for every item; without details, headings |
+| `:::details` | a heading followed by the content |
+
+When the site does not tell its blocks, they count as unknown: the tool does not guess from the version of
+WordPress, and uses the replacements. `convert` without the option `blocks` takes everything as available.
+
+## What is refused
+
+HTML comments are removed. Raw HTML, H1, images missing from the media map and anything else outside the
+syntax are errors: the converter never invents media IDs or URLs.
+
+The labels of callouts are Czech by default; pass `options.callouts` to set your own labels and classes.

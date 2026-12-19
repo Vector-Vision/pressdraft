@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
@@ -58,7 +59,7 @@ describe('the setup', () => {
     // language, address (first a wrong one), name (first a wrong one), test site, approver, test draft
     const result = await run(['', 'nonsense', `${SITE}/`, 'my garden', 'garden', 'y', '', 'n']);
     assert.equal(result.status, 'done');
-    assert.deepEqual(await files(), ['anonymization.json', PROFILE_FILE, 'styleguide.md']);
+    assert.deepEqual(await files(), ['.gitignore', 'anonymization.json', 'inbox/README.md', PROFILE_FILE, 'styleguide.md']);
     const { language, styleguide, anonymization, callouts, targets } = (await loadProfile(folder)).profile;
     assert.deepEqual([language, styleguide, anonymization, callouts?.TIP?.label], ['en', 'styleguide.md', 'anonymization.json', 'Tip']);
     const site = targets['garden'];
@@ -71,6 +72,43 @@ describe('the setup', () => {
     assert.match(output(), /WordPress filters the HTML of this account/);
     assert.doesNotMatch(output(), /may edit the posts of others/);
     assert.deepEqual(wordpress.writes, []);
+  });
+
+  it('creates the folders, a note in the inbox and a .gitignore, and changes nothing that exists', async () => {
+    await run([], { url: SITE, target: 'garden', test: true }, { acceptDefaults: true });
+    for (const name of ['inbox', 'articles', 'published']) assert.ok((await stat(path.join(folder, name))).isDirectory(), name);
+    assert.match(await readFile(path.join(folder, 'inbox/README.md'), 'utf8'), /one folder for each article/);
+    assert.equal(await readFile(path.join(folder, '.gitignore'), 'utf8'), [
+      '# pressdraft: originals of the source material and the anonymization rules stay out of git',
+      '**/source/',
+      '/anonymization.json',
+      '',
+    ].join('\n'));
+    assert.match(output(), /Created the folder .*published/);
+
+    // Again, with a .gitignore of the user and the note filled in: only the missing line is added.
+    await writeFile(path.join(folder, '.gitignore'), 'node_modules/\r\n**/source/');
+    await writeFile(path.join(folder, 'inbox/README.md'), 'Mine.');
+    await run([], { url: SITE, target: 'garden', test: true }, { acceptDefaults: true });
+    assert.equal(
+      await readFile(path.join(folder, '.gitignore'), 'utf8'),
+      'node_modules/\r\n**/source/\r\n\r\n# pressdraft: originals of the source material and the anonymization rules stay out of git\r\n/anonymization.json\r\n',
+    );
+    assert.equal(await readFile(path.join(folder, 'inbox/README.md'), 'utf8'), 'Mine.');
+    assert.match(output(), /Added to .*\.gitignore: \/anonymization\.json/);
+    assert.match(output(), /Kept as it is: .*README\.md/);
+    const once = await readFile(path.join(folder, '.gitignore'), 'utf8');
+    await run([], { url: SITE, target: 'garden', test: true }, { acceptDefaults: true });
+    assert.equal(await readFile(path.join(folder, '.gitignore'), 'utf8'), once);
+  });
+
+  it('does not create folders outside the project, and writes the note in the language of the profile', async () => {
+    await rm(path.join(folder, 'inbox'), { recursive: true, force: true });
+    await writeFile(path.join(folder, PROFILE_FILE), JSON.stringify({ language: 'cs', folders: { published: '../elsewhere' }, targets: { garden: { url: SITE } } }));
+    await run([], { url: SITE, target: 'garden', test: true }, { acceptDefaults: true });
+    assert.match(output(), /Nevytvořeno, protože je mimo projekt: .*elsewhere/);
+    assert.equal(existsSync(path.join(folder, '..', 'elsewhere')), false);
+    assert.match(await readFile(path.join(folder, 'inbox/README.md'), 'utf8'), /pro každý článek jedna složka/);
   });
 
   it('never prints or saves the password', async () => {

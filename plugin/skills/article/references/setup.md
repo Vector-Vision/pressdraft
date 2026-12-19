@@ -12,10 +12,13 @@ Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a
    in WordPress, enter it with `/plugin configure pressdraft@pressdraft` and restart Claude Code. The role of the
    account is their choice: Editor sets the author of the settings automatically but may edit the posts of others;
    Author is safer, and the author is then set in WordPress. Never ask for the password in the conversation.
-4. Status `done`: the project has `pressdraft.config.json`, a style guide and anonymization rules. Offer to fill in the
-   last two together with the user. Suggest that git ignores the anonymization rules once they contain real values.
-5. Suggest these folders: `inbox/` for source material, `articles/` for articles in progress, `published/` for finished
-   ones.
+4. Status `done`: the project has `pressdraft.config.json`, a style guide, anonymization rules, the folders
+   `inbox/` (source material, with a short README), `articles/` (articles in progress) and `published/` (finished
+   ones), and a `.gitignore` that keeps `source/` folders and the anonymization rules out of git. The setup changes no
+   file that exists; to an existing `.gitignore` it only adds the missing lines and says so.
+5. Offer to fill in the style guide and the anonymization rules together with the user, now: ask how the site writes
+   (language, tone, form of address, length, structure, sections every article has) and what must never be published
+   (names, domains, addresses, customer data). Write the answers into the two files.
 
 Optional settings the user can add to the profile:
 

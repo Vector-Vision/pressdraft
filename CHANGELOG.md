@@ -1,6 +1,19 @@
 # Changelog
 
-The versions follow [semantic versioning](README.md#versions). Until 1.0 a minor version may change the interface.
+The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
+
+## 0.3.0 – not released yet
+
+- **Anonymization of images in the plugin:** the new tool `redact_image` covers areas of a PNG or JPEG image with a
+  solid colour, can crop and shrink it, and writes the copy without metadata to `images/` of the article. It never
+  changes the original and writes nothing to WordPress. Nothing has to be installed: the code is plain JavaScript in
+  the bundle (pngjs, jpeg-js). WebP, GIF and HEIC are refused with advice. The skill uses it for every image.
+- **The setup creates the folders** `inbox/`, `articles/` and `published/` (or those of `folders`), a short README in
+  the inbox in the language of the profile, and a `.gitignore` with `**/source/` and the anonymization rules. It
+  changes no file that exists; an existing `.gitignore` only gets the missing lines, and the setup says which.
+- **Guides for new users:** [docs/getting-started.md](docs/getting-started.md) and, in Czech,
+  [docs/zaciname.md](docs/zaciname.md), from the installation to the published article. The README is short; the
+  library for programmers is described in [docs/library.md](docs/library.md).
 
 ## 0.2.0 – not released yet
 

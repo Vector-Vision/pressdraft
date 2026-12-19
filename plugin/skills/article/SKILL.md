@@ -40,7 +40,7 @@ Every step in detail: [references/workflow.md](references/workflow.md).
    material to its subfolder `source/`.
 2. **Outline:** title, excerpt, slug, headings, categories, tags, images, open questions. The user approves it.
    Suggest splitting a large topic into parts.
-3. **Anonymization** of scripts and images, on copies.
+3. **Anonymization** of scripts and images, on copies; images with `redact_image`.
 4. **Writing:** `article.md` following the style guide ([format](references/format.md)).
 5. **Check:** `check_article`, then the checklist point by point, then a summary for the user.
 6. **Upload as a draft:** `plan_upload`, approval, `upload_draft` with the same `plan_code`. The test site first, if
@@ -59,6 +59,7 @@ Every step in detail: [references/workflow.md](references/workflow.md).
 | what would change | `plan_upload` returns `plan_code` |
 | store the draft | `upload_draft` with `plan_code` |
 | one block of a post | `edit_block`, first without `plan_code`, then with it |
+| anonymized copy of an image | `redact_image`, then look at the copy |
 
 An article is given by the name of its folder. Every result has `next_step`; follow it. If the tools are missing, the
 plugin is not enabled or its server did not start (it needs Node.js 22 or newer): tell the user. Do not replace the

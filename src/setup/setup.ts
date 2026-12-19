@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { USED_BLOCKS } from '../block-support.js';
 import { LANGUAGES, localize, LocalizedError, message } from '../messages/message.js';
@@ -11,7 +11,8 @@ import { whoami } from '../wp/connection.js';
 import type { Connection } from '../wp/connection.js';
 import { authorVariable, credentialVariables } from '../wp/credentials.js';
 import { WpError } from '../wp/errors.js';
-import { DEFAULT_FOLDERS } from '../workflow/articles.js';
+import { DEFAULT_FOLDERS, INBOX_NOTE } from '../workflow/articles.js';
+import type { ArticleFolders } from '../workflow/articles.js';
 import { describePlan, describeUpload } from '../workflow/describe.js';
 import { WorkflowError } from '../workflow/errors.js';
 import { missingFile } from '../workflow/files.js';
@@ -284,7 +285,8 @@ class Setup {
     const anonymization = settings.anonymization ?? 'anonymization.json';
     await this.writeNew(path.resolve(this.folder, styleguide), templates.styleguide);
     await this.writeNew(path.resolve(this.folder, anonymization), templates.anonymization);
-    this.tell(message('setup.keep-private', { file: anonymization }));
+    await this.writeFolders(settings.folders ?? {});
+    await this.writeGitignore(anonymization);
     const loaded: LoadedProfile = {
       file,
       legacy: false,
@@ -295,11 +297,49 @@ class Setup {
     return loaded;
   }
 
+  /** The folders of the articles, with a note in the inbox. A folder outside the project is not created. */
+  private async writeFolders(folders: Partial<ArticleFolders>): Promise<void> {
+    for (const stage of ['inbox', 'drafts', 'published'] as const) {
+      const folder = path.resolve(this.folder, folders[stage] ?? DEFAULT_FOLDERS[stage]);
+      if (outside(this.folder, folder)) {
+        this.tell(message('setup.folder-outside', { folder }));
+        continue;
+      }
+      if (!existsSync(folder)) {
+        await mkdir(folder, { recursive: true });
+        this.tell(message('setup.folder-created', { folder }));
+      }
+      if (stage === 'inbox') await this.writeNew(path.join(folder, INBOX_NOTE), TEMPLATES[this.language].inbox);
+    }
+  }
+
+  /** Originals and the anonymization rules stay out of git. An existing .gitignore only gets the lines it lacks. */
+  private async writeGitignore(anonymization: string): Promise<void> {
+    const file = path.join(this.folder, '.gitignore');
+    const rules = ['**/source/'];
+    const rulesFile = path.resolve(this.folder, anonymization);
+    if (!outside(this.folder, rulesFile)) rules.push(`/${path.relative(this.folder, rulesFile).split(path.sep).join('/')}`);
+    const old = await readFile(file, 'utf8').catch(missingFile);
+    const present = new Set((old ?? '').split(/\r?\n/).map((line) => line.trim()));
+    const missing = rules.filter((rule) => !present.has(rule));
+    if (missing.length === 0) return;
+    const comment = TEMPLATES[this.language].gitignore;
+    const eol = old?.includes('\r\n') ? '\r\n' : '\n';
+    const lines = [...(present.has(comment) ? [] : [comment]), ...missing];
+    if (old === undefined) {
+      await writeFile(file, lines.join(eol) + eol, { encoding: 'utf8', flag: 'wx' });
+      this.tell(message('setup.file-written', { file }));
+      return;
+    }
+    const gap = old === '' ? '' : old.endsWith('\n') ? eol : eol + eol;
+    await appendFile(file, gap + lines.join(eol) + eol, 'utf8');
+    this.tell(message('setup.gitignore-added', { file, lines: missing }));
+  }
+
   /** Never changes a file that exists: somebody may have filled it in. */
   private async writeNew(file: string, content: string): Promise<void> {
     // The paths come from the profile, which may be from somebody else. A file that exists outside is only used.
-    const relative = path.relative(this.folder, file);
-    if ((relative.split(path.sep)[0] === '..' || path.isAbsolute(relative)) && !existsSync(file)) {
+    if (outside(this.folder, file) && !existsSync(file)) {
       throw new WorkflowError('profile-invalid', message('setup.file-outside', { file }));
     }
     await mkdir(path.dirname(file), { recursive: true });
@@ -345,4 +385,9 @@ class Setup {
 function setOrDelete(site: TargetProfile, name: 'author' | 'approver', value: string): void {
   if (value) site[name] = value;
   else delete site[name];
+}
+
+function outside(folder: string, file: string): boolean {
+  const relative = path.relative(folder, file);
+  return relative.split(path.sep)[0] === '..' || path.isAbsolute(relative);
 }

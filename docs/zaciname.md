@@ -1,0 +1,295 @@
+# Začínáme s pressdraftem
+
+Od instalace po první zveřejněný článek. English version: [Getting started](getting-started.md).
+
+## Jak to funguje
+
+pressdraft nechá Clauda psát články pro váš web s WordPressem a ukládat je tam jako **koncepty**. Pracujete v jedné
+složce na svém počítači, v **projektu**. Dáte do ní poznámky, skripty a screenshoty; Claude vedle nich napíše článek,
+anonymizuje, co se nesmí zveřejnit, a po schválení plánu nahraje koncept. Koncept si přečtete ve WordPressu, případně
+ho tam opravíte, a zveřejníte ho sami.
+
+| Kdo | Co dělá |
+|---|---|
+| vy | dodáte podklady, schválíte osnovu a každý plán, prohlédnete obrázky, zveřejníte ve WordPressu |
+| Claude | přečte podklady, napíše článek vaším stylem, anonymizuje, zkontroluje, naplánuje a nahraje koncept |
+| pressdraft | převede článek na bloky WordPressu, zapisuje jen koncepty, nikdy nepřepíše úpravy udělané ve WordPressu |
+
+Projekt vypadá po rozběhnutí prvního článku takhle:
+
+```
+muj-blog/                      ← projekt: v této složce otevírejte Clauda
+├─ pressdraft.config.json      ← profil webu (vytvoří ho nastavení)
+├─ styleguide.md               ← jak se píše (vyplníte s Claudem)
+├─ anonymization.json          ← co se nikdy nesmí zveřejnit
+├─ .gitignore                  ← originály a pravidla nejdou do gitu
+├─ inbox/
+│  └─ meteostanice/            ← podklady k jednomu článku
+├─ articles/
+│  └─ 2026-12-19-meteostanice/
+│     ├─ article.md            ← text článku (Markdown)
+│     ├─ images/               ← anonymizované obrázky, ty se nahrávají
+│     ├─ scripts/              ← anonymizované skripty
+│     ├─ source/               ← vaše originály, nikdy se nenahrávají
+│     └─ pressdraft.json       ← ID příspěvku a obrázků; neměnit
+└─ published/                  ← hotové články
+```
+
+## 1. Co potřebujete
+
+- **Claude Code**, v aplikaci Claude (karta Code) nebo v terminálu, a účet Claude, který ho smí používat. Viz
+  [dokumentace Claude Code](https://code.claude.com/docs/en/overview).
+- **Node.js 22 nebo novější.** Nainstalujte verzi LTS z [nodejs.org](https://nodejs.org). Ověříte ji v terminálu
+  (ve Windows v PowerShellu) příkazem `node --version`: musí vypsat `v22` nebo vyšší. Nic dalšího se neinstaluje;
+  úpravy obrázků umí sám plugin.
+- **Web s WordPressem, který vlastníte**, a účet, který smíte pro nástroj použít. Všechno si nejdřív vyzkoušejte na
+  WordPressu, který vlastníte a kde pokusy nevadí, třeba na kopii webu nebo na druhém malém webu.
+
+## 2. Připravte WordPress
+
+**Požadavky na web**
+
+- **REST API je dostupné.** Otevřete v prohlížeči `https://<váš web>/?rest_route=/`: měl by se ukázat text začínající
+  `{"name":`. Pokud se ukáže chybová stránka, API blokuje bezpečnostní plugin nebo hosting.
+- **Hesla aplikací jsou zapnutá.** WordPress je má od verze 5.6, některé bezpečnostní pluginy je ale vypínají. Fungují
+  jen přes https, kromě webu na vašem počítači.
+- **Hosting předává hlavičku `Authorization`.** Některé hostingy s Apachem ji zahazují a pak každý požadavek skončí
+  chybou 401, i když je heslo správně. Pomůže řádek v souboru `.htaccess` webu, který vám může doplnit podpora hostingu:
+
+  ```apache
+  SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+  ```
+
+- **Kategorie existují.** pressdraft nikdy kategorii nezakládá; vytvořte je nejdřív ve WordPressu. Nové štítky se
+  zakládají také ve WordPressu; pressdraft používá existující.
+
+**Účet pro nástroj.** Nejlepší je samostatný uživatel WordPressu, třeba `writer-bot`, abyste mohli jeho heslo kdykoli
+zrušit zvlášť. Zvolte jeho roli:
+
+| Role | Autor nových konceptů | Riziko |
+|---|---|---|
+| **Šéfredaktor** (Editor) | kterýkoli uživatel, kterého uvedete v nastavení, nastaví se sám | účet smí upravovat i příspěvky jiných |
+| **Redaktor** (Author) | vždy tento účet; autora změníte ve WordPressu | bezpečnější: účet mění jen vlastní příspěvky |
+
+Nikdy nepoužívejte administrátora.
+
+**Heslo aplikace.** Přihlaste se do WordPressu jako tento uživatel, otevřete **Uživatelé → Profil**, sjeďte
+k **Hesla aplikací**, zadejte název, třeba `pressdraft`, a klikněte na **Přidat**. Zkopírujte zobrazené heslo;
+WordPress ho ukáže jen jednou. Funguje jen pro programy, ne pro přihlášení, a kdykoli ho tam můžete zrušit.
+
+## 3. Nainstalujte plugin
+
+V relaci Code v aplikaci Claude, nebo v Claude Code v terminálu napište (Claude Code 2.1.275 nebo novější):
+
+```
+/plugin install pressdraft --marketplace Vector-Vision/pressdraft
+```
+
+Ve starších verzích dva příkazy:
+
+```
+/plugin marketplace add Vector-Vision/pressdraft
+/plugin install pressdraft@pressdraft
+```
+
+V aplikaci Claude jde také **+** → **Add plugins**; pressdraft se tam objeví, až bude přidaný jeho marketplace, třeba
+druhou dvojicí příkazů.
+
+## 4. Vyplňte nastavení
+
+- **Aplikace Claude:** instalace žádný formulář neotevře. Otevřete **Settings → Plugins → pressdraft → Settings**
+  (s označením **Needs setup**), vyplňte pole a klikněte na **Save**.
+- **Terminál:** `/plugin install` se na povinná pole zeptá. Později: `/plugin` → **Installed** → pressdraft →
+  **Configure options**, nebo `/plugin configure pressdraft@pressdraft`.
+
+| Pole | Povinné | Co zadat |
+|---|---|---|
+| Main site: address | ano | adresu webu přesně tak, jak je v prohlížeči, např. `https://blog.example.org` |
+| Main site: account for the upload | ano | uživatelské jméno účtu z kroku 2 |
+| Main site: application password | ano | heslo aplikace z kroku 2 |
+| Main site: author of new drafts | ne | uživatelské jméno (slug) uživatele WordPressu, který má být autorem |
+| Test site: … | ne | totéž pro testovací web |
+
+**Nastavení platí pro relace spuštěné po uložení.** Po změně začněte novou relaci.
+
+Heslo se posílá jen na adresu ze stejného nastavení. Claude se na něj nikdy neptá a vy ho do konverzace nikdy nepište.
+
+## 5. Založte projekt a otevřete ho
+
+Vytvořte pro web prázdnou složku, třeba `Dokumenty/muj-blog`.
+
+- **Aplikace Claude:** otevřete kartu **Code**, zvolte tuto složku jako složku nové relace a relaci spusťte.
+- **Terminál:** přejděte do složky (`cd Dokumenty/muj-blog`) a spusťte `claude`.
+
+Kdykoli pracujete na článcích, otevírejte Clauda v této složce.
+
+## 6. Nastavte web
+
+Řekněte:
+
+> Nastav můj web s WordPressem pro pressdraft.
+
+Claude se zeptá na pár věcí (jazyk hlášek, jestli jde o testovací web, kdo schvaluje plány) a nastavení pak:
+
+- se přihlásí a řekne, co role účtu znamená pro autora,
+- načte kategorie, štítky, autory a bloky, které váš web nabízí,
+- zapíše profil `pressdraft.config.json`, pravidla stylu `styleguide.md` a pravidla anonymizace `anonymization.json`,
+- vytvoří složky `inbox/`, `articles/` a `published/`, v `inbox/` s krátkým README,
+- zapíše `.gitignore`, díky kterému složky `source/` a pravidla anonymizace nejdou do gitu.
+
+Žádný existující soubor nezmění; do existujícího `.gitignore` jen doplní chybějící řádky a řekne které. Spusťte ho
+znovu, kdykoli přidáte kategorie nebo změníte šablonu webu: „Načti znovu kategorie mého webu.“
+
+## 7. Vyplňte pravidla stylu a anonymizace
+
+Oba soubory začínají jako neutrální šablony. Řekněte:
+
+> Vyplňme spolu pravidla stylu a pravidla anonymizace.
+
+Claude se ptá a odpovědi zapisuje do souborů. Co do nich patří:
+
+- **Pravidla stylu:** jazyk a tón webu, jak oslovujete čtenáře, obvyklá délka, stavba článku (úvod, kroky, shrnutí),
+  oddíly, které má každý článek (např. „Zdroje“), jak se popisuje kód a obrázky, slova, která používáte nebo ne. Hodně
+  pomůže odkaz na jeden nebo dva vaše nejlepší články.
+- **Pravidla anonymizace:** všechno, co se nikdy nesmí zveřejnit: jména lidí a firem, vaše domény a názvy serverů,
+  interní adresy, jména zákazníků a uživatelů, ID účtů. Můžete uvést přesné hodnoty i vzory a neškodné výjimky jako
+  `example.com`. Soubor zůstává na vašem počítači; git ho ignoruje.
+
+## 8. Dejte Claudovi podklady
+
+V `inbox/` založte pro každý článek jednu složku, třeba `inbox/meteostanice/`, a dejte do ní všechno k článku. Přidejte
+větu, o čem má článek být, třeba do souboru `zadani.md`, nebo to řekněte Claudovi.
+
+| Podklady | Funguje | Poznámka |
+|---|---|---|
+| poznámky, osnovy, odkazy | `.md`, `.txt` | k odkazům větu, k čemu jsou |
+| skripty a kód | `.ps1`, `.py`, `.sh`, `.js`, `.json`, `.yaml`, … | čtou se celé; anonymizované kopie jdou do `scripts/` |
+| screenshoty a fotky | `.png`, `.jpg`, `.jpeg` | Claude je vidí; plugin umí tyto dva formáty anonymizovat |
+| jiné obrázky | `.webp`, `.gif` | Claude je vidí, ale pro úpravy je nejdřív uložte jako PNG |
+| fotky z telefonu | `.heic` | nečitelné: vyexportujte je jako JPEG |
+| PDF | `.pdf` | krátké se čtou celé, delší po stránkách (k tomu je potřeba program `pdftoppm` z balíku Poppler) |
+| Word, Excel | `.docx`, `.xlsx` | nečitelné: uložte jako PDF nebo text, tabulky jako CSV |
+
+**Obrázky.** Na screenshoty PNG, na fotky JPEG. Screenshoty pořizujte ve skutečné velikosti, ne zmenšené; šířka
+1200 až 2000 pixelů stačí a větší plugin umí zmenšit. Očíslujte je v pořadí, v jakém patří do článku, třeba
+`01-konzole.png`. Co nepotřebujete, pokud jde, ořízněte už při pořízení.
+
+Co Claude umí přečíst, popisuje [dokumentace Claude Code](https://code.claude.com/docs/en/tools-reference).
+
+## 9. Nechte Clauda napsat článek
+
+S pressdraftem jde pracovat dvěma způsoby:
+
+- **Skill `/pressdraft:article`** projde celou cestu: od podkladů po koncept. Claude ho použije sám, když požádáte
+  o článek; můžete také napsat `/pressdraft:article`.
+- **Agent `pressdraft:editor`** je na hotové články: kontrolu, nahrání, odkaz na další díl, změnu na jednom místě.
+  Požádejte o něj jménem: „Ať pressdraft editor zkontroluje a nahraje článek …“.
+
+Řekněte například:
+
+> Napiš článek z inbox/meteostanice.
+
+Claude přečte podklady a **navrhne osnovu**: titulek, nadpisy, kategorie, štítky, který obrázek kam patří, a otázky
+k tomu, co není jasné. Odpovězte a osnovu schvalte nebo upravte. Claude pak založí `articles/<datum>-<název>/`, přesune
+podklady do její složky `source/` a napíše `article.md` podle vašich pravidel stylu.
+
+`article.md` je obyčejný Markdown: přečtete a upravíte ho v jakémkoli textovém editoru. Jak bude vypadat na webu,
+uvidíte v konceptu ve WordPressu.
+
+Další věty, které fungují:
+
+| Chcete | Řekněte |
+|---|---|
+| přehled článků a podkladů | „Jaké mám články?“ |
+| kontrolu | „Zkontroluj článek meteostanice.“ |
+| změnu | „Zkrať úvod.“ / „Přidej oddíl o kalibraci.“ |
+| sérii | „Rozděl to na dva díly.“ |
+| nahrání | „Nahraj to na test.“ / „Nahraj to do WordPressu.“ |
+
+## 10. Obrázky: anonymizované kopie
+
+Kontroly pressdraftu hledají soukromé údaje v textu a ve skriptech, **ne v obrázcích**. Na každý obrázek Claude použije
+nástroj `redact_image`: zakryje oblasti, které určí, plnou barvou, umí obrázek oříznout a zmenšit a kopii zapíše bez
+metadat (poloha, fotoaparát, autor) do `images/`. Originál ve `source/` zůstane, jak je, a nikdy se nenahraje.
+
+Claude si každou kopii znovu prohlédne. **Prohlédněte si ji i vy**: otevřete soubory v `images/` a zkontrolujte každý
+roh, titulkový pruh, karty, oznámení a odlesky. Pokud něco zůstalo, řekněte „V 01-konzole.png je dole pořád vidět
+uživatelské jméno.“
+
+## 11. Schvalte plán a nahrajte koncept
+
+Než se do WordPressu cokoli zapíše, ukáže vám Claude **plán**: web, jestli se koncept vytvoří nebo změní, obrázky,
+kategorie, štítky, autora a upozornění, a kód plánu. Vypadá takhle:
+
+```text
+Článek: Jak číst meteostanici
+Cíl: test, https://test.example.org
+Výsledek: vytvořit
+použít: kategorie Počasí (id 4)
+nahrát: obrázek images/01-konzole.png (nový)
+nahrát: obrázek images/02-stanice.jpg (nový)
+vytvořit: příspěvek (koncept, slug jak-cist-meteostanici)
+Upozornění: Kontrola nečte obrázky (počet: 2). Než plán schválíte, každý si prohlédněte.
+Zapíše se jen koncept. Schvaluje: Jana. Kód plánu: B9C875FD37E1EB3F
+```
+
+Schvalujete dvakrát, a obojí je záměr:
+
+1. **Plán, v konverzaci.** Přečtěte ho a řekněte „Ano, nahraj to.“ Claude smí zapsat jen tento plán; když se článek
+   nebo příspěvek změní, udělá nový plán a zeptá se znovu.
+2. **Nástroj, v Claude Code.** Claude Code se zeptá, jestli smí Claude spustit `upload_draft` (nebo `edit_block`).
+   Povolte to jednou. Nevolte povolení natrvalo: právě tento dotaz zajišťuje, že každý zápis schválil člověk.
+
+Po nahrání Claude ohlásí stav (`draft`), ID a odkaz na koncept.
+
+## 12. Korektura a zveřejnění ve WordPressu
+
+Otevřete koncept ve WordPressu, přečtěte ho a opravte, co chcete, rovnou tam. **Úpravy ve WordPressu zůstanou**:
+pressdraft je nikdy nepřepíše. Když článek nahrajete znovu, plán řekne `edited-in-wordpress` (upraveno ve WordPressu),
+ukáže rozdíly a nic nezapíše. Claude změny převezme do `article.md`, jen když o to požádáte.
+
+Příspěvek zveřejněte ve WordPressu. pressdraft nikdy nezveřejňuje.
+
+## 13. Po zveřejnění
+
+- Řekněte Claudovi: „Článek meteostanice je zveřejněný.“ Claude přesune jeho složku do `published/`.
+- **Série:** „Doplň do 1. dílu odkaz na další díl.“ Claude změní jen ten jeden blok.
+- **Oprava zveřejněného článku** se dělá po blocích, nikdy celá: „Ve zveřejněném článku oprav rychlost větru
+  v tabulce.“ Claude ukáže starý a nový blok; změna je veřejná hned po schválení.
+
+## Když něco nejde
+
+| Problém | Co dělat |
+|---|---|
+| Claude nemá nástroje pressdraftu nebo říká, že se plugin nespustil | Ověřte `node --version` (22 nebo vyšší). Ověřte, že je plugin zapnutý (Settings → Plugins, nebo `/plugin` → Installed). Po instalaci nebo změně nastavení začněte novou relaci. |
+| Nastavení hlásí, že chybí přihlašovací údaje | Vyplňte nastavení (krok 4) a začněte novou relaci. |
+| 401, „nepřihlášeno“, „neplatné údaje“ | Použijte heslo **aplikace**, ne přihlašovací heslo, a uživatelské jméno stejného účtu. Ověřte, že hesla aplikací nevypnul bezpečnostní plugin. Je-li obojí správně, hosting zahazuje hlavičku `Authorization` (krok 2). |
+| 403, „nemáte oprávnění“ | Role účtu je příliš nízká (Přispěvatel nebo Odběratel), nebo REST API blokuje bezpečnostní plugin. |
+| Web neodpovídá nebo REST API není nalezeno | Zkontrolujte adresu: přesně jako v prohlížeči, s `www` nebo bez, s `https`. pressdraft nesleduje přesměrování. Otevřete `https://<váš web>/?rest_route=/` v prohlížeči. |
+| „Heslo patří k jinému webu“ | Adresa v profilu a v nastavení se liší, třeba s `www` a bez. Nic se neodeslalo. Sjednoťte je. |
+| Chybí kategorie | Založte ji ve WordPressu a řekněte „Načti znovu kategorie mého webu.“ |
+| Plán říká `edited-in-wordpress` | Není to chyba: někdo upravil koncept ve WordPressu a ta verze platí. Nic se nenahraje. |
+| Obrázek je odmítnutý (WebP, GIF, HEIC) | Uložte ho jako PNG (screenshoty) nebo JPEG (fotky) a dejte ho znovu do `source/`. |
+
+## Aktualizace a odinstalace
+
+**Aktualizace.** Pluginy z jiných marketplaces než od Anthropicu se samy neaktualizují, dokud to nezapnete.
+Aktualizace hned: `/plugin` → **Installed** → pressdraft → **Update now**, nebo v terminálu
+`claude plugin update pressdraft@pressdraft`. Nová verze platí od další relace. Automatické aktualizace: `/plugin` →
+**Marketplaces** → pressdraft → zapnout auto-update. Po aktualizaci si přečtěte [seznam změn](../CHANGELOG.md): nová
+verze může mít nová nastavení. Zdroj:
+[dokumentace Claude Code, Discover and install plugins](https://code.claude.com/docs/en/discover-plugins).
+
+**Odinstalace.** `/plugin uninstall pressdraft@pressdraft` a pro marketplace `/plugin marketplace remove pressdraft`.
+Nastavení a uložené heslo aplikace zůstanou v konfiguraci Claude Code; aby bylo heslo k ničemu, zrušte ho ve WordPressu
+(**Uživatelé → Profil → Hesla aplikací**). Složky projektu a vašich článků se odinstalace nedotkne.
+
+## Dál
+
+- [Reference](reference.md) (anglicky): nástroje, profil, hlavička článku, náhledový obrázek, Markdown a co je
+  zaručeno. Náhledový obrázek (`featured_image`) je soubor ve složce článku (např. `images/stanice.jpg`, s
+  `featured_image_alt`), číslo (ID) obrázku z knihovny médií (ve WordPressu **Média → Knihovna**, klikněte na obrázek,
+  číslo je v adrese za `item=`), nebo `auto`: obrázek podle první kategorie článku, pokud ho máte v profilu
+  (`featuredImages`); jinak článek náhledový obrázek nedostane.
+- [Bezpečnost](../SECURITY.md) (anglicky): hesla, rizika a co plugin nechrání.
+- [Pro programátory](library.md) (anglicky): knihovna, příkazový řádek a vývoj.

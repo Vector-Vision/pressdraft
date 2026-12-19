@@ -1,7 +1,7 @@
 {
   "name": "pressdraft",
   "displayName": "pressdraft",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Write articles in Markdown and store them as WordPress drafts. Every write needs a plan you approved; nothing is ever published.",
   "author": { "name": "Radek Vlach" },
   "license": "MIT",

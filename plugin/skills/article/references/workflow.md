@@ -11,8 +11,10 @@ The folder names below are the defaults; use those from `folders` in the profile
 - Read the categories and tags with `list_terms`; add `refresh` when the date in the answer is old.
 - Create `articles/<YYYY-MM-DD>-<slug>/` with the subfolders `source/`, `scripts/` and `images/`, and **move** the
   material to `source/`.
-- `source/` contains unaltered private data. Make sure that git ignores it (`**/source/`), and tell the user when it
-  does not.
+- `source/` contains unaltered private data. The setup writes `**/source/` into `.gitignore`; if the line is missing,
+  tell the user.
+- A Word document (`.docx`) cannot be read: ask the user to save it as PDF or text. The same for images in other
+  formats than PNG and JPEG when they need to be changed.
 - If the profile names a checklist (`checks.checklist`), create it from [checklist.md](checklist.md).
 
 ## 2. Outline
@@ -34,16 +36,23 @@ systems, customer data, tokens, file paths with user names, browser tabs, notifi
 that the example still makes sense. Note the kind and number of replacements in the checklist, **never the original
 values**. `check_article` looks for leftovers in the article and in `scripts/`; it finds only what the rules describe.
 
-**Images.** The tools do not look into images. For every image:
+**Images.** The checks do not look into images; you and the user do. Every image that goes out is made with the tool
+`redact_image`, also one with nothing to cover, because the tool writes the copy without metadata (location, camera,
+author). Do not use other image tools or scripts. For every image:
 
-1. Look at the original and write down what has to go and where it is.
-2. Make a changed copy in `images/` with whatever image tool is available. Cover an area with a solid colour, or replace
-   it with invented data. Blurring and pixelation of text can sometimes be reversed; do not rely on them for passwords,
-   keys, names or numbers.
-3. Remove the metadata (location, author, camera) and crop what the reader does not need.
-4. **Open the changed image again and look at it whole**, at full size: nothing private may be left, also not in the
-   corners, in the title bar or in reflections.
+1. Look at the original in `source/` and write down what has to go and where it is.
+2. Call `redact_image` with the article and `source`. The first call without `boxes` makes a clean copy and reports
+   `source_size`, the real size in pixels; the image you see may be scaled, so convert your coordinates to it.
+3. Call it again with `replace: true` and `boxes`: every area to cover, with a margin of a few pixels. Use `crop` for
+   what the reader does not need and `max_width` (e.g. 1200) for large screenshots. Coordinates are always pixels of
+   the original. Solid colour is safe; blurring and pixelation of text can sometimes be reversed and the tool does not
+   offer them.
+4. **Open the copy in `images/` with Read and look at it whole**: nothing private may be left, also not in the corners,
+   in the title bar, tabs, notifications or reflections. Not right? Call again with all areas and `replace: true`.
 5. When in doubt, ask. For a screenshot full of private data, a new one from a test environment is better.
+
+`redact_image` reads PNG and JPEG. WebP, GIF and HEIC (photos from phones) are refused: ask the user to save the image
+as PNG or JPEG. A JPEG photo is turned the way its EXIF data says; the coordinates belong to the turned image.
 
 If you cannot see images, say so and leave this to the user. An article with an image that nobody has looked at after
 the change is not uploaded.

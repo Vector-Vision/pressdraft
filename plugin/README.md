@@ -5,7 +5,8 @@ and writes only after you have approved it. Nothing is ever published: you do th
 
 The plugin contains
 
-- the MCP server `pressdraft` with eight tools, from the setup of a site to the edit of a single block,
+- the MCP server `pressdraft` with nine tools, from the setup of a site and the anonymization of images to the edit of a
+  single block,
 - the skill `/pressdraft:article`: from source material to a draft, with the style guide of your site and anonymization,
 - the agent `pressdraft:editor` for checking and uploading finished articles.
 
@@ -62,4 +63,5 @@ Then start Claude Code in the folder of your project and ask it to set up your s
 uninstall keeps the settings and the stored application passwords of the plugin in the configuration of Claude Code.
 To make the password useless, revoke it in WordPress: **Users > Profile > Application Passwords**.
 
-The source code, the full documentation and the limits of the protections are in the repository of this plugin.
+A step-by-step guide from the installation to the published article, in English and Czech, the full documentation and
+the limits of the protections are in the repository of this plugin (`docs/getting-started.md`, `docs/zaciname.md`).
