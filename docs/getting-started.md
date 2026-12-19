@@ -39,9 +39,9 @@ my-blog/                       ← the project: open Claude in this folder
 
 - **Claude Code**, in the Claude desktop app (the Code tab) or in a terminal, with a Claude account that can use it.
   See the [Claude Code documentation](https://code.claude.com/docs/en/overview).
-- **Node.js 22 or newer.** Install the LTS version from [nodejs.org](https://nodejs.org). Check it in a terminal (or in
-  PowerShell on Windows) with `node --version`: it must say `v22` or higher. Nothing else is installed; image editing is
-  part of the plugin.
+- **Node.js 22 or newer**, the one program to install. On [nodejs.org](https://nodejs.org) download the LTS version
+  and run the installer with its default choices. Not sure whether you have it? Ask Claude: "Is Node.js 22 or newer
+  installed?" Nothing else is needed; image editing is part of the plugin.
 - **A WordPress site you own**, with an account you may use for the tool. Try everything first on a WordPress that you
   own and where experiments do no harm, e.g. a copy of your site or a second small site.
 
@@ -74,9 +74,18 @@ password alone. Choose its role:
 
 Never use an administrator.
 
-**An application password.** Sign in to WordPress as that user, open **Users → Profile**, scroll to **Application
-Passwords**, enter a name such as `pressdraft` and click **Add**. Copy the password that appears; WordPress shows it
-only once. It works only for programs, not for signing in, and you can revoke it there at any time.
+**An application password.** Open a private browser window, sign in to WordPress there as that user, and open this
+address with your site in it:
+
+```
+https://blog.example.org/wp-admin/authorize-application.php?app_name=pressdraft
+```
+
+Click **Yes, I approve of this connection** and copy the password that appears; WordPress shows it only once. The
+password is made for whoever is signed in, which is why the private window: not for your own administrator account.
+It works only for programs, not for signing in, and you can revoke it at any time under **Users → Profile →
+Application Passwords** (`/wp-admin/profile.php#application-passwords-section`). If you skip this step, the setup in
+step 6 gives you the same link with your address in it, or says that your site does not offer application passwords.
 
 ## 3. Install the plugin
 
@@ -171,7 +180,7 @@ it. Add a sentence on what the article should be about, e.g. in a file `brief.md
 | screenshots and photos | `.png`, `.jpg`, `.jpeg` | Claude sees them; the plugin can anonymize these two formats |
 | other images | `.webp`, `.gif` | Claude sees them, but to change them, save them as PNG first |
 | photos from phones | `.heic` | not readable: export them as JPEG |
-| PDF | `.pdf` | short files are read whole, longer ones page by page (that needs the program `pdftoppm` from Poppler) |
+| PDF | `.pdf` | short files are read whole; if Claude cannot read a long one, save the pages you need as a separate PDF |
 | Word, Excel | `.docx`, `.xlsx` | not readable: save as PDF or text, tables as CSV |
 
 **Images.** PNG for screenshots, JPEG for photos. Take screenshots at their real size, not scaled down; 1200 to 2000
@@ -268,9 +277,9 @@ Publish the post in WordPress. pressdraft never publishes.
 
 | Problem | What to do |
 |---|---|
-| Claude has no pressdraft tools, or says the plugin did not start | Check `node --version` (22 or higher). Check that the plugin is enabled (Settings → Plugins, or `/plugin` → Installed). After installing or changing the settings, start a new session. |
+| Claude has no pressdraft tools, or says the plugin did not start | Ask Claude: "Is Node.js 22 or newer installed?" If not, install it (step 1). Check that the plugin is enabled (Settings → Plugins, or `/plugin` → Installed). After installing or changing the settings, start a new session. |
 | The setup says that credentials are missing | Fill in the settings (step 4), then start a new session. |
-| 401, "not signed in", "credentials invalid" | Use the **application** password, not the login password, and the user name of the same account. Check that a security plugin has not switched application passwords off. If both are right, the hosting drops the header `Authorization` (step 2). |
+| 401, "not signed in", "credentials invalid" | Use the **application** password, not the login password, and the user name of the same account. Make a new one with the link in step 2. Check that a security plugin has not switched application passwords off. If both are right, the hosting drops the header `Authorization` (step 2). |
 | 403, "not allowed" | The role of the account is too low (Contributor or Subscriber), or a security plugin blocks the REST API. |
 | The site does not answer, or the REST API is not found | Check the address: exactly as in the browser, with or without `www`, with `https`. pressdraft does not follow redirects. Open `https://<your site>/?rest_route=/` in the browser. |
 | "The password belongs to another site" | The address in the profile and in the settings differ, e.g. with and without `www`. Nothing was sent. Make them the same. |

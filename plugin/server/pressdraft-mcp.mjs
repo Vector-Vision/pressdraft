@@ -21625,6 +21625,8 @@ var cs = {
   "setup.answer-invalid": "Takhle odpovědět nejde; zkuste to znovu.",
   "setup.rest-found": "REST API WordPressu nalezeno: {path}",
   "setup.password-how": "Nástroj se přihlašuje heslem aplikace. Přihlašovací heslo nefunguje a není potřeba.\n  1. Přihlaste se do WordPressu jako uživatel, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autora pak ale nastavíte ve WordPressu. Nepoužívejte administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, např. „pressdraft“, a heslo přidejte.\n  3. Nastavte dvě proměnné prostředí níže. Průvodce heslo nikdy neuloží do souboru.",
+  "setup.password-link": "Nejrychlejší cesta k heslu aplikace: otevřete anonymní okno prohlížeče, přihlaste se v něm do WordPressu jako účet pro nástroj (ne jako administrátor: heslo vznikne tomu, kdo je přihlášený), otevřete {link}, potvrďte schválení připojení (anglicky „Yes, I approve of this connection“) a heslo, které WordPress ukáže, zkopírujte do nastavení pluginu.",
+  "setup.passwords-off": "Web {url} hesla aplikací nenabízí. Potřebují https, kromě webu na tomto počítači, a mohl je vypnout bezpečnostní plugin. Požádejte správce webu, aby je povolil.",
   "setup.password-variables": 'PowerShell:\n  $env:{user} = "uzivatel"\n  $env:{password} = Read-Host -MaskInput "Heslo aplikace"\nbash nebo zsh:\n  export {user}="uzivatel"\n  read -rs {password} && export {password}',
   "setup.password-again": "Potom spusťte nastavení znovu ve stejném terminálu:\n  {command}",
   "setup.signed-in": "Přihlášeno jako {user} ({roles}).",
@@ -21970,6 +21972,8 @@ var en = {
   "setup.answer-invalid": "This answer is not possible; try again.",
   "setup.rest-found": "Found the WordPress REST API: {path}",
   "setup.password-how": 'The tool signs in with an application password. The login password does not work and is not needed.\n  1. Sign in to WordPress as the user who will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then you set the author in WordPress. Do not use an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it.\n  3. Set the two environment variables below. The wizard never saves the password to a file.',
+  "setup.password-link": 'The quickest way to the application password: open a private browser window, sign in to WordPress there as the account for the tool (not as an administrator: the password is made for whoever is signed in), open {link}, click "Yes, I approve of this connection" and copy the password that WordPress shows into the plugin settings.',
+  "setup.passwords-off": "The site {url} does not offer application passwords. They need https, except on a site on this computer, and a security plugin may have switched them off. Ask the administrator of the site to allow them.",
   "setup.password-variables": 'PowerShell:\n  $env:{user} = "user-name"\n  $env:{password} = Read-Host -MaskInput "Application password"\nbash or zsh:\n  export {user}="user-name"\n  read -rs {password} && export {password}',
   "setup.password-again": "Then run the setup again in the same terminal:\n  {command}",
   "setup.signed-in": "Signed in as {user} ({roles}).",
@@ -22667,6 +22671,27 @@ var WpClient = class {
       throw error2;
     });
     return this.#restPath;
+  }
+  /**
+   * The page where a person signed in to WordPress approves a new application password, as the REST index names it;
+   * read without credentials. Null when the site does not offer application passwords (no https, or switched off);
+   * undefined for an address on another host than the site, which is not passed on.
+   */
+  async passwordApprovalUrl() {
+    const url = this.#routeUrl(await this.restPath(), "/", { _fields: "authentication" });
+    const response = await this.#send(message("wp.rest-detection"), "GET", url, {}, void 0);
+    const data = this.#parse("GET /", response);
+    const authentication = isRecord(data) ? data["authentication"] : void 0;
+    const passwords = isRecord(authentication) ? authentication["application-passwords"] : void 0;
+    const endpoints = isRecord(passwords) ? passwords["endpoints"] : void 0;
+    const approval = isRecord(endpoints) ? endpoints["authorization"] : void 0;
+    if (typeof approval !== "string") return null;
+    try {
+      const found = new URL(approval);
+      return found.host === new URL(this.url).host && /^https?:$/.test(found.protocol) ? found.href : void 0;
+    } catch {
+      return void 0;
+    }
   }
   /** Reads a page of the site (not the REST API) without credentials. */
   async getPage() {
@@ -24882,16 +24907,35 @@ var Setup = class {
     } catch (error2) {
       if (!(error2 instanceof WpError && error2.code === "credentials-missing")) throw error2;
     }
+    const link = await this.passwordLink(url);
     if (this.options.credentialsHelp) {
       this.tell(this.options.credentialsHelp(name));
+      if (link) this.tell(link);
       return void 0;
     }
     const command = ["npx pressdraft init", `--language ${this.language}`, `--target ${name}`, `--url "${url}"`];
     if (this.folder !== process.cwd()) command.push(`--folder "${this.folder}"`);
     this.tell(message("setup.password-how"));
+    if (link) this.tell(link);
     this.tell(message("setup.password-variables", credentialVariables(name)));
     this.tell(message("setup.password-again", { command: command.join(" ") }));
     return void 0;
+  }
+  /**
+   * The shortest way to an application password: the page of the site where the signed-in user approves one, with the
+   * name of the tool filled in. Says so when the site does not offer them; says nothing when the site cannot tell.
+   */
+  async passwordLink(url) {
+    try {
+      const approval = await new WpClient({ url, ...this.connection() }).passwordApprovalUrl();
+      if (approval === null) return message("setup.passwords-off", { url });
+      if (approval === void 0) return void 0;
+      const link = new URL(approval);
+      link.searchParams.set("app_name", "pressdraft");
+      return message("setup.password-link", { link: link.href });
+    } catch {
+      return void 0;
+    }
   }
   /** The author from the environment (in the plugin: its settings) wins over the profile; say what will happen. */
   reportAuthorSetting(name, { user, can }, authors) {

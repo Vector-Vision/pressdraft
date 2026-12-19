@@ -129,6 +129,19 @@ describe('the setup', () => {
     assert.deepEqual(await files(), []);
   });
 
+  it('links to the page where WordPress approves an application password, or says that the site has none', async () => {
+    await run([], { url: SITE, target: 'garden' }, { env: {}, acceptDefaults: true });
+    assert.match(output(), /open https:\/\/blog\.example\.invalid\/wp-admin\/authorize-application\.php\?app_name=pressdraft, click "Yes, I approve of this connection"/);
+    wordpress.passwordApproval = null;
+    await run([], { url: SITE, target: 'garden' }, { env: {}, acceptDefaults: true });
+    assert.match(output(), /does not offer application passwords/);
+    // An address on another host is not passed on.
+    wordpress.passwordApproval = 'https://elsewhere.example.invalid/approve';
+    const before = output().length;
+    await run([], { url: SITE, target: 'garden' }, { env: {}, acceptDefaults: true });
+    assert.doesNotMatch(output().slice(before), /elsewhere|does not offer/);
+  });
+
   it('refuses an account that cannot write', async () => {
     wordpress.capabilities = { edit_posts: true };
     await assert.rejects(run([], { url: SITE, target: 'garden' }, { acceptDefaults: true }), { code: 'role-insufficient', message: /role Author/ });

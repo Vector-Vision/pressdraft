@@ -270,6 +270,8 @@ export const en = {
   'setup.answer-invalid': 'This answer is not possible; try again.',
   'setup.rest-found': 'Found the WordPress REST API: {path}',
   'setup.password-how': 'The tool signs in with an application password. The login password does not work and is not needed.\n  1. Sign in to WordPress as the user who will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then you set the author in WordPress. Do not use an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it.\n  3. Set the two environment variables below. The wizard never saves the password to a file.',
+  'setup.password-link': 'The quickest way to the application password: open a private browser window, sign in to WordPress there as the account for the tool (not as an administrator: the password is made for whoever is signed in), open {link}, click "Yes, I approve of this connection" and copy the password that WordPress shows into the plugin settings.',
+  'setup.passwords-off': 'The site {url} does not offer application passwords. They need https, except on a site on this computer, and a security plugin may have switched them off. Ask the administrator of the site to allow them.',
   'setup.password-variables': 'PowerShell:\n  $env:{user} = "user-name"\n  $env:{password} = Read-Host -MaskInput "Application password"\nbash or zsh:\n  export {user}="user-name"\n  read -rs {password} && export {password}',
   'setup.password-again': 'Then run the setup again in the same terminal:\n  {command}',
   'setup.signed-in': 'Signed in as {user} ({roles}).',

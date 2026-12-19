@@ -138,6 +138,28 @@ export class WpClient {
     return this.#restPath;
   }
 
+  /**
+   * The page where a person signed in to WordPress approves a new application password, as the REST index names it;
+   * read without credentials. Null when the site does not offer application passwords (no https, or switched off);
+   * undefined for an address on another host than the site, which is not passed on.
+   */
+  async passwordApprovalUrl(): Promise<string | null | undefined> {
+    const url = this.#routeUrl(await this.restPath(), '/', { _fields: 'authentication' });
+    const response = await this.#send(message('wp.rest-detection'), 'GET', url, {}, undefined);
+    const data: unknown = this.#parse('GET /', response);
+    const authentication = isRecord(data) ? data['authentication'] : undefined;
+    const passwords = isRecord(authentication) ? authentication['application-passwords'] : undefined;
+    const endpoints = isRecord(passwords) ? passwords['endpoints'] : undefined;
+    const approval = isRecord(endpoints) ? endpoints['authorization'] : undefined;
+    if (typeof approval !== 'string') return null;
+    try {
+      const found = new URL(approval);
+      return found.host === new URL(this.url).host && /^https?:$/.test(found.protocol) ? found.href : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Reads a page of the site (not the REST API) without credentials. */
   async getPage(): Promise<string> {
     return (await this.#send('GET /', 'GET', `${this.url}/`, {}, undefined)).text;

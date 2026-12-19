@@ -11,6 +11,9 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
 - **The setup creates the folders** `inbox/`, `articles/` and `published/` (or those of `folders`), a short README in
   the inbox in the language of the profile, and a `.gitignore` with `**/source/` and the anonymization rules. It
   changes no file that exists; an existing `.gitignore` only gets the missing lines, and the setup says which.
+- **A direct link to the application password:** when the password is missing, the setup reads from the site where
+  WordPress lets a signed-in user approve a new application password and gives the link with the name of the tool
+  filled in; it says so when the site does not offer application passwords at all.
 - **Guides for new users:** [docs/getting-started.md](docs/getting-started.md) and, in Czech,
   [docs/zaciname.md](docs/zaciname.md), from the installation to the published article. The README is short; the
   library for programmers is described in [docs/library.md](docs/library.md).

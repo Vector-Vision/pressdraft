@@ -44,6 +44,8 @@ export class FakeWordPress {
   /** Terms of the Co-Authors Plus plugin; undefined without it. */
   coauthors: { id: number; slug: string }[] | undefined;
   canEditOthers = true;
+  /** Where the REST index says application passwords are approved; null: the site does not offer them. */
+  passwordApproval: string | null = `${SITE}/wp-admin/authorize-application.php`;
   capabilities: Record<string, boolean> = { edit_posts: true, upload_files: true };
   blockTypes: string[] = [...USED_BLOCKS];
   fixedTables = true;
@@ -90,7 +92,10 @@ export class FakeWordPress {
     const intercepted = this.intercept?.(method, route);
     if (intercepted) return intercepted;
     if (!url.searchParams.has('rest_route')) return new Response('<!DOCTYPE html><title>Home</title>');
-    if (route === '/') return json({ namespaces: ['wp/v2'] });
+    if (route === '/') {
+      const passwords = this.passwordApproval && { 'application-passwords': { endpoints: { authorization: this.passwordApproval } } };
+      return json({ namespaces: ['wp/v2'], authentication: passwords || [] });
+    }
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Body) : {};
     if (method !== 'GET') this.writes.push({ method, route, body });
 

@@ -255,6 +255,8 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'setup.answer-invalid': 'Takhle odpovědět nejde; zkuste to znovu.',
   'setup.rest-found': 'REST API WordPressu nalezeno: {path}',
   'setup.password-how': 'Nástroj se přihlašuje heslem aplikace. Přihlašovací heslo nefunguje a není potřeba.\n  1. Přihlaste se do WordPressu jako uživatel, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autora pak ale nastavíte ve WordPressu. Nepoužívejte administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, např. „pressdraft“, a heslo přidejte.\n  3. Nastavte dvě proměnné prostředí níže. Průvodce heslo nikdy neuloží do souboru.',
+  'setup.password-link': 'Nejrychlejší cesta k heslu aplikace: otevřete anonymní okno prohlížeče, přihlaste se v něm do WordPressu jako účet pro nástroj (ne jako administrátor: heslo vznikne tomu, kdo je přihlášený), otevřete {link}, potvrďte schválení připojení (anglicky „Yes, I approve of this connection“) a heslo, které WordPress ukáže, zkopírujte do nastavení pluginu.',
+  'setup.passwords-off': 'Web {url} hesla aplikací nenabízí. Potřebují https, kromě webu na tomto počítači, a mohl je vypnout bezpečnostní plugin. Požádejte správce webu, aby je povolil.',
   'setup.password-variables': 'PowerShell:\n  $env:{user} = "uzivatel"\n  $env:{password} = Read-Host -MaskInput "Heslo aplikace"\nbash nebo zsh:\n  export {user}="uzivatel"\n  read -rs {password} && export {password}',
   'setup.password-again': 'Potom spusťte nastavení znovu ve stejném terminálu:\n  {command}',
   'setup.signed-in': 'Přihlášeno jako {user} ({roles}).',

@@ -241,16 +241,36 @@ class Setup {
     } catch (error) {
       if (!(error instanceof WpError && error.code === 'credentials-missing')) throw error;
     }
+    const link = await this.passwordLink(url);
     if (this.options.credentialsHelp) {
       this.tell(this.options.credentialsHelp(name));
+      if (link) this.tell(link);
       return undefined;
     }
     const command = ['npx pressdraft init', `--language ${this.language}`, `--target ${name}`, `--url "${url}"`];
     if (this.folder !== process.cwd()) command.push(`--folder "${this.folder}"`);
     this.tell(message('setup.password-how'));
+    if (link) this.tell(link);
     this.tell(message('setup.password-variables', credentialVariables(name)));
     this.tell(message('setup.password-again', { command: command.join(' ') }));
     return undefined;
+  }
+
+  /**
+   * The shortest way to an application password: the page of the site where the signed-in user approves one, with the
+   * name of the tool filled in. Says so when the site does not offer them; says nothing when the site cannot tell.
+   */
+  private async passwordLink(url: string): Promise<Message | undefined> {
+    try {
+      const approval = await new WpClient({ url, ...this.connection() }).passwordApprovalUrl();
+      if (approval === null) return message('setup.passwords-off', { url });
+      if (approval === undefined) return undefined;
+      const link = new URL(approval);
+      link.searchParams.set('app_name', 'pressdraft');
+      return message('setup.password-link', { link: link.href });
+    } catch {
+      return undefined;
+    }
   }
 
   /** The author from the environment (in the plugin: its settings) wins over the profile; say what will happen. */

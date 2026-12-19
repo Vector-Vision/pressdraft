@@ -8,7 +8,8 @@ Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a
    takes the address of the main site from the settings (with `test`: of the test site).
 2. Call `setup` with `target`, and with `url`, `language` (`en` or `cs`) and `approver` as far as the user gave them.
    Pass on what the setup says about the role of the account and about the author from the settings.
-3. Status `credentials-missing`: give the user the instructions from the result. They create an **application password**
+3. Status `credentials-missing`: give the user the instructions from the result, above all the link to the page where
+   WordPress approves an application password, if the result has one. They create an **application password**
    in WordPress, enter it with `/plugin configure pressdraft@pressdraft` and restart Claude Code. The role of the
    account is their choice: Editor sets the author of the settings automatically but may edit the posts of others;
    Author is safer, and the author is then set in WordPress. Never ask for the password in the conversation.
@@ -20,7 +21,8 @@ Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a
    (language, tone, form of address, length, structure, sections every article has) and what must never be published
    (names, domains, addresses, customer data). Write the answers into the two files.
 
-Optional settings the user can add to the profile:
+Optional settings of the profile. The user does not edit the JSON file: when they want one of these, change
+`pressdraft.config.json` for them, show the change and keep the rest of the file as it is.
 
 | Setting | Meaning |
 |---|---|

@@ -280,6 +280,7 @@ describe('credentials', () => {
     assert.equal(data['status'], 'credentials-missing');
     assert.match(data['summary'], /\/plugin configure pressdraft/);
     assert.doesNotMatch(data['summary'], /npx|Read-Host/);
+    assert.match(data['summary'], /authorize-application\.php\?app_name=pressdraft/);
     assert.match(data['next_step'], /Never ask for the password/);
     await assert.rejects(readFile(path.join(project, PROFILE_FILE)), { code: 'ENOENT' });
   });

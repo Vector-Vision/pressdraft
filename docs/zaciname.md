@@ -39,9 +39,9 @@ muj-blog/                      ← projekt: v této složce otevírejte Clauda
 
 - **Claude Code**, v aplikaci Claude (karta Code) nebo v terminálu, a účet Claude, který ho smí používat. Viz
   [dokumentace Claude Code](https://code.claude.com/docs/en/overview).
-- **Node.js 22 nebo novější.** Nainstalujte verzi LTS z [nodejs.org](https://nodejs.org). Ověříte ji v terminálu
-  (ve Windows v PowerShellu) příkazem `node --version`: musí vypsat `v22` nebo vyšší. Nic dalšího se neinstaluje;
-  úpravy obrázků umí sám plugin.
+- **Node.js 22 nebo novější**, jediný program k instalaci. Na [nodejs.org](https://nodejs.org) stáhněte verzi LTS
+  a spusťte instalátor s výchozími volbami. Nevíte, jestli ho máte? Zeptejte se Clauda: „Je nainstalovaný Node.js 22
+  nebo novější?“ Nic dalšího není potřeba; úpravy obrázků umí sám plugin.
 - **Web s WordPressem, který vlastníte**, a účet, který smíte pro nástroj použít. Všechno si nejdřív vyzkoušejte na
   WordPressu, který vlastníte a kde pokusy nevadí, třeba na kopii webu nebo na druhém malém webu.
 
@@ -73,9 +73,18 @@ zrušit zvlášť. Zvolte jeho roli:
 
 Nikdy nepoužívejte administrátora.
 
-**Heslo aplikace.** Přihlaste se do WordPressu jako tento uživatel, otevřete **Uživatelé → Profil**, sjeďte
-k **Hesla aplikací**, zadejte název, třeba `pressdraft`, a klikněte na **Přidat**. Zkopírujte zobrazené heslo;
-WordPress ho ukáže jen jednou. Funguje jen pro programy, ne pro přihlášení, a kdykoli ho tam můžete zrušit.
+**Heslo aplikace.** Otevřete anonymní okno prohlížeče, přihlaste se v něm do WordPressu jako tento uživatel a otevřete
+tuto adresu s vaším webem:
+
+```
+https://blog.example.org/wp-admin/authorize-application.php?app_name=pressdraft
+```
+
+Potvrďte schválení připojení (anglicky **Yes, I approve of this connection**) a zkopírujte heslo, které se ukáže;
+WordPress ho ukáže jen jednou. Heslo vznikne tomu, kdo je přihlášený, proto anonymní okno: ne vašemu účtu
+administrátora. Funguje jen pro programy, ne pro přihlášení, a kdykoli ho zrušíte v **Uživatelé → Profil → Hesla
+aplikací** (`/wp-admin/profile.php#application-passwords-section`). Když tento krok vynecháte, dá vám nastavení
+v kroku 6 stejný odkaz s vaší adresou, nebo řekne, že váš web hesla aplikací nenabízí.
 
 ## 3. Nainstalujte plugin
 
@@ -167,7 +176,7 @@ větu, o čem má článek být, třeba do souboru `zadani.md`, nebo to řeknět
 | screenshoty a fotky | `.png`, `.jpg`, `.jpeg` | Claude je vidí; plugin umí tyto dva formáty anonymizovat |
 | jiné obrázky | `.webp`, `.gif` | Claude je vidí, ale pro úpravy je nejdřív uložte jako PNG |
 | fotky z telefonu | `.heic` | nečitelné: vyexportujte je jako JPEG |
-| PDF | `.pdf` | krátké se čtou celé, delší po stránkách (k tomu je potřeba program `pdftoppm` z balíku Poppler) |
+| PDF | `.pdf` | krátké se čtou celé; pokud Claude dlouhý nepřečte, uložte potřebné stránky jako samostatné PDF |
 | Word, Excel | `.docx`, `.xlsx` | nečitelné: uložte jako PDF nebo text, tabulky jako CSV |
 
 **Obrázky.** Na screenshoty PNG, na fotky JPEG. Screenshoty pořizujte ve skutečné velikosti, ne zmenšené; šířka
@@ -261,9 +270,9 @@ Příspěvek zveřejněte ve WordPressu. pressdraft nikdy nezveřejňuje.
 
 | Problém | Co dělat |
 |---|---|
-| Claude nemá nástroje pressdraftu nebo říká, že se plugin nespustil | Ověřte `node --version` (22 nebo vyšší). Ověřte, že je plugin zapnutý (Settings → Plugins, nebo `/plugin` → Installed). Po instalaci nebo změně nastavení začněte novou relaci. |
+| Claude nemá nástroje pressdraftu nebo říká, že se plugin nespustil | Zeptejte se Clauda: „Je nainstalovaný Node.js 22 nebo novější?“ Pokud ne, nainstalujte ho (krok 1). Ověřte, že je plugin zapnutý (Settings → Plugins, nebo `/plugin` → Installed). Po instalaci nebo změně nastavení začněte novou relaci. |
 | Nastavení hlásí, že chybí přihlašovací údaje | Vyplňte nastavení (krok 4) a začněte novou relaci. |
-| 401, „nepřihlášeno“, „neplatné údaje“ | Použijte heslo **aplikace**, ne přihlašovací heslo, a uživatelské jméno stejného účtu. Ověřte, že hesla aplikací nevypnul bezpečnostní plugin. Je-li obojí správně, hosting zahazuje hlavičku `Authorization` (krok 2). |
+| 401, „nepřihlášeno“, „neplatné údaje“ | Použijte heslo **aplikace**, ne přihlašovací heslo, a uživatelské jméno stejného účtu. Nové vytvoříte odkazem z kroku 2. Ověřte, že hesla aplikací nevypnul bezpečnostní plugin. Je-li obojí správně, hosting zahazuje hlavičku `Authorization` (krok 2). |
 | 403, „nemáte oprávnění“ | Role účtu je příliš nízká (Přispěvatel nebo Odběratel), nebo REST API blokuje bezpečnostní plugin. |
 | Web neodpovídá nebo REST API není nalezeno | Zkontrolujte adresu: přesně jako v prohlížeči, s `www` nebo bez, s `https`. pressdraft nesleduje přesměrování. Otevřete `https://<váš web>/?rest_route=/` v prohlížeči. |
 | „Heslo patří k jinému webu“ | Adresa v profilu a v nastavení se liší, třeba s `www` a bez. Nic se neodeslalo. Sjednoťte je. |
