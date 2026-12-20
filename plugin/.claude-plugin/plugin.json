@@ -19,7 +19,7 @@
     "main_site": {
       "type": "string",
       "title": "Main site: address",
-      "description": "Your WordPress site (for example https://blog.example.org). The fields of the main site belong to the target in your project with this address, whatever its name. The password is sent to this address only.",
+      "description": "Your WordPress site (for example https://blog.example.org); the only required field. Without it Claude Code does not start the tools of the plugin. The fields of the main site belong to the target in your project with this address, whatever its name. The password is sent to this address only.",
       "required": true
     },
     "main_user": {

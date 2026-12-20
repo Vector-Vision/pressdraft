@@ -43,7 +43,7 @@ In the Claude app: **+** → **Add plugins**.
 
 | Fields | Used for |
 |---|---|
-| Main site: address (required); account, application password, author (optional) | the target in your profile with this address, whatever its name |
+| Main site: address (required: without it Claude Code does not start the tools); account, application password, author (optional) | the target in your profile with this address, whatever its name |
 | Test site: the same, all optional | the target at the test address, or a test site on this computer when the address is empty |
 
 Leave account and password empty: the setup opens the approval in WordPress and stores the password in the password

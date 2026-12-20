@@ -15,7 +15,8 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   store. `PRESSDRAFT_PASSWORD_STORE=off` switches the store off. This works without the settings form of an app.
 - **The tool `forget_password`** deletes the stored password of a site.
 - **Plugin settings:** the account and the application password of the main site are optional; only the address is
-  required.
+  required. Claude Code starts the MCP server of a plugin only when every required field is filled in (an empty
+  optional field reaches the server as an empty string), so the address is all the user enters in Claude.
 
 ## 0.3.0 – not released yet
 

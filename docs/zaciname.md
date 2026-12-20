@@ -111,7 +111,8 @@ druhou dvojicí příkazů.
 | Main site: author of new drafts | ne | uživatelské jméno (slug) uživatele WordPressu, který má být autorem |
 | Test site: … | ne | totéž pro testovací web |
 
-**Nastavení platí pro relace spuštěné po uložení.** Po změně začněte novou relaci.
+**Nastavení platí pro relace spuštěné po uložení.** Po změně začněte novou relaci. Bez adresy Claude Code nástroje
+pressdraftu vůbec nespustí a plugin zůstane označený **Needs setup**.
 
 Claude se na heslo nikdy neptá a vy ho do konverzace nikdy nepište.
 
@@ -275,7 +276,7 @@ Příspěvek zveřejněte ve WordPressu. pressdraft nikdy nezveřejňuje.
 
 | Problém | Co dělat |
 |---|---|
-| Claude nemá nástroje pressdraftu nebo říká, že se plugin nespustil | Zeptejte se Clauda: „Je nainstalovaný Node.js 22 nebo novější?“ Pokud ne, nainstalujte ho (krok 1). Ověřte, že je plugin zapnutý (Settings → Plugins, nebo `/plugin` → Installed). Po instalaci nebo změně nastavení začněte novou relaci. |
+| Claude nemá nástroje pressdraftu nebo říká, že se plugin nespustil | Je vyplněná adresa (krok 4)? Bez ní Claude Code nástroje nespustí; pak začněte novou relaci. Zeptejte se Clauda: „Je nainstalovaný Node.js 22 nebo novější?“ Pokud ne, nainstalujte ho (krok 1). Ověřte, že je plugin zapnutý (Settings → Plugins, nebo `/plugin` → Installed). Po instalaci nebo změně nastavení začněte novou relaci. |
 | Nastavení čeká na schválení, ale prohlížeč se neotevřel | Řekněte si Claudovi o odkaz na schválení a otevřete ho sami (v anonymním okně, jste-li přihlášení jako někdo jiný). |
 | Nastavení hlásí, že web hesla aplikací nenabízí | Vypnul je bezpečnostní plugin, nebo web nemá https. Požádejte správce webu, aby je povolil. |
 | Nastavení odmítlo administrátora | Přihlaste se jako účet pro nástroj, třeba v anonymním okně, a spusťte nastavení znovu. |

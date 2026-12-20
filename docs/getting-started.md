@@ -112,7 +112,8 @@ e.g. with the second set of commands.
 | Main site: author of new drafts | no | the user name (slug) of the WordPress user who should be the author |
 | Test site: … | no | the same for a test site |
 
-**The settings apply to sessions started after you saved them.** Start a new session after a change.
+**The settings apply to sessions started after you saved them.** Start a new session after a change. Without the
+address, Claude Code does not start the tools of pressdraft at all, and the plugin stays marked **Needs setup**.
 
 Claude never asks for the password, and you should never type it into the conversation.
 
@@ -281,7 +282,7 @@ Publish the post in WordPress. pressdraft never publishes.
 
 | Problem | What to do |
 |---|---|
-| Claude has no pressdraft tools, or says the plugin did not start | Ask Claude: "Is Node.js 22 or newer installed?" If not, install it (step 1). Check that the plugin is enabled (Settings → Plugins, or `/plugin` → Installed). After installing or changing the settings, start a new session. |
+| Claude has no pressdraft tools, or says the plugin did not start | Is the address filled in (step 4)? Without it Claude Code does not start the tools; then start a new session. Ask Claude: "Is Node.js 22 or newer installed?" If not, install it (step 1). Check that the plugin is enabled (Settings → Plugins, or `/plugin` → Installed). After installing or changing the settings, start a new session. |
 | The setup waits for an approval, but no browser opened | Ask Claude for the approval link and open it yourself (in a private window if you are signed in as somebody else). |
 | The setup says that the site does not offer application passwords | A security plugin switched them off, or the site has no https. Ask the administrator of the site to allow them. |
 | The setup refused an administrator | Sign in as the account for the tool, e.g. in a private window, and run the setup again. |

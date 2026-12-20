@@ -51,7 +51,10 @@ New sessions use the settings. You do not copy any password: the first setup ope
 approve the connection there, and pressdraft keeps the application password in the password store of your system
 (Windows Credential Manager, the macOS keychain, the Secret Service on Linux), for that site only. What each field means, which role the account should have, and the requirements of
 your WordPress are in [getting started](docs/getting-started.md#2-prepare-wordpress). To try the plugin from a copy on
-your disk: `claude --plugin-dir ./plugin`.
+your disk: `claude --plugin-dir ./plugin`; it is then called `pressdraft@inline`, and its address is set with
+`/plugin` → pressdraft → **Configure options**, or before the start with
+`claude --plugin-dir ./plugin plugin configure pressdraft@inline --values-stdin` and the JSON
+`{"main_site": "https://blog.example.org"}` on stdin. Without the address Claude Code does not start its tools.
 
 ## Update and uninstall
 
