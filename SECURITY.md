@@ -26,11 +26,16 @@ Only the latest version gets fixes.
   the user approves the connection on the page of the site, and WordPress 7.0 or newer sends the password to a
   receiver of pressdraft on `127.0.0.1` (older versions: the user pastes it into a form of that receiver). The receiver
   listens on the loopback address only, on a random port, needs a random token, accepts one password for the expected
-  site, and closes after it or after 10 minutes. The password is then stored in the password store of the system, as
+  site, and closes after it or after 30 minutes. The password is then stored in the password store of the system, as
   the item `pressdraft:<address of the site>`: Windows Credential Manager (generic credential, this user on this
   computer), the macOS login keychain, or the Secret Service on Linux. The store encrypts it for your account, no file of
   the project contains it, and it is handed to the store through stdin, never as an argument other programs could see.
   `forget_password` deletes it. An administrator account is refused, and the password it was given is revoked at once.
+  Until the account is checked, a received password is kept only in the memory of the running server (at most
+  30 minutes), so that a slow answer of the site does not make the user approve again; it is stored right after the
+  check, before the site is read. A password WordPress does not accept is dropped.
+  The 30 minutes of the receiver add little risk: it answers only on the loopback address of this computer, only with
+  the random token from the link, and takes one password for the expected site only.
 - **The address with the password is removed from the browser history** by the page of the receiver; a private window
   keeps no history at all.
 - **Articles come from the project only.** They are chosen by name, images must be in the folder of the article,

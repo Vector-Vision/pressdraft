@@ -18,11 +18,12 @@ export interface ApprovalOptions {
   /** The approval page of the site, from its REST index. */
   approvalUrl: string;
   language: Language;
-  /** How long the receiver waits; 10 minutes by default. */
+  /** How long the receiver waits; 30 minutes by default. */
   lifetimeMs?: number;
 }
 
-const LIFETIME_MS = 10 * 60_000;
+/** How long an approval stays open: the page of a slow site and signing in may take minutes. */
+export const APPROVAL_LIFETIME_MS = 30 * 60_000;
 const MAX_FAILURES = 10;
 const MAX_BODY = 8192;
 
@@ -30,7 +31,7 @@ const MAX_BODY = 8192;
  * Receives one application password on 127.0.0.1, either from WordPress after the user approves the connection
  * (WordPress 7.0 and later send it to a loopback address over http) or from a form the user fills in by hand.
  * A random port and a random token in every address; one password only, then it closes; it closes anyway after the
- * lifetime. It listens on the loopback address only and answers only requests addressed to it.
+ * lifetime (30 minutes). It listens on the loopback address only and answers only requests addressed to it.
  */
 export class ApprovalReceiver {
   readonly #server: Server;
@@ -59,7 +60,7 @@ export class ApprovalReceiver {
       receiver.#server.listen(0, '127.0.0.1', () => resolve());
     });
     receiver.#port = (receiver.#server.address() as AddressInfo).port;
-    receiver.#timer = setTimeout(() => receiver.#finish('expired'), options.lifetimeMs ?? LIFETIME_MS);
+    receiver.#timer = setTimeout(() => receiver.#finish('expired'), options.lifetimeMs ?? APPROVAL_LIFETIME_MS);
     receiver.#timer.unref();
     receiver.#server.unref();
     return receiver;
@@ -261,7 +262,7 @@ const STYLE =
 
 const PAGES = {
   en: {
-    intro: 'Connect pressdraft to {site}. Use the WordPress account for the tool, not an administrator: the password is made for whoever is signed in. If this browser is signed in as somebody else, open the links in a private window.',
+    intro: 'Connect pressdraft to {site}. Use the WordPress account for the tool, not an administrator: the password is made for whoever is signed in. If this browser is signed in as somebody else, open the links in a private window. Signing in alone is not enough: approve the connection on the approval page.',
     'way-wordpress': 'Approve in WordPress (WordPress 7.0 or later)',
     'open-wordpress': 'Open the approval page',
     'way-form': 'Or copy the password by hand (any version)',
@@ -270,7 +271,7 @@ const PAGES = {
     user: 'User name',
     password: 'Application password',
     send: 'Hand over to pressdraft',
-    received: 'Done. pressdraft has the password. You can close this window and go back to the conversation.',
+    received: 'pressdraft received the password; it is not checked or stored yet. Go back to the conversation: the next step of the setup checks the account and stores the password. Do not approve again. You can close this window.',
     rejected: 'The connection was not approved. Nothing was stored. You can close this window.',
     token: 'This link is not valid. Use the link from the conversation.',
     'other-site': 'The password is for another site than the one being set up. It was not taken.',
@@ -278,7 +279,7 @@ const PAGES = {
     closed: 'This link is no longer valid. Run the setup again.',
   },
   cs: {
-    intro: 'Připojení pressdraftu k webu {site}. Použijte účet WordPressu pro nástroj, ne administrátora: heslo vznikne tomu, kdo je přihlášený. Je-li tento prohlížeč přihlášený jako někdo jiný, otevřete odkazy v anonymním okně.',
+    intro: 'Připojení pressdraftu k webu {site}. Použijte účet WordPressu pro nástroj, ne administrátora: heslo vznikne tomu, kdo je přihlášený. Je-li tento prohlížeč přihlášený jako někdo jiný, otevřete odkazy v anonymním okně. Samotné přihlášení nestačí: připojení na stránce schválení schvalte.',
     'way-wordpress': 'Schválit ve WordPressu (WordPress 7.0 a novější)',
     'open-wordpress': 'Otevřít stránku schválení',
     'way-form': 'Nebo heslo zkopírovat ručně (každá verze)',
@@ -287,7 +288,7 @@ const PAGES = {
     user: 'Uživatelské jméno',
     password: 'Heslo aplikace',
     send: 'Předat pressdraftu',
-    received: 'Hotovo. pressdraft heslo má. Okno můžete zavřít a vrátit se do konverzace.',
+    received: 'pressdraft heslo převzal; zatím není ověřené ani uložené. Vraťte se do konverzace: další krok nastavení ověří účet a heslo uloží. Neschvalujte znovu. Okno můžete zavřít.',
     rejected: 'Připojení nebylo schváleno. Nic se neuložilo. Okno můžete zavřít.',
     token: 'Tento odkaz neplatí. Použijte odkaz z konverzace.',
     'other-site': 'Heslo je pro jiný web, než který se nastavuje. Nepřevzalo se.',
@@ -295,3 +296,50 @@ const PAGES = {
     closed: 'Tento odkaz už neplatí. Spusťte nastavení znovu.',
   },
 } satisfies Record<Language, Record<string, string>>;
+
+/** A password received for a site, kept until it is checked and stored, or known to be useless. */
+export interface ReceivedLogin {
+  login: StoredLogin;
+  /** When it is given up, unless checked. */
+  until: number;
+  /** The account was checked, but the password could not be stored; it is used from memory. */
+  checked: boolean;
+}
+
+/**
+ * What the server remembers about approvals between calls, by site, in the memory of the process only. A received
+ * password must not be lost to a slow answer of the site: WordPress has already made it, and a new approval would
+ * leave the old one unused.
+ */
+export class ApprovalBook {
+  readonly receivers = new Map<string, ApprovalReceiver>();
+  /** Sites with an approval that did not end in a stored password; WordPress may hold an unused password of it. */
+  readonly unfinished = new Set<string>();
+  readonly #received = new Map<string, ReceivedLogin>();
+
+  keep(site: string, login: StoredLogin, lifetimeMs: number): ReceivedLogin {
+    const entry = { login, until: Date.now() + lifetimeMs, checked: false };
+    this.#received.set(site, entry);
+    return entry;
+  }
+
+  received(site: string): ReceivedLogin | undefined {
+    const entry = this.#received.get(site);
+    if (entry && !entry.checked && entry.until < Date.now()) {
+      this.#received.delete(site);
+      return undefined;
+    }
+    return entry;
+  }
+
+  drop(site: string): void {
+    this.#received.delete(site);
+  }
+
+  forget(site: string): void {
+    this.receivers.get(site)?.close();
+    this.receivers.delete(site);
+    this.#received.delete(site);
+    this.unfinished.delete(site);
+  }
+}

@@ -9,6 +9,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import pngjs from 'pngjs';
 import { assertCredentialSite, PROFILE_FILE } from '../src/index.js';
 import { message } from '../src/messages/message.js';
+import { ApprovalBook } from '../src/mcp/approval.js';
 import { itemName } from '../src/mcp/secret-store.js';
 import type { SecretStore, StoredLogin } from '../src/mcp/secret-store.js';
 import { readPluginSettings, settingsFor, withSettings } from '../src/mcp/settings.js';
@@ -467,6 +468,121 @@ describe('the password from an approval in WordPress', () => {
     const rejected = await call('setup', { target: 'production', url: SITE });
     assert.equal(rejected['status'], 'approval-rejected');
     assert.equal(store.items.size, 0);
+  });
+
+  /** Hands the approved password to pressdraft: WordPress sends it back, or the user fills in the local form. */
+  async function deliver(way: 'wordpress' | 'form', waiting: Record<string, any>, user = 'writer'): Promise<void> {
+    if (way === 'wordpress') return approve(waiting['approval_link'], user);
+    const state = new URL(waiting['form_link']).searchParams.get('state') ?? '';
+    const answer = await fetch(new URL('/form', waiting['form_link']), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ state, user, password: SECRET }),
+    });
+    assert.equal(answer.status, 200);
+  }
+
+  for (const way of ['wordpress', 'form'] as const) {
+    it(`${way}: a timeout while checking the account keeps the password; the next call goes on without a new approval`, async () => {
+      wordpress.version = way === 'wordpress' ? '7.2' : undefined;
+      tools = approving({ timeoutMs: 100 });
+      const waiting = await call('setup', { target: 'production', url: SITE });
+      await deliver(way, waiting);
+      wordpress.hang = (_method, route) => route === '/wp/v2/users/me';
+      const kept = await call('setup', { target: 'production', url: SITE });
+      assert.equal(kept['status'], 'password-kept');
+      assert.match(kept['summary'], /do not approve again/i);
+      assert.match(kept['next_step'], /call setup again/i);
+      assert.equal(store.items.size, 0);
+      wordpress.hang = undefined;
+      const done = await call('setup', { target: 'production', url: SITE });
+      assert.equal(done['status'], 'done');
+      assert.equal(done['password_stored'], true);
+      assert.equal(store.items.size, 1);
+      assert.equal(opened.length, 1);
+    });
+
+    it(`${way}: a timeout while reading the site leaves the password stored; the next call reads the site`, async () => {
+      wordpress.version = way === 'wordpress' ? '7.2' : undefined;
+      tools = approving({ timeoutMs: 100 });
+      const waiting = await call('setup', { target: 'production', url: SITE });
+      await deliver(way, waiting);
+      wordpress.hang = (_method, route) => route === '/wp/v2/categories';
+      const stored = await call('setup', { target: 'production', url: SITE });
+      assert.equal(stored['status'], 'password-stored');
+      assert.equal(stored['password_stored'], true);
+      assert.match(stored['summary'], /call the setup again|Call the setup again/i);
+      assert.deepEqual([...store.items.values()], [{ user: 'writer', password: SECRET }]);
+      wordpress.hang = undefined;
+      const done = await call('setup', { target: 'production', url: SITE });
+      assert.equal(done['status'], 'done');
+      assert.equal(opened.length, 1);
+      assert.doesNotMatch(JSON.stringify([stored, done]), new RegExp(SECRET));
+    });
+  }
+
+  it('never stores an administrator, also not after a first try that timed out', async () => {
+    wordpress.version = '7.2';
+    wordpress.roles = ['administrator'];
+    tools = approving({ timeoutMs: 100 });
+    const waiting = await call('setup', { target: 'production', url: SITE });
+    await approve(waiting['approval_link'], 'admin');
+    wordpress.hang = (_method, route) => route === '/wp/v2/users/me';
+    assert.equal((await call('setup', { target: 'production', url: SITE }))['status'], 'password-kept');
+    wordpress.hang = undefined;
+    const refused = await call('setup', { target: 'production', url: SITE });
+    assert.equal(refused['status'], 'account-refused');
+    assert.equal(refused['password_revoked'], true);
+    assert.equal(store.items.size, 0);
+    // The refused password is gone: the next call asks for a new approval.
+    assert.equal((await call('setup', { target: 'production', url: SITE }))['status'], 'awaiting-approval');
+    assert.equal(store.items.size, 0);
+  });
+
+  it('drops a password that WordPress does not accept (401)', async () => {
+    wordpress.version = '7.2';
+    const waiting = await call('setup', { target: 'production', url: SITE });
+    await approve(waiting['approval_link']);
+    wordpress.intercept = (_method, route) =>
+      route === '/wp/v2/users/me' ? new Response(JSON.stringify({ code: 'rest_not_logged_in', message: 'no' }), { status: 401 }) : undefined;
+    const invalid = await call('setup', { target: 'production', url: SITE });
+    assert.equal(invalid['status'], 'password-invalid');
+    assert.equal(store.items.size, 0);
+    wordpress.intercept = undefined;
+    const again = await call('setup', { target: 'production', url: SITE });
+    assert.equal(again['status'], 'awaiting-approval');
+    assert.notEqual(again['approval_link'], waiting['approval_link']);
+  });
+
+  it('warns that an earlier, unfinished approval may have left an unused password in WordPress', async () => {
+    const approvals = new ApprovalBook();
+    tools = approving({ approvals, approvalLifetimeMs: 50 });
+    await call('setup', { target: 'production', url: SITE });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const expired = await call('setup', { target: 'production', url: SITE });
+    assert.equal(expired['status'], 'approval-expired');
+    assert.match(expired['summary'], /unused password "pressdraft"/);
+    tools = approving({ approvals });
+    const again = await call('setup', { target: 'production', url: SITE });
+    assert.equal(again['status'], 'awaiting-approval');
+    assert.match(again['summary'], /unused password "pressdraft".*profile\.php#application-passwords-section/s);
+  });
+
+  it('waits 30 minutes for an approval, and says that signing in alone is not enough', async () => {
+    const waiting = await call('setup', { target: 'production', url: SITE });
+    assert.match(waiting['summary'], /30 minutes/);
+    assert.match(waiting['summary'], /Signing in alone is not enough/);
+  });
+
+  it('reads the site in the next call when the approval took most of the time of this one', async () => {
+    tools = approving({ readSiteWithinMs: -1 });
+    const waiting = await call('setup', { target: 'production', url: SITE });
+    await approve(waiting['approval_link']);
+    const stored = await call('setup', { target: 'production', url: SITE });
+    assert.equal(stored['status'], 'password-stored');
+    assert.equal(store.items.size, 1);
+    await assert.rejects(readFile(path.join(project, PROFILE_FILE)), { code: 'ENOENT' });
+    assert.equal((await call('setup', { target: 'production', url: SITE }))['status'], 'done');
   });
 
   it('falls back to the instructions when the site offers no application passwords', async () => {

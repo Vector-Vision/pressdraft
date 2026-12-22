@@ -19893,9 +19893,9 @@ var cs = {
   "next.error-published": "Nic se nenahrálo. Když o to uživatel požádá, měňte jednotlivé bloky přes edit_block.",
   "next.setup-credentials": "Předejte uživateli tento návod. Heslo nikdy nechtějte v konverzaci a nikdy ho nezapisujte do souboru.",
   "next.setup-done": "Řekněte uživateli, co se zapsalo. Požádejte ho, aby před prvním článkem doplnil pravidla stylu a anonymizace.",
-  "setup.awaiting": "Čeká se na schválení hesla aplikace pro {site}. Prohlížeč ukazuje stránku schválení ve WordPressu, nebo stránku pressdraftu se dvěma cestami: schválení, nebo formulář pro ručně zkopírované heslo. Heslo vznikne účtu, který je tam ve WordPressu přihlášený: použijte účet pro nástroj, ne administrátora (v anonymním okně, je-li prohlížeč přihlášený jako někdo jiný). Nic se nezapsalo.",
+  "setup.awaiting": "Čeká se na schválení hesla aplikace pro {site} (nejvýš {minutes} minut). Prohlížeč ukazuje stránku schválení ve WordPressu, nebo stránku pressdraftu se dvěma cestami: schválení, nebo formulář pro ručně zkopírované heslo. Samotné přihlášení nestačí: připojení je třeba na stránce schválení schválit. Heslo vznikne účtu, který je tam ve WordPressu přihlášený: použijte účet pro nástroj, ne administrátora (v anonymním okně, je-li prohlížeč přihlášený jako někdo jiný). Nic se nezapsalo.",
   "setup.approval-rejected": "Připojení k {site} nebylo ve WordPressu schváleno. Nic se neuložilo.",
-  "setup.approval-expired": "Schválení pro {site} se nedokončilo včas. Nic se neuložilo.",
+  "setup.approval-expired": "Schválení pro {site} se nedokončilo včas. Nic se neuložilo. Pokud se ve WordPressu přece jen schválilo, zůstalo tam nepoužité heslo „pressdraft“; zrušte ho v části Hesla aplikací: {profile}",
   "setup.admin-revoked": "Schválené heslo patří účtu {user}, administrátorovi webu {site}. Nástroj s účtem administrátora nepracuje: heslo hned zrušil a nic neuložil.",
   "setup.admin-not-revoked": "Schválené heslo patří účtu {user}, administrátorovi webu {site}. Nástroj s účtem administrátora nepracuje a nic neuložil. Zrušte heslo „pressdraft“ v profilu toho účtu (Uživatelé > Profil > Hesla aplikací).",
   "setup.store-none": "Tento systém nemá úložiště hesel, které nástroj umí použít, proto se heslo použilo jen pro toto nastavení. Nastavte ho v nastavení pluginu nebo v proměnných prostředí.",
@@ -19909,6 +19909,12 @@ var cs = {
   "store.macos": "Klíčenka macOS",
   "store.linux": "Secret Service plochy (GNOME Keyring, KWallet)",
   "next.setup-waiting": "Řekněte uživateli, že prohlížeč ukazuje schválení (je-li browser_opened false, dejte mu approval_link, u staršího WordPressu form_link). Přihlásí se jako účet pro nástroj, ne jako administrátor, a schválí. Pak znovu zavolejte setup se stejným target; počká na schválení a pokračuje. Heslo nikdy nechtějte v konverzaci.",
+  "setup.replaced": "Toto schválení nahrazuje dřívější, které neskončilo uloženým heslem. Ve WordPressu po něm může zůstat nepoužité heslo „pressdraft“; zrušte ho v části Hesla aplikací: {profile}",
+  "setup.password-kept": "Heslo ze schválení pro {site} přišlo, ale účet se zatím nepodařilo ověřit: {reason} pressdraft si ho drží do dalšího volání; neschvalujte znovu. Zatím se nic neuložilo.",
+  "setup.password-invalid": "WordPress heslo ze schválení pro {site} nepřijal: {reason} Heslo se zahodilo, nic se neuložilo.",
+  "setup.site-unfinished": "Web nedokončil odpověď: {reason} Heslo zůstává, neschvalujte znovu; web se načte při dalším volání nastavení.",
+  "setup.site-later": "Web se načte při dalším volání, aby se toto vešlo do časového limitu klienta. Zavolejte nastavení znovu; neschvalujte znovu.",
+  "next.setup-continue": "Řekněte uživateli, že heslo přišlo a nic se znovu schvalovat nemusí. Zavolejte setup znovu se stejným target, hned nebo po chvíli; pokračuje odsud. Heslo nikdy nechtějte v konverzaci.",
   "next.setup-again": "Řekněte to uživateli. Chce-li to zkusit znovu, zavolejte setup znovu se stejným target.",
   "next.setup-refused": "Řekněte uživateli, že účet administrátora se nepoužívá a co se stalo s jeho heslem. Ať se přihlásí jako účet pro nástroj, třeba v anonymním okně, a pak znovu zavolejte setup se stejným target.",
   "next.forget": "Řekněte uživateli, co se smazalo a jak heslo zrušit ve WordPressu. Nic dalšího se nezměnilo.",
@@ -20261,9 +20267,9 @@ var en = {
   "next.error-published": "Nothing was uploaded. Change single blocks with edit_block, when the user asks for it.",
   "next.setup-credentials": "Give the user these instructions. Never ask for the password in the conversation and never write it to a file.",
   "next.setup-done": "Tell the user what was written. Ask them to fill in the style guide and the anonymization rules before the first article.",
-  "setup.awaiting": "Waiting for the approval of the application password for {site}. The browser shows the approval page of WordPress, or a page of pressdraft with two ways: the approval, or a form for a password copied by hand. The password is made for the account signed in to WordPress there: use the account for the tool, not an administrator (in a private window if this browser is signed in as somebody else). Nothing was written.",
+  "setup.awaiting": "Waiting for the approval of the application password for {site} (at most {minutes} minutes). The browser shows the approval page of WordPress, or a page of pressdraft with two ways: the approval, or a form for a password copied by hand. Signing in alone is not enough: the connection must be approved on the approval page. The password is made for the account signed in to WordPress there: use the account for the tool, not an administrator (in a private window if this browser is signed in as somebody else). Nothing was written.",
   "setup.approval-rejected": "The connection to {site} was not approved in WordPress. Nothing was stored.",
-  "setup.approval-expired": "The approval for {site} was not finished in time. Nothing was stored.",
+  "setup.approval-expired": 'The approval for {site} was not finished in time. Nothing was stored. If it was approved in WordPress after all, an unused password "pressdraft" is left there; revoke it under Application passwords: {profile}',
   "setup.admin-revoked": "The approved password belongs to {user}, an administrator of {site}. The tool does not work with an administrator account: it revoked that password at once and stored nothing.",
   "setup.admin-not-revoked": 'The approved password belongs to {user}, an administrator of {site}. The tool does not work with an administrator account and stored nothing. Revoke the password "pressdraft" in the profile of that account (Users > Profile > Application Passwords).',
   "setup.store-none": "This system has no password store the tool can use, so the password was used for this setup only. Set it in the plugin settings or in environment variables.",
@@ -20277,6 +20283,12 @@ var en = {
   "store.macos": "the macOS keychain",
   "store.linux": "the Secret Service of the desktop (GNOME Keyring, KWallet)",
   "next.setup-waiting": "Tell the user that the browser shows the approval (if browser_opened is false, give them approval_link, or form_link for older WordPress). They sign in as the account for the tool, not as an administrator, and approve. Then call setup again with the same target; it waits for the approval and goes on. Never ask for the password in the conversation.",
+  "setup.replaced": 'This approval replaces an earlier one that did not end in a stored password. WordPress may hold an unused password "pressdraft" of it; revoke it under Application passwords: {profile}',
+  "setup.password-kept": "The password from the approval for {site} was received, but the account could not be checked yet: {reason} It is kept by pressdraft until the next call; do not approve again. Nothing was stored yet.",
+  "setup.password-invalid": "WordPress did not accept the password from the approval for {site}: {reason} It was dropped; nothing was stored.",
+  "setup.site-unfinished": "The site did not finish answering: {reason} The password is kept, so do not approve again; call the setup again to read the site.",
+  "setup.site-later": "The site is read in the next call, so that this one stays within the time limit of the client. Call the setup again; do not approve again.",
+  "next.setup-continue": "Tell the user that the password was received and that nothing needs to be approved again. Call setup again with the same target, now or after a short wait; it goes on from here. Never ask for the password in the conversation.",
   "next.setup-again": "Tell the user. If they want to try again, call setup again with the same target.",
   "next.setup-refused": "Tell the user that an administrator account is not used and what happened to its password. They should sign in as the account for the tool, e.g. in a private window, then call setup again with the same target.",
   "next.forget": "Tell the user what was deleted and how to revoke the password in WordPress. Nothing else was changed.",
@@ -25701,7 +25713,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 var APP_ID = "5d0f3b8e-7c1a-4e6f-9b2d-8a4c6e1f0b37";
 var APP_NAME = "pressdraft";
-var LIFETIME_MS = 10 * 6e4;
+var APPROVAL_LIFETIME_MS = 30 * 6e4;
 var MAX_FAILURES = 10;
 var MAX_BODY = 8192;
 var ApprovalReceiver = class _ApprovalReceiver {
@@ -25729,7 +25741,7 @@ var ApprovalReceiver = class _ApprovalReceiver {
       receiver.#server.listen(0, "127.0.0.1", () => resolve());
     });
     receiver.#port = receiver.#server.address().port;
-    receiver.#timer = setTimeout(() => receiver.#finish("expired"), options.lifetimeMs ?? LIFETIME_MS);
+    receiver.#timer = setTimeout(() => receiver.#finish("expired"), options.lifetimeMs ?? APPROVAL_LIFETIME_MS);
     receiver.#timer.unref();
     receiver.#server.unref();
     return receiver;
@@ -25906,7 +25918,7 @@ function escape2(text2) {
 var STYLE = "<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:2rem;color:#1d2327;background:#f6f7f7}main{max-width:40rem;margin:auto;background:#fff;padding:1.5rem 2rem;border-radius:8px}label{display:block;margin:.75rem 0}input{width:100%;padding:.4rem;font:inherit;box-sizing:border-box}button{margin-top:.5rem;padding:.5rem 1rem;font:inherit}h2{font-size:1.1rem;margin-top:1.5rem}</style>";
 var PAGES = {
   en: {
-    intro: "Connect pressdraft to {site}. Use the WordPress account for the tool, not an administrator: the password is made for whoever is signed in. If this browser is signed in as somebody else, open the links in a private window.",
+    intro: "Connect pressdraft to {site}. Use the WordPress account for the tool, not an administrator: the password is made for whoever is signed in. If this browser is signed in as somebody else, open the links in a private window. Signing in alone is not enough: approve the connection on the approval page.",
     "way-wordpress": "Approve in WordPress (WordPress 7.0 or later)",
     "open-wordpress": "Open the approval page",
     "way-form": "Or copy the password by hand (any version)",
@@ -25915,7 +25927,7 @@ var PAGES = {
     user: "User name",
     password: "Application password",
     send: "Hand over to pressdraft",
-    received: "Done. pressdraft has the password. You can close this window and go back to the conversation.",
+    received: "pressdraft received the password; it is not checked or stored yet. Go back to the conversation: the next step of the setup checks the account and stores the password. Do not approve again. You can close this window.",
     rejected: "The connection was not approved. Nothing was stored. You can close this window.",
     token: "This link is not valid. Use the link from the conversation.",
     "other-site": "The password is for another site than the one being set up. It was not taken.",
@@ -25923,7 +25935,7 @@ var PAGES = {
     closed: "This link is no longer valid. Run the setup again."
   },
   cs: {
-    intro: "Připojení pressdraftu k webu {site}. Použijte účet WordPressu pro nástroj, ne administrátora: heslo vznikne tomu, kdo je přihlášený. Je-li tento prohlížeč přihlášený jako někdo jiný, otevřete odkazy v anonymním okně.",
+    intro: "Připojení pressdraftu k webu {site}. Použijte účet WordPressu pro nástroj, ne administrátora: heslo vznikne tomu, kdo je přihlášený. Je-li tento prohlížeč přihlášený jako někdo jiný, otevřete odkazy v anonymním okně. Samotné přihlášení nestačí: připojení na stránce schválení schvalte.",
     "way-wordpress": "Schválit ve WordPressu (WordPress 7.0 a novější)",
     "open-wordpress": "Otevřít stránku schválení",
     "way-form": "Nebo heslo zkopírovat ručně (každá verze)",
@@ -25932,12 +25944,40 @@ var PAGES = {
     user: "Uživatelské jméno",
     password: "Heslo aplikace",
     send: "Předat pressdraftu",
-    received: "Hotovo. pressdraft heslo má. Okno můžete zavřít a vrátit se do konverzace.",
+    received: "pressdraft heslo převzal; zatím není ověřené ani uložené. Vraťte se do konverzace: další krok nastavení ověří účet a heslo uloží. Neschvalujte znovu. Okno můžete zavřít.",
     rejected: "Připojení nebylo schváleno. Nic se neuložilo. Okno můžete zavřít.",
     token: "Tento odkaz neplatí. Použijte odkaz z konverzace.",
     "other-site": "Heslo je pro jiný web, než který se nastavuje. Nepřevzalo se.",
     incomplete: "Chybí uživatelské jméno nebo heslo.",
     closed: "Tento odkaz už neplatí. Spusťte nastavení znovu."
+  }
+};
+var ApprovalBook = class {
+  receivers = /* @__PURE__ */ new Map();
+  /** Sites with an approval that did not end in a stored password; WordPress may hold an unused password of it. */
+  unfinished = /* @__PURE__ */ new Set();
+  #received = /* @__PURE__ */ new Map();
+  keep(site, login, lifetimeMs) {
+    const entry = { login, until: Date.now() + lifetimeMs, checked: false };
+    this.#received.set(site, entry);
+    return entry;
+  }
+  received(site) {
+    const entry = this.#received.get(site);
+    if (entry && !entry.checked && entry.until < Date.now()) {
+      this.#received.delete(site);
+      return void 0;
+    }
+    return entry;
+  }
+  drop(site) {
+    this.#received.delete(site);
+  }
+  forget(site) {
+    this.receivers.get(site)?.close();
+    this.receivers.delete(site);
+    this.#received.delete(site);
+    this.unfinished.delete(site);
   }
 };
 
@@ -25976,6 +26016,7 @@ function withSettings(env2, target2, fields) {
 // src/mcp/tools.ts
 var APPROVAL_WAIT_MS = 25e3;
 var CALL_BUDGET_MS = 4e4;
+var READ_SITE_WITHIN_MS = 1e4;
 var article = { type: "string", description: "Name of the folder of the article, from list_articles. Not a path." };
 var target = { type: "string", description: "Target from the profile, e.g. test or production. May be left out when there is only one." };
 var planCode2 = (from) => ({ type: "string", description: `Code of the plan the user approved, ${from}.` });
@@ -26127,7 +26168,7 @@ var ToolRunner = class {
   queue = Promise.resolve();
   context;
   constructor(context) {
-    this.context = { approvals: /* @__PURE__ */ new Map(), ...context };
+    this.context = { approvals: new ApprovalBook(), ...context };
   }
   run(name, args) {
     const answer = this.queue.then(() => this.answer(name, args));
@@ -26223,7 +26264,9 @@ var Run = class {
     const { user, password } = credentialVariables(name);
     const variables = context.env ?? process.env;
     if (variables[user]?.trim() || variables[password]?.trim()) return context;
-    const login = await store.read(site.url).catch(() => void 0);
+    const stored = await store.read(site.url).catch(() => void 0);
+    const kept = this.context.approvals?.received(siteAddress(site.url));
+    const login = stored ?? (kept?.checked ? kept.login : void 0);
     return login ? withLogin(context, name, site.url, login) : context;
   }
   hasLogin(context, name) {
@@ -26250,97 +26293,152 @@ var Run = class {
     const isTest = this.args["test"] === true || this.args["test"] === void 0 && known?.test === true;
     const url = this.text("url") ?? known?.url ?? this.context.env?.[site]?.trim() ?? (isTest ? test.site : main.site);
     let context = await this.contextFor(name, url === void 0 ? void 0 : { url, test: isTest || this.args["test"] === void 0 && isLocal(url) });
-    let received;
+    const notes = [];
+    let fresh;
     if (url !== void 0 && isTargetName(name) && !this.hasLogin(context, name)) {
-      const approval = await this.approval(name, url);
+      const approval = await this.approval(name, url, notes);
       if ("result" in approval) return approval.result;
-      received = approval.login;
-      if (received) context = withLogin(context, name, url, received);
+      if (approval.login) {
+        context = withLogin(context, name, url, approval.login);
+        fresh = { stored: approval.stored };
+        const { readSiteWithinMs = READ_SITE_WITHIN_MS } = this.context;
+        if (Date.now() - this.started > readSiteWithinMs) return this.passwordOnly(name, fresh.stored, notes, message("setup.site-later"));
+      }
     }
     const answers = Object.fromEntries(Object.entries(this.args).filter(([, value]) => value !== ""));
     delete answers["open_browser"];
     const said = [];
-    const result = await setUp({
-      ...context,
-      folder: this.context.project,
-      answers: { ...answers, ...url && { url } },
-      acceptDefaults: true,
-      credentialsHelp: () => message("mcp.credentials", { target: name, url: url ?? "", ...variables, site }),
-      dialog: { tell: (line) => said.push(line), ask: () => Promise.resolve(void 0) }
-    });
-    const draft = result.status === "done" ? result.testDraft : void 0;
-    let stored;
-    if (received && url !== void 0) {
-      stored = await this.storeLogin(url, received, said);
+    let result;
+    try {
+      result = await setUp({
+        ...context,
+        folder: this.context.project,
+        answers: { ...answers, ...url && { url } },
+        acceptDefaults: true,
+        credentialsHelp: () => message("mcp.credentials", { target: name, url: url ?? "", ...variables, site }),
+        dialog: { tell: (line) => said.push(line), ask: () => Promise.resolve(void 0) }
+      });
+    } catch (error2) {
+      if (fresh && error2 instanceof WpError) {
+        return this.passwordOnly(name, fresh.stored, notes, message("setup.site-unfinished", { reason: error2.text }));
+      }
+      throw error2;
     }
+    const draft = result.status === "done" ? result.testDraft : void 0;
     return {
       status: result.status,
       target: name,
-      ...stored !== void 0 && { password_stored: stored },
+      ...fresh && { password_stored: fresh.stored },
       ...draft && { test_draft: { id: draft.id, status: draft.status, link: draft.link } },
-      summary: said.join("\n"),
+      summary: [...said, ...notes].join("\n"),
       next_step: message(result.status === "credentials-missing" ? "next.setup-credentials" : "next.setup-done")
+    };
+  }
+  /** The password is checked (and stored, if the store worked); the site is read in the next call. */
+  passwordOnly(name, stored, notes, why) {
+    return {
+      status: stored ? "password-stored" : "password-checked",
+      target: name,
+      password_stored: stored,
+      summary: [...notes, localize(why, this.language)].join("\n"),
+      next_step: message("next.setup-continue")
     };
   }
   /**
    * Gets an application password by an approval in WordPress: starts the receiver on 127.0.0.1 and opens the browser
-   * the first time, then waits a while. Returns the login, a result for the user (waiting, rejected, refused), or
-   * nothing, when the site offers no approval; the setup then explains what to do.
+   * the first time, then waits a while. A received password is kept in memory until its account is checked: a slow
+   * answer of the site must not lose it. Then it is stored, before the site is read. Returns the login, a result for
+   * the user (waiting, kept, refused, rejected), or nothing when the site offers no approval; the setup then explains
+   * what to do.
    */
-  async approval(name, url) {
-    const { approvals, approvalWaitMs = APPROVAL_WAIT_MS, openBrowser: openBrowser2, store } = this.context;
-    if (!approvals || !store) return {};
+  async approval(name, url, notes) {
+    const { approvals: book, approvalWaitMs = APPROVAL_WAIT_MS, approvalLifetimeMs = APPROVAL_LIFETIME_MS, openBrowser: openBrowser2, store } = this.context;
+    if (!book || !store) return { stored: false };
     const key = siteAddress(url);
-    let pending = approvals.get(key);
-    let opened;
-    if (!pending) {
-      const client = new WpClient({ url, ...this.connection() });
-      const approvalUrl = await client.passwordApprovalUrl().catch(() => void 0);
-      if (!approvalUrl) return {};
-      const version2 = await wordpressVersion(client);
-      const direct = version2 !== void 0 && Number.parseInt(version2, 10) >= 7;
-      pending = await ApprovalReceiver.start({ site: url, approvalUrl, language: this.language });
-      approvals.set(key, pending);
-      opened = this.args["open_browser"] !== false && openBrowser2 !== void 0 && await openBrowser2(direct ? pending.wordpressLink : pending.formLink);
+    const profile = `${key}/wp-admin/profile.php#application-passwords-section`;
+    let kept = book.received(key);
+    if (!kept) {
+      let pending = book.receivers.get(key);
+      let opened;
+      let replaced = false;
+      if (!pending) {
+        const client2 = new WpClient({ url, ...this.connection() });
+        const approvalUrl = await client2.passwordApprovalUrl().catch(() => void 0);
+        if (!approvalUrl) return { stored: false };
+        const version2 = await wordpressVersion(client2);
+        const direct = version2 !== void 0 && Number.parseInt(version2, 10) >= 7;
+        replaced = book.unfinished.has(key);
+        pending = await ApprovalReceiver.start({ site: url, approvalUrl, language: this.language, lifetimeMs: approvalLifetimeMs });
+        book.receivers.set(key, pending);
+        book.unfinished.add(key);
+        opened = this.args["open_browser"] !== false && openBrowser2 !== void 0 && await openBrowser2(direct ? pending.wordpressLink : pending.formLink);
+      }
+      const state = await pending.wait(Math.min(approvalWaitMs, CALL_BUDGET_MS - (Date.now() - this.started)));
+      if (state === "pending") {
+        const lines = [message("setup.awaiting", { site: key, minutes: Math.round(approvalLifetimeMs / 6e4) })];
+        if (replaced) lines.push(message("setup.replaced", { profile }));
+        return {
+          result: {
+            status: "awaiting-approval",
+            target: name,
+            ...opened !== void 0 && { browser_opened: opened },
+            approval_link: pending.wordpressLink,
+            form_link: pending.formLink,
+            summary: lines.map((line) => localize(line, this.language)).join("\n"),
+            next_step: message("next.setup-waiting")
+          }
+        };
+      }
+      book.receivers.delete(key);
+      if (state !== "received") {
+        const rejected = state === "rejected";
+        if (rejected) book.unfinished.delete(key);
+        return {
+          result: {
+            status: rejected ? "approval-rejected" : "approval-expired",
+            target: name,
+            summary: rejected ? message("setup.approval-rejected", { site: key }) : message("setup.approval-expired", { site: key, profile }),
+            next_step: message("next.setup-again")
+          }
+        };
+      }
+      const login = pending.take();
+      if (!login) return { stored: false };
+      kept = book.keep(key, login, approvalLifetimeMs);
     }
-    const state = await pending.wait(Math.min(approvalWaitMs, CALL_BUDGET_MS - (Date.now() - this.started)));
-    const links = { approval_link: pending.wordpressLink, form_link: pending.formLink };
-    if (state === "pending") {
-      return {
-        result: {
-          status: "awaiting-approval",
-          target: name,
-          ...opened !== void 0 && { browser_opened: opened },
-          ...links,
-          summary: message("setup.awaiting", { site: key }),
-          next_step: message("next.setup-waiting")
-        }
-      };
+    if (kept.checked) return { login: kept.login, stored: false };
+    const client = new WpClient({ url, credentials: new Credentials(kept.login.user, kept.login.password), ...this.connection() });
+    let me;
+    try {
+      me = await currentUser(client);
+    } catch (error2) {
+      if (!(error2 instanceof WpError)) throw error2;
+      if (error2.code === "unauthorized" || error2.code === "credentials-invalid") {
+        book.drop(key);
+        return { result: { status: "password-invalid", target: name, summary: message("setup.password-invalid", { site: key, reason: error2.text }), next_step: message("next.setup-again") } };
+      }
+      return { result: { status: "password-kept", target: name, summary: message("setup.password-kept", { site: key, reason: error2.text }), next_step: message("next.setup-continue") } };
     }
-    approvals.delete(key);
-    if (state !== "received") {
-      const rejected = state === "rejected";
-      return {
-        result: {
-          status: rejected ? "approval-rejected" : "approval-expired",
-          target: name,
-          summary: message(rejected ? "setup.approval-rejected" : "setup.approval-expired", { site: key }),
-          next_step: message("next.setup-again")
-        }
-      };
+    const refused = await this.refuse(name, key, client, me);
+    if (refused) {
+      book.drop(key);
+      if (refused["password_revoked"] === true) book.unfinished.delete(key);
+      return { result: refused };
     }
-    const login = pending.take();
-    if (!login) return {};
-    const refused = await this.refuseAdministrator(name, url, login);
-    return refused ? { result: refused } : { login };
+    const stored = await this.storeLogin(url, kept.login, notes);
+    if (stored) {
+      book.drop(key);
+      book.unfinished.delete(key);
+    } else {
+      kept.checked = true;
+    }
+    return { login: kept.login, stored };
   }
   /**
    * An approval in a browser signed in as an administrator gives the administrator's password. The tool does not
    * keep it: it revokes the password it was just given and asks for the account meant for the tool.
    */
-  async refuseAdministrator(name, url, login) {
-    const client = new WpClient({ url, credentials: new Credentials(login.user, login.password), ...this.connection() });
-    const me = await currentUser(client);
+  async refuse(name, site, client, me) {
     if (!(me.roles ?? []).includes("administrator") && me.capabilities?.["manage_options"] !== true) return void 0;
     let revoked = false;
     try {
@@ -26357,7 +26455,7 @@ var Run = class {
       target: name,
       user: me.slug,
       password_revoked: revoked,
-      summary: message(revoked ? "setup.admin-revoked" : "setup.admin-not-revoked", { user: me.slug, site: siteAddress(url) }),
+      summary: message(revoked ? "setup.admin-revoked" : "setup.admin-not-revoked", { user: me.slug, site }),
       next_step: message("next.setup-refused")
     };
   }
@@ -26394,8 +26492,7 @@ var Run = class {
     }
     if (url === void 0) throw new WorkflowError("arguments-invalid", message("forget.which"));
     const site = siteAddress(url);
-    this.context.approvals?.get(site)?.close();
-    this.context.approvals?.delete(site);
+    this.context.approvals?.forget(site);
     const { store } = this.context;
     if (!store) return { site, removed: false, summary: message("setup.store-none"), next_step: message("next.forget") };
     const removed = await store.delete(url);

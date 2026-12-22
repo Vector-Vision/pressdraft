@@ -41,8 +41,9 @@ import { isObject, validate } from '../profile/validate.js';
 import { fileInside } from '../workflow/files.js';
 import { detectFormat, redact } from './image.js';
 import type { Box, ImageFormat } from './image.js';
-import { ApprovalReceiver } from './approval.js';
+import { APPROVAL_LIFETIME_MS, ApprovalBook, ApprovalReceiver } from './approval.js';
 import type { BrowserOpener } from './browser.js';
+import type { CurrentUser } from '../wp/connection.js';
 import { itemName } from './secret-store.js';
 import type { SecretStore, StoredLogin } from './secret-store.js';
 import { settingsFor, withSettings } from './settings.js';
@@ -71,15 +72,21 @@ export interface ToolContext extends OpenTargetOptions {
   store?: SecretStore;
   /** Opens the default browser; without it the setup returns the links only. */
   openBrowser?: BrowserOpener;
-  /** Approvals of application passwords still waiting, by site; they outlive one call. */
-  approvals?: Map<string, ApprovalReceiver>;
+  /** Approvals of application passwords and passwords received but not stored yet, by site; they outlive one call. */
+  approvals?: ApprovalBook;
   /** How long one call of setup waits for the approval: 25 s by default, below the time limits of the clients. */
   approvalWaitMs?: number;
+  /** How long an approval stays open; 30 minutes by default. */
+  approvalLifetimeMs?: number;
+  /** After a new password was stored, the site is read in the same call only if no more than this has passed; 10 s by default. */
+  readSiteWithinMs?: number;
 }
 
 const APPROVAL_WAIT_MS = 25_000;
 /** A call of setup that waits for an approval ends this long after it started, whatever the site took before. */
 const CALL_BUDGET_MS = 40_000;
+/** After a new password was stored, the site is read in the same call only if this call has not taken longer. */
+const READ_SITE_WITHIN_MS = 10_000;
 
 export interface ToolAnswer {
   ok: boolean;
@@ -255,7 +262,7 @@ export class ToolRunner {
   private readonly context: ToolContext;
 
   constructor(context: ToolContext) {
-    this.context = { approvals: new Map(), ...context };
+    this.context = { approvals: new ApprovalBook(), ...context };
   }
 
   run(name: string, args: unknown): Promise<ToolAnswer> {
@@ -363,7 +370,10 @@ class Run {
     const variables = context.env ?? process.env;
     if (variables[user]?.trim() || variables[password]?.trim()) return context; // a half login gets its own message
     // A store that fails counts as empty here; the setup reports the failure when it stores a password.
-    const login = await store.read(site.url).catch(() => undefined);
+    const stored = await store.read(site.url).catch(() => undefined);
+    // A password checked in this process that the store could not keep is used from memory.
+    const kept = this.context.approvals?.received(siteAddress(site.url));
+    const login = stored ?? (kept?.checked ? kept.login : undefined);
     return login ? withLogin(context, name, site.url, login) : context;
   }
 
@@ -393,101 +403,163 @@ class Run {
     const isTest = this.args['test'] === true || (this.args['test'] === undefined && known?.test === true);
     const url = this.text('url') ?? known?.url ?? this.context.env?.[site]?.trim() ?? (isTest ? test.site : main.site);
     let context = await this.contextFor(name, url === undefined ? undefined : { url, test: isTest || (this.args['test'] === undefined && isLocal(url)) });
-    let received: StoredLogin | undefined;
+    // Lines about a password from an approval; they come after what the setup says.
+    const notes: string[] = [];
+    let fresh: { stored: boolean } | undefined;
     if (url !== undefined && isTargetName(name) && !this.hasLogin(context, name)) {
-      const approval = await this.approval(name, url);
+      const approval = await this.approval(name, url, notes);
       if ('result' in approval) return approval.result;
-      received = approval.login;
-      if (received) context = withLogin(context, name, url, received);
+      if (approval.login) {
+        context = withLogin(context, name, url, approval.login);
+        fresh = { stored: approval.stored };
+        // Clients give a call about a minute: the site is read in the next call if this one took long already.
+        const { readSiteWithinMs = READ_SITE_WITHIN_MS } = this.context;
+        if (Date.now() - this.started > readSiteWithinMs) return this.passwordOnly(name, fresh.stored, notes, message('setup.site-later'));
+      }
     }
     const answers = Object.fromEntries(Object.entries(this.args).filter(([, value]) => value !== ''));
     delete answers['open_browser'];
     const said: string[] = [];
-    const result = await setUp({
-      ...context,
-      folder: this.context.project,
-      answers: { ...answers, ...(url && { url }) },
-      acceptDefaults: true,
-      credentialsHelp: () => message('mcp.credentials', { target: name, url: url ?? '', ...variables, site }),
-      dialog: { tell: (line) => said.push(line), ask: () => Promise.resolve(undefined) },
-    });
-    const draft = result.status === 'done' ? result.testDraft : undefined;
-    let stored: boolean | undefined;
-    if (received && url !== undefined) {
-      stored = await this.storeLogin(url, received, said);
+    let result: Awaited<ReturnType<typeof setUp>>;
+    try {
+      result = await setUp({
+        ...context,
+        folder: this.context.project,
+        answers: { ...answers, ...(url && { url }) },
+        acceptDefaults: true,
+        credentialsHelp: () => message('mcp.credentials', { target: name, url: url ?? '', ...variables, site }),
+        dialog: { tell: (line) => said.push(line), ask: () => Promise.resolve(undefined) },
+      });
+    } catch (error) {
+      // The password is checked and kept; a slow or failing site must not make the user approve again.
+      if (fresh && error instanceof WpError) {
+        return this.passwordOnly(name, fresh.stored, notes, message('setup.site-unfinished', { reason: error.text }));
+      }
+      throw error;
     }
+    const draft = result.status === 'done' ? result.testDraft : undefined;
     return {
       status: result.status,
       target: name,
-      ...(stored !== undefined && { password_stored: stored }),
+      ...(fresh && { password_stored: fresh.stored }),
       ...(draft && { test_draft: { id: draft.id, status: draft.status, link: draft.link } }),
-      summary: said.join('\n'),
+      summary: [...said, ...notes].join('\n'),
       next_step: message(result.status === 'credentials-missing' ? 'next.setup-credentials' : 'next.setup-done'),
+    };
+  }
+
+  /** The password is checked (and stored, if the store worked); the site is read in the next call. */
+  private passwordOnly(name: string, stored: boolean, notes: string[], why: Message): Result {
+    return {
+      status: stored ? 'password-stored' : 'password-checked',
+      target: name,
+      password_stored: stored,
+      summary: [...notes, localize(why, this.language)].join('\n'),
+      next_step: message('next.setup-continue'),
     };
   }
 
   /**
    * Gets an application password by an approval in WordPress: starts the receiver on 127.0.0.1 and opens the browser
-   * the first time, then waits a while. Returns the login, a result for the user (waiting, rejected, refused), or
-   * nothing, when the site offers no approval; the setup then explains what to do.
+   * the first time, then waits a while. A received password is kept in memory until its account is checked: a slow
+   * answer of the site must not lose it. Then it is stored, before the site is read. Returns the login, a result for
+   * the user (waiting, kept, refused, rejected), or nothing when the site offers no approval; the setup then explains
+   * what to do.
    */
-  private async approval(name: string, url: string): Promise<{ result: Result } | { login?: StoredLogin }> {
-    const { approvals, approvalWaitMs = APPROVAL_WAIT_MS, openBrowser, store } = this.context;
-    if (!approvals || !store) return {}; // without a store the password would be lost after this call
+  private async approval(name: string, url: string, notes: string[]): Promise<{ result: Result } | { login?: StoredLogin; stored: boolean }> {
+    const { approvals: book, approvalWaitMs = APPROVAL_WAIT_MS, approvalLifetimeMs = APPROVAL_LIFETIME_MS, openBrowser, store } = this.context;
+    if (!book || !store) return { stored: false }; // without a store the password would be lost after this call
     const key = siteAddress(url);
-    let pending = approvals.get(key);
-    let opened: boolean | undefined;
-    if (!pending) {
-      const client = new WpClient({ url, ...this.connection() });
-      const approvalUrl = await client.passwordApprovalUrl().catch(() => undefined);
-      if (!approvalUrl) return {};
-      // WordPress 7.0 and later send the password back to 127.0.0.1 by themselves; older ones need the form.
-      const version = await wordpressVersion(client);
-      const direct = version !== undefined && Number.parseInt(version, 10) >= 7;
-      pending = await ApprovalReceiver.start({ site: url, approvalUrl, language: this.language });
-      approvals.set(key, pending);
-      opened = this.args['open_browser'] !== false && openBrowser !== undefined && (await openBrowser(direct ? pending.wordpressLink : pending.formLink));
+    const profile = `${key}/wp-admin/profile.php#application-passwords-section`;
+    let kept = book.received(key);
+    if (!kept) {
+      let pending = book.receivers.get(key);
+      let opened: boolean | undefined;
+      let replaced = false;
+      if (!pending) {
+        const client = new WpClient({ url, ...this.connection() });
+        const approvalUrl = await client.passwordApprovalUrl().catch(() => undefined);
+        if (!approvalUrl) return { stored: false };
+        // WordPress 7.0 and later send the password back to 127.0.0.1 by themselves; older ones need the form.
+        const version = await wordpressVersion(client);
+        const direct = version !== undefined && Number.parseInt(version, 10) >= 7;
+        replaced = book.unfinished.has(key);
+        pending = await ApprovalReceiver.start({ site: url, approvalUrl, language: this.language, lifetimeMs: approvalLifetimeMs });
+        book.receivers.set(key, pending);
+        book.unfinished.add(key);
+        opened = this.args['open_browser'] !== false && openBrowser !== undefined && (await openBrowser(direct ? pending.wordpressLink : pending.formLink));
+      }
+      // Clients give a call about a minute (Codex: 60 s); a slow site leaves less time to wait.
+      const state = await pending.wait(Math.min(approvalWaitMs, CALL_BUDGET_MS - (Date.now() - this.started)));
+      if (state === 'pending') {
+        const lines = [message('setup.awaiting', { site: key, minutes: Math.round(approvalLifetimeMs / 60_000) })];
+        if (replaced) lines.push(message('setup.replaced', { profile }));
+        return {
+          result: {
+            status: 'awaiting-approval',
+            target: name,
+            ...(opened !== undefined && { browser_opened: opened }),
+            approval_link: pending.wordpressLink,
+            form_link: pending.formLink,
+            summary: lines.map((line) => localize(line, this.language)).join('\n'),
+            next_step: message('next.setup-waiting'),
+          },
+        };
+      }
+      book.receivers.delete(key);
+      if (state !== 'received') {
+        const rejected = state === 'rejected';
+        if (rejected) book.unfinished.delete(key); // WordPress made no password
+        return {
+          result: {
+            status: rejected ? 'approval-rejected' : 'approval-expired',
+            target: name,
+            summary: rejected ? message('setup.approval-rejected', { site: key }) : message('setup.approval-expired', { site: key, profile }),
+            next_step: message('next.setup-again'),
+          },
+        };
+      }
+      const login = pending.take();
+      if (!login) return { stored: false };
+      kept = book.keep(key, login, approvalLifetimeMs);
     }
-    // Clients give a call about a minute (Codex: 60 s); a slow site leaves less time to wait.
-    const state = await pending.wait(Math.min(approvalWaitMs, CALL_BUDGET_MS - (Date.now() - this.started)));
-    const links = { approval_link: pending.wordpressLink, form_link: pending.formLink };
-    if (state === 'pending') {
-      return {
-        result: {
-          status: 'awaiting-approval',
-          target: name,
-          ...(opened !== undefined && { browser_opened: opened }),
-          ...links,
-          summary: message('setup.awaiting', { site: key }),
-          next_step: message('next.setup-waiting'),
-        },
-      };
+    if (kept.checked) return { login: kept.login, stored: false };
+
+    const client = new WpClient({ url, credentials: new Credentials(kept.login.user, kept.login.password), ...this.connection() });
+    let me: CurrentUser;
+    try {
+      me = await currentUser(client);
+    } catch (error) {
+      if (!(error instanceof WpError)) throw error;
+      if (error.code === 'unauthorized' || error.code === 'credentials-invalid') {
+        book.drop(key);
+        return { result: { status: 'password-invalid', target: name, summary: message('setup.password-invalid', { site: key, reason: error.text }), next_step: message('next.setup-again') } };
+      }
+      // A timeout, the network, an error of the server: the password stays for the next call.
+      return { result: { status: 'password-kept', target: name, summary: message('setup.password-kept', { site: key, reason: error.text }), next_step: message('next.setup-continue') } };
     }
-    approvals.delete(key);
-    if (state !== 'received') {
-      const rejected = state === 'rejected';
-      return {
-        result: {
-          status: rejected ? 'approval-rejected' : 'approval-expired',
-          target: name,
-          summary: message(rejected ? 'setup.approval-rejected' : 'setup.approval-expired', { site: key }),
-          next_step: message('next.setup-again'),
-        },
-      };
+    const refused = await this.refuse(name, key, client, me);
+    if (refused) {
+      book.drop(key);
+      if (refused['password_revoked'] === true) book.unfinished.delete(key);
+      return { result: refused };
     }
-    const login = pending.take();
-    if (!login) return {};
-    const refused = await this.refuseAdministrator(name, url, login);
-    return refused ? { result: refused } : { login };
+    // Stored before the site is read: whatever happens next, the approval is not lost.
+    const stored = await this.storeLogin(url, kept.login, notes);
+    if (stored) {
+      book.drop(key);
+      book.unfinished.delete(key);
+    } else {
+      kept.checked = true;
+    }
+    return { login: kept.login, stored };
   }
 
   /**
    * An approval in a browser signed in as an administrator gives the administrator's password. The tool does not
    * keep it: it revokes the password it was just given and asks for the account meant for the tool.
    */
-  private async refuseAdministrator(name: string, url: string, login: StoredLogin): Promise<Result | undefined> {
-    const client = new WpClient({ url, credentials: new Credentials(login.user, login.password), ...this.connection() });
-    const me = await currentUser(client);
+  private async refuse(name: string, site: string, client: WpClient, me: CurrentUser): Promise<Result | undefined> {
     if (!(me.roles ?? []).includes('administrator') && me.capabilities?.['manage_options'] !== true) return undefined;
     let revoked = false;
     try {
@@ -504,7 +576,7 @@ class Run {
       target: name,
       user: me.slug,
       password_revoked: revoked,
-      summary: message(revoked ? 'setup.admin-revoked' : 'setup.admin-not-revoked', { user: me.slug, site: siteAddress(url) }),
+      summary: message(revoked ? 'setup.admin-revoked' : 'setup.admin-not-revoked', { user: me.slug, site }),
       next_step: message('next.setup-refused'),
     };
   }
@@ -544,8 +616,7 @@ class Run {
     }
     if (url === undefined) throw new WorkflowError('arguments-invalid', message('forget.which'));
     const site = siteAddress(url);
-    this.context.approvals?.get(site)?.close();
-    this.context.approvals?.delete(site);
+    this.context.approvals?.forget(site);
     const { store } = this.context;
     if (!store) return { site, removed: false, summary: message('setup.store-none'), next_step: message('next.forget') };
     const removed = await store.delete(url);

@@ -136,10 +136,11 @@ Say:
 
 1. If the browser is signed in to WordPress as somebody else, e.g. as the administrator, copy the address into a
    private window. The password is made for whoever is signed in.
-2. Sign in as the account from step 2 and click **Yes, I approve of this connection**.
-3. The page says *Done*. Go back to the conversation and say "Go on." The setup takes the password and stores it in
-   the password store of your system (Windows Credential Manager, the macOS keychain, the Secret Service on Linux),
-   only for this site. You never see or copy it.
+2. Sign in as the account from step 2 and click **Yes, I approve of this connection**. Signing in alone is not
+   enough. The approval stays open for 30 minutes.
+3. The page says that pressdraft received the password. Go back to the conversation and say "Go on." The setup checks
+   the account and stores the password in the password store of your system (Windows Credential Manager, the macOS
+   keychain, the Secret Service on Linux), only for this site. You never see or copy it.
 
 WordPress 7.0 and newer send the password back to pressdraft by themselves. With an older WordPress, the setup opens a
 page of pressdraft instead: approve on the page it links to, copy the password WordPress shows and paste it there.
@@ -283,6 +284,8 @@ Publish the post in WordPress. pressdraft never publishes.
 | Problem | What to do |
 |---|---|
 | Claude has no pressdraft tools, or says the plugin did not start | Is the address filled in (step 4)? Without it Claude Code does not start the tools; then start a new session. Ask Claude: "Is Node.js 22 or newer installed?" If not, install it (step 1). Check that the plugin is enabled (Settings → Plugins, or `/plugin` → Installed). After installing or changing the settings, start a new session. |
+| The setup says that the password was received but the site did not answer in time | Do not approve again. Say "Go on": the setup goes on with the same password. A slow site may need a few such steps. |
+| The setup says that an unused password "pressdraft" may be left in WordPress | An earlier approval did not end in a stored password. In WordPress, under Users → Profile → Application passwords, revoke the "pressdraft" password that is not used (the stored one shows a recent "Last used"). |
 | The setup waits for an approval, but no browser opened | Ask Claude for the approval link and open it yourself (in a private window if you are signed in as somebody else). |
 | The setup says that the site does not offer application passwords | A security plugin switched them off, or the site has no https. Ask the administrator of the site to allow them. |
 | The setup refused an administrator | Sign in as the account for the tool, e.g. in a private window, and run the setup again. |

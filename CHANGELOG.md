@@ -7,12 +7,19 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
 - **The password without copying:** without a password in the settings or the environment, `setup` opens the
   approval page of the site in the default browser and waits about half a minute; the call returns
   `awaiting-approval`, and the next call goes on. WordPress 7.0 and later send the password to a one-time receiver on
-  `127.0.0.1` (random port, random token, one password, 10 minutes); for older versions the receiver offers a form for
+  `127.0.0.1` (random port, random token, one password, 30 minutes); for older versions the receiver offers a form for
   a password copied by hand. An administrator account is refused, and the password it was given is revoked at once.
 - **The password store of the system:** the approved password is kept in Windows Credential Manager, the macOS keychain
   or the Secret Service on Linux, as the item `pressdraft:<address of the site>`, handed over through stdin and never
   as a command line argument. All tools read it from there. Order: plugin settings, environment variables, password
   store. `PRESSDRAFT_PASSWORD_STORE=off` switches the store off. This works without the settings form of an app.
+- **A slow site does not lose the approval:** the received password is kept in the memory of the server until the
+  account is checked, and stored right after the check, before the site is read. A timeout, a network error or an
+  error of the server ends the call with `password-kept` or `password-stored`, and the next call of `setup` goes on
+  without a new approval; a password WordPress does not accept is dropped (`password-invalid`). When the approval
+  took long, the site is read in the next call, so that a call stays within about a minute. The page in the browser
+  says that the password was received, not that it was stored, and a new approval warns that an unused password
+  "pressdraft" may be left in WordPress, with the link to revoke it.
 - **The tool `forget_password`** deletes the stored password of a site.
 - **Plugin settings:** the account and the application password of the main site are optional; only the address is
   required. Claude Code starts the MCP server of a plugin only when every required field is filled in (an empty

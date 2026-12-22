@@ -61,7 +61,23 @@ export class FakeWordPress {
   private nextId = 101;
   private clock = Date.UTC(2030, 0, 1);
 
-  readonly fetch = ((input: unknown, init: RequestInit) => Promise.resolve(this.answer(new URL(String(input)), init))) as typeof fetch;
+  /** Requests for which this returns true get no answer, until the client gives up (its timeout). */
+  hang: ((method: string, route: string) => boolean) | undefined;
+
+  readonly fetch = ((input: unknown, init: RequestInit) => {
+    const url = new URL(String(input));
+    if (this.hang?.(init.method ?? 'GET', url.searchParams.get('rest_route') ?? '')) {
+      return new Promise((_resolve, reject) => {
+        // The timer of AbortSignal.timeout does not keep Node running; in the server the MCP connection does.
+        const alive = setInterval(() => undefined, 1000);
+        init.signal?.addEventListener('abort', () => {
+          clearInterval(alive);
+          reject(init.signal?.reason as Error);
+        });
+      });
+    }
+    return Promise.resolve(this.answer(url, init));
+  }) as typeof fetch;
 
   readonly client = new WpClient({
     url: SITE,

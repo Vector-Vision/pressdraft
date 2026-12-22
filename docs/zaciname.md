@@ -136,9 +136,10 @@ Kdykoli pracujete na článcích, otevírejte Clauda v této složce.
 1. Je-li prohlížeč přihlášený do WordPressu jako někdo jiný, třeba jako administrátor, zkopírujte adresu do
    anonymního okna. Heslo vznikne tomu, kdo je přihlášený.
 2. Přihlaste se jako účet z kroku 2 a potvrďte schválení připojení (anglicky **Yes, I approve of this connection**).
-3. Stránka ukáže *Hotovo*. Vraťte se do konverzace a řekněte „Pokračuj.“ Nastavení heslo převezme a uloží do úložiště
-   hesel systému (Správce pověření Windows, Klíčenka macOS, Secret Service v Linuxu), jen pro tento web. Heslo nikdy
-   neuvidíte ani nekopírujete.
+   Samotné přihlášení nestačí. Schválení platí 30 minut.
+3. Stránka ukáže, že pressdraft heslo převzal. Vraťte se do konverzace a řekněte „Pokračuj.“ Nastavení ověří účet a
+   heslo uloží do úložiště hesel systému (Správce pověření Windows, Klíčenka macOS, Secret Service v Linuxu), jen pro
+   tento web. Heslo nikdy neuvidíte ani nekopírujete.
 
 WordPress 7.0 a novější pošle heslo pressdraftu sám. U staršího WordPressu otevře nastavení místo toho stránku
 pressdraftu: připojení schvalte na stránce, na kterou odkazuje, heslo, které WordPress ukáže, zkopírujte a vložte tam.
@@ -277,6 +278,8 @@ Příspěvek zveřejněte ve WordPressu. pressdraft nikdy nezveřejňuje.
 | Problém | Co dělat |
 |---|---|
 | Claude nemá nástroje pressdraftu nebo říká, že se plugin nespustil | Je vyplněná adresa (krok 4)? Bez ní Claude Code nástroje nespustí; pak začněte novou relaci. Zeptejte se Clauda: „Je nainstalovaný Node.js 22 nebo novější?“ Pokud ne, nainstalujte ho (krok 1). Ověřte, že je plugin zapnutý (Settings → Plugins, nebo `/plugin` → Installed). Po instalaci nebo změně nastavení začněte novou relaci. |
+| Nastavení říká, že heslo přišlo, ale web neodpověděl včas | Neschvalujte znovu. Řekněte „Pokračuj“: nastavení pokračuje se stejným heslem. Pomalý web může potřebovat několik takových kroků. |
+| Nastavení říká, že ve WordPressu mohlo zůstat nepoužité heslo „pressdraft“ | Dřívější schválení neskončilo uloženým heslem. Ve WordPressu v části Uživatelé → Profil → Hesla aplikací zrušte to heslo „pressdraft“, které se nepoužívá (uložené má nedávné „Naposledy použito“). |
 | Nastavení čeká na schválení, ale prohlížeč se neotevřel | Řekněte si Claudovi o odkaz na schválení a otevřete ho sami (v anonymním okně, jste-li přihlášení jako někdo jiný). |
 | Nastavení hlásí, že web hesla aplikací nenabízí | Vypnul je bezpečnostní plugin, nebo web nemá https. Požádejte správce webu, aby je povolil. |
 | Nastavení odmítlo administrátora | Přihlaste se jako účet pro nástroj, třeba v anonymním okně, a spusťte nastavení znovu. |

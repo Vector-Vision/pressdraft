@@ -15,6 +15,9 @@ Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a
    done, call `setup` again with the same arguments; it waits for the approval and goes on, and stores the password in
    the password store of the system. Status `account-refused`: an administrator was signed in; the password was
    revoked; repeat with the right account. `approval-rejected`, `approval-expired`: ask whether to try again.
+   `password-kept`, `password-stored`, `password-checked`: the password arrived, but the site was slow; tell the user not
+   to approve again and call `setup` again with the same arguments. `password-invalid`: WordPress did not accept it;
+   ask whether to try again. Pass on a warning about an unused password "pressdraft" left in WordPress.
    The role of the account is the user's choice: Editor sets the author of the settings automatically but may edit the
    posts of others; Author is safer, and the author is then set in WordPress. Never ask for the password in the
    conversation.
