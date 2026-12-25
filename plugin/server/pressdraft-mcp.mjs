@@ -2986,22 +2986,22 @@ var require_compile = __commonJS({
       }
     }
     exports.compileSchema = compileSchema;
-    function resolveRef(root, baseId, ref) {
+    function resolveRef(root2, baseId, ref) {
       var _a3;
       ref = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, ref);
-      const schOrFunc = root.refs[ref];
+      const schOrFunc = root2.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve.call(this, root, ref);
+      let _sch = resolve.call(this, root2, ref);
       if (_sch === void 0) {
-        const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
+        const schema = (_a3 = root2.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
         const { schemaId } = this.opts;
         if (schema)
-          _sch = new SchemaEnv({ schema, schemaId, root, baseId });
+          _sch = new SchemaEnv({ schema, schemaId, root: root2, baseId });
       }
       if (_sch === void 0)
         return;
-      return root.refs[ref] = inlineOrCompile.call(this, _sch);
+      return root2.refs[ref] = inlineOrCompile.call(this, _sch);
     }
     exports.resolveRef = resolveRef;
     function inlineOrCompile(sch) {
@@ -3019,23 +3019,23 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve(root, ref) {
+    function resolve(root2, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
-      return sch || this.schemas[ref] || resolveSchema.call(this, root, ref);
+      return sch || this.schemas[ref] || resolveSchema.call(this, root2, ref);
     }
-    function resolveSchema(root, ref) {
+    function resolveSchema(root2, ref) {
       const p = this.opts.uriResolver.parse(ref);
       const refPath = (0, resolve_1._getFullPath)(this.opts.uriResolver, p);
-      let baseId = (0, resolve_1.getFullPath)(this.opts.uriResolver, root.baseId, void 0);
-      if (Object.keys(root.schema).length > 0 && refPath === baseId) {
-        return getJsonPointer.call(this, p, root);
+      let baseId = (0, resolve_1.getFullPath)(this.opts.uriResolver, root2.baseId, void 0);
+      if (Object.keys(root2.schema).length > 0 && refPath === baseId) {
+        return getJsonPointer.call(this, p, root2);
       }
       const id2 = (0, resolve_1.normalizeId)(refPath);
       const schOrRef = this.refs[id2] || this.schemas[id2];
       if (typeof schOrRef == "string") {
-        const sch = resolveSchema.call(this, root, schOrRef);
+        const sch = resolveSchema.call(this, root2, schOrRef);
         if (typeof (sch === null || sch === void 0 ? void 0 : sch.schema) !== "object")
           return;
         return getJsonPointer.call(this, p, sch);
@@ -3050,7 +3050,7 @@ var require_compile = __commonJS({
         const schId = schema[schemaId];
         if (schId)
           baseId = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, schId);
-        return new SchemaEnv({ schema, schemaId, root, baseId });
+        return new SchemaEnv({ schema, schemaId, root: root2, baseId });
       }
       return getJsonPointer.call(this, p, schOrRef);
     }
@@ -3062,7 +3062,7 @@ var require_compile = __commonJS({
       "dependencies",
       "definitions"
     ]);
-    function getJsonPointer(parsedRef, { baseId, schema, root }) {
+    function getJsonPointer(parsedRef, { baseId, schema, root: root2 }) {
       var _a3;
       if (((_a3 = parsedRef.fragment) === null || _a3 === void 0 ? void 0 : _a3[0]) !== "/")
         return;
@@ -3081,10 +3081,10 @@ var require_compile = __commonJS({
       let env2;
       if (typeof schema != "boolean" && schema.$ref && !(0, util_1.schemaHasRulesButRef)(schema, this.RULES)) {
         const $ref = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, schema.$ref);
-        env2 = resolveSchema.call(this, root, $ref);
+        env2 = resolveSchema.call(this, root2, $ref);
       }
       const { schemaId } = this.opts;
-      env2 = env2 || new SchemaEnv({ schema, schemaId, root, baseId });
+      env2 = env2 || new SchemaEnv({ schema, schemaId, root: root2, baseId });
       if (env2.schema !== env2.root.schema)
         return env2;
       return void 0;
@@ -3270,8 +3270,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path13) {
-      let input2 = path13;
+    function removeDotSegments(path16) {
+      let input2 = path16;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3345,11 +3345,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path13) {
-      if (path13 === "" || path13[0] === "/") {
-        return removeDotSegments(path13);
+    function removeDotSegmentsRelative(path16) {
+      if (path16 === "" || path16[0] === "/") {
+        return removeDotSegments(path16);
       }
-      const segments = path13.split("/");
+      const segments = path16.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -3712,8 +3712,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path13 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path13 && path13 !== "/" ? path13 : void 0;
+        const path16 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path16 && path16 !== "/" ? path16 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -4579,8 +4579,8 @@ var require_core = __commonJS({
           keyRef = sch;
         if (sch === void 0) {
           const { schemaId } = this.opts;
-          const root = new compile_1.SchemaEnv({ schema: {}, schemaId });
-          sch = compile_1.resolveSchema.call(this, root, keyRef);
+          const root2 = new compile_1.SchemaEnv({ schema: {}, schemaId });
+          sch = compile_1.resolveSchema.call(this, root2, keyRef);
           if (!sch)
             return;
           this.refs[keyRef] = sch;
@@ -4941,20 +4941,20 @@ var require_ref = __commonJS({
       code(cxt) {
         const { gen, schema: $ref, it } = cxt;
         const { baseId, schemaEnv: env2, validateName, opts, self } = it;
-        const { root } = env2;
-        if (($ref === "#" || $ref === "#/") && baseId === root.baseId)
+        const { root: root2 } = env2;
+        if (($ref === "#" || $ref === "#/") && baseId === root2.baseId)
           return callRootRef();
-        const schOrEnv = compile_1.resolveRef.call(self, root, baseId, $ref);
+        const schOrEnv = compile_1.resolveRef.call(self, root2, baseId, $ref);
         if (schOrEnv === void 0)
           throw new ref_error_1.default(it.opts.uriResolver, baseId, $ref);
         if (schOrEnv instanceof compile_1.SchemaEnv)
           return callValidate(schOrEnv);
         return inlineRefSchema(schOrEnv);
         function callRootRef() {
-          if (env2 === root)
+          if (env2 === root2)
             return callRef(cxt, validateName, env2, env2.$async);
-          const rootName = gen.scopeValue("root", { ref: root });
-          return callRef(cxt, (0, codegen_1._)`${rootName}.validate`, root, root.$async);
+          const rootName = gen.scopeValue("root", { ref: root2 });
+          return callRef(cxt, (0, codegen_1._)`${rootName}.validate`, root2, root2.$async);
         }
         function callValidate(sch) {
           const v = getValidate(cxt, sch);
@@ -8846,9 +8846,9 @@ var require_decoder = __commonJS({
         return a < 0 ? 0 : a > 255 ? 255 : a;
       }
       constructor.prototype = {
-        load: function load(path13) {
+        load: function load(path16) {
           var xhr = new XMLHttpRequest();
-          xhr.open("GET", path13, true);
+          xhr.open("GET", path16, true);
           xhr.responseType = "arraybuffer";
           xhr.onload = (function() {
             var data = new Uint8Array(xhr.response || xhr.mozResponseArrayBuffer);
@@ -11503,7 +11503,9 @@ var require_png = __commonJS({
 });
 
 // src/mcp/main.ts
-import path12 from "node:path";
+import { existsSync as existsSync2 } from "node:fs";
+import path15 from "node:path";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
 import { parseArgs } from "node:util";
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
@@ -11746,10 +11748,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path13) {
-  if (!path13)
+function getElementAtPath(obj, path16) {
+  if (!path16)
     return obj;
-  return path13.reduce((acc, key) => acc?.[key], obj);
+  return path16.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -12089,11 +12091,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path13, issues) {
+function prefixIssues(path16, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path13);
+    iss.path.unshift(path16);
     return iss;
   });
 }
@@ -12551,16 +12553,16 @@ function flattenError(error2, mapper = (issue2) => issue2.message) {
 }
 function formatError(error2, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error3, path13 = []) => {
+  const processError = (error3, path16 = []) => {
     for (const issue2 of error3.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path13, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path16, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path13, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path16, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path13, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path16, ...issue2.path]);
       } else {
-        const fullpath = [...path13, ...issue2.path];
+        const fullpath = [...path16, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -15920,8 +15922,8 @@ function encodeJSONPointerSegment(segment) {
   return segment.replace(/~/g, "~0").replace(/\//g, "~1");
 }
 function extractDefs(ctx, schema) {
-  const root = ctx.seen.get(schema);
-  if (!root)
+  const root2 = ctx.seen.get(schema);
+  if (!root2)
     throw new Error("Unprocessed schema. This is a bug in Zod.");
   if (ctx.external && ctx.sharedDefsExtractedFor === ctx.external)
     return;
@@ -15950,7 +15952,7 @@ function extractDefs(ctx, schema) {
     }
     const uriPrefix = `#`;
     const defUriPrefix = `${uriPrefix}/${defsSegment}/`;
-    if (entry[1] === root && !entry[1].schema.id) {
+    if (entry[1] === root2 && !entry[1].schema.id) {
       return { ref: uriPrefix };
     }
     const defId = entry[1].schema.id ?? `__schema${ctx.counter++}`;
@@ -16121,8 +16123,8 @@ function foldIntersection(json) {
   assignProps(json, folded);
 }
 function finalize(ctx, schema) {
-  const root = ctx.seen.get(schema);
-  if (!root)
+  const root2 = ctx.seen.get(schema);
+  if (!root2)
     throw new Error("Unprocessed schema. This is a bug in Zod.");
   const flattenRef = (zodSchema) => {
     const seen = ctx.seen.get(zodSchema);
@@ -16233,7 +16235,7 @@ function finalize(ctx, schema) {
       throw new Error("Schema is missing an `id` property");
     result.$id = ctx.external.uri(id2);
   }
-  assignProps(result, root.defId ? root.schema : root.def ?? root.schema);
+  assignProps(result, root2.defId ? root2.schema : root2.def ?? root2.schema);
   const rootMetaId = ctx.metadataRegistry.get(schema)?.id;
   if (rootMetaId !== void 0 && result.id === rootMetaId)
     delete result.id;
@@ -19584,9 +19586,9 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 var openBrowser = (url) => {
   if (!/^https?:\/\//.test(url)) return Promise.resolve(false);
-  const root = process.env["SystemRoot"] ?? process.env["windir"];
-  if (process.platform === "win32" && !root) return Promise.resolve(false);
-  const [command, args] = process.platform === "win32" ? [path.win32.join(root ?? "", "explorer.exe"), [url]] : process.platform === "darwin" ? ["/usr/bin/open", [url]] : ["xdg-open", [url]];
+  const root2 = process.env["SystemRoot"] ?? process.env["windir"];
+  if (process.platform === "win32" && !root2) return Promise.resolve(false);
+  const [command, args] = process.platform === "win32" ? [path.win32.join(root2 ?? "", "explorer.exe"), [url]] : process.platform === "darwin" ? ["/usr/bin/open", [url]] : ["xdg-open", [url]];
   return new Promise((resolve) => {
     try {
       const child = spawn(command, args, { stdio: "ignore", detached: true, windowsHide: true });
@@ -19886,7 +19888,18 @@ var cs = {
   "articles.outside": "Složka {folder} z profilu je mimo projekt.",
   "mcp.arguments": "Chybné parametry nástroje {tool}:\n{problems}",
   "mcp.unknown-tool": "Nástroj {tool} neexistuje.",
-  "mcp.plugin-folder": "Složka projektu {folder} je složka pluginu. Spusťte Claude Code ve složce svého projektu.",
+  "mcp.profile-missing": "Projekt {folder} ještě není nastavený: nemá pressdraft.config.json. Nic se neudělalo.",
+  "mcp.credentials-other": "Chybí přihlašovací údaje k cíli „{target}“ ({url}). Nic se nezapsalo.\n  1. Ve WordPressu použijte účet, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autor se pak nastavuje ve WordPressu. Ne administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, třeba „pressdraft“, a přidejte ho. Přihlašovací heslo nefunguje.\n  3. V nastavení své aplikace nastavte serveru pressdraftu proměnné prostředí {user}, {password} a {site}.\n  4. Začněte novou konverzaci a spusťte nastavení znovu.",
+  "mcp.busy": "pressdraft ještě pracuje na {tool} (zatím {seconds} s). Mezitím se nic jiného neudělalo.",
+  "mcp.working": "pressdraft na {tool} ještě pracuje (zatím {seconds} s); web odpovídá pomalu. Práce pokračuje.",
+  "project.plugin": "je to složka pluginu.",
+  "project.home": "je to domovská složka uživatele.",
+  "project.drive-root": "je to kořen disku.",
+  "project.not-folder": "taková složka neexistuje.",
+  "project.not-absolute": "není to absolutní cesta.",
+  "project.mismatch": "Projekt je {folder}; tento server pracuje jen v této složce, ne v {given}. Nic se neudělalo.",
+  "project.invalid": "Složka {folder} nemůže být projekt: {reason} Nic se neudělalo.",
+  "project.unknown": "pressdraft nezná složku projektu: klient ji nepředal. Nic se neudělalo.",
   "mcp.credentials": "Chybí přihlašovací údaje k cíli „{target}“ ({url}). Nic se nezapsalo.\n  1. Ve WordPressu použijte účet, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autor se pak nastavuje ve WordPressu. Ne administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, třeba „pressdraft“, a přidejte ho. Přihlašovací heslo nefunguje.\n  3. Spusťte /plugin configure pressdraft@pressdraft. Pole hlavního webu patří k cíli s touto adresou; testovací pole k cíli na testovací adrese, nebo, když je prázdná, k testovacímu webu na tomto počítači. U jiného webu nastavte proměnné prostředí {user}, {password} a {site}.\n  4. Restartujte Claude Code a spusťte nastavení znovu.",
   "next.several": "Udělejte všechno z toho:\n{steps}",
   "next.error-edited": "Není to selhání: koncept byl upraven ve WordPressu a ta verze platí. Nic se nenahrálo. Rozdíly ukáže plan_upload; do článku je převezměte, jen když o to uživatel požádá.",
@@ -19913,7 +19926,6 @@ var cs = {
   "setup.password-kept": "Heslo ze schválení pro {site} přišlo, ale účet se zatím nepodařilo ověřit: {reason} pressdraft si ho drží do dalšího volání; neschvalujte znovu. Zatím se nic neuložilo.",
   "setup.password-invalid": "WordPress heslo ze schválení pro {site} nepřijal: {reason} Heslo se zahodilo, nic se neuložilo.",
   "setup.site-unfinished": "Web nedokončil odpověď: {reason} Heslo zůstává, neschvalujte znovu; web se načte při dalším volání nastavení.",
-  "setup.site-later": "Web se načte při dalším volání, aby se toto vešlo do časového limitu klienta. Zavolejte nastavení znovu; neschvalujte znovu.",
   "next.setup-continue": "Řekněte uživateli, že heslo přišlo a nic se znovu schvalovat nemusí. Zavolejte setup znovu se stejným target, hned nebo po chvíli; pokračuje odsud. Heslo nikdy nechtějte v konverzaci.",
   "next.setup-again": "Řekněte to uživateli. Chce-li to zkusit znovu, zavolejte setup znovu se stejným target.",
   "next.setup-refused": "Řekněte uživateli, že účet administrátora se nepoužívá a co se stalo s jeho heslem. Ať se přihlásí jako účet pro nástroj, třeba v anonymním okně, a pak znovu zavolejte setup se stejným target.",
@@ -19943,6 +19955,12 @@ var cs = {
   "next.error-site": "Heslo se neodeslalo. Zeptejte se uživatele, jestli je adresa v profilu správná. Web, ke kterému heslo patří, nastaví přes /plugin configure pressdraft@pressdraft a restartuje Claude Code. Ani jednu adresu neměňte sami.",
   "next.error-plan": "Nic se nezapsalo. Udělejte nový plán, ukažte ho uživateli a počkejte na nový souhlas.",
   "next.error-profile": "Projekt není nastavený. Nabídněte uživateli nástroj setup.",
+  "next.error-site-other": "Heslo se neodeslalo. Uložené heslo patří k adrese, pro kterou bylo schváleno. Zeptejte se uživatele, jestli je adresa v profilu správná; pokud se web přestěhoval, zavolejte setup s novou adresou (url), který požádá o nové schválení. Ani jednu adresu neměňte sami.",
+  "next.error-credentials-other": "Zavolejte setup s tímto cílem a adresou webu (url): požádá o heslo schválením ve WordPressu a uloží ho. Pokud nastavení řekne, proč to nejde, řekněte to uživateli. Heslo nikdy nechtějte v konverzaci.",
+  "next.error-project": "Řekněte uživateli, která složka byla odmítnuta a proč. Zavolejte nástroj znovu s project nastaveným na složku projektu uživatele, pokud ji znáte; jinak se na ni zeptejte.",
+  "next.error-project-unknown": "Zavolejte nástroj znovu s project nastaveným na absolutní cestu ke složce, ve které konverzace pracuje. Uživatele se ptejte, jen pokud tu složku neznáte.",
+  "next.busy": "Zavolejte {tool} znovu s argumenty, které měl, a získejte jeho výsledek; pak zavolejte znovu {asked}.",
+  "next.working": "Řekněte uživateli pár slovy, že web je pomalý a práce pokračuje. Zavolejte {tool} znovu se stejnými argumenty; počká na práci a vrátí její výsledek. Mezitím nic jiného nespouštějte a nikdy ho nevolejte s jinými argumenty, abyste ho popohnali.",
   "next.error-profile-invalid": "Řekněte uživateli, co je v profilu špatně. Opravte to, jen když souhlasí; chyba je popsaná výše.",
   "next.error-tag": "Použijte existující štítek, nebo požádejte uživatele, aby ho založil ve WordPressu.",
   "next.error-unknown": "Není jisté, jestli WordPress požadavek provedl. Než to zkusíte znovu, udělejte nový plán.",
@@ -20260,7 +20278,18 @@ var en = {
   // --- MCP server: texts for the agent and the user ---
   "mcp.arguments": "Wrong arguments of {tool}:\n{problems}",
   "mcp.unknown-tool": "There is no tool {tool}.",
-  "mcp.plugin-folder": "The project folder {folder} is the folder of the plugin. Start Claude Code in the folder of your project.",
+  "mcp.profile-missing": "The project {folder} is not set up yet: it has no pressdraft.config.json. Nothing was done.",
+  "mcp.credentials-other": 'The credentials of the target "{target}" ({url}) are missing. Nothing was written.\n  1. In WordPress, use the account that will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then the author is set in WordPress. Not an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it. The login password does not work.\n  3. Set the environment variables {user}, {password} and {site} for the server of pressdraft in the settings of your app.\n  4. Start a new conversation and run the setup again.',
+  "mcp.busy": "pressdraft is still working on {tool} ({seconds} s so far). Nothing else was done meanwhile.",
+  "mcp.working": "pressdraft is still working on {tool} ({seconds} s so far); the site answers slowly. The work goes on.",
+  "project.plugin": "it is the folder of the plugin.",
+  "project.home": "it is the home folder of the user.",
+  "project.drive-root": "it is the root of a drive.",
+  "project.not-folder": "there is no such folder.",
+  "project.not-absolute": "it is not an absolute path.",
+  "project.mismatch": "The project is {folder}; this server works in that folder only, not in {given}. Nothing was done.",
+  "project.invalid": "The folder {folder} cannot be the project: {reason} Nothing was done.",
+  "project.unknown": "pressdraft does not know the folder of the project: the client did not name it. Nothing was done.",
   "mcp.credentials": 'The credentials of the target "{target}" ({url}) are missing. Nothing was written.\n  1. In WordPress, use the account that will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then the author is set in WordPress. Not an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it. The login password does not work.\n  3. Run /plugin configure pressdraft@pressdraft. The fields of the main site belong to the target with that address; the test fields to the target at the test address, or, with that empty, to a test site on this computer. For any other site, set the environment variables {user}, {password} and {site}.\n  4. Restart Claude Code and run the setup again.',
   "next.several": "Do all of this:\n{steps}",
   "next.error-edited": "This is not a failure: the draft was edited in WordPress and that version counts. Nothing was uploaded. Call plan_upload to see the differences; take them into the article only when the user asks for it.",
@@ -20287,7 +20316,6 @@ var en = {
   "setup.password-kept": "The password from the approval for {site} was received, but the account could not be checked yet: {reason} It is kept by pressdraft until the next call; do not approve again. Nothing was stored yet.",
   "setup.password-invalid": "WordPress did not accept the password from the approval for {site}: {reason} It was dropped; nothing was stored.",
   "setup.site-unfinished": "The site did not finish answering: {reason} The password is kept, so do not approve again; call the setup again to read the site.",
-  "setup.site-later": "The site is read in the next call, so that this one stays within the time limit of the client. Call the setup again; do not approve again.",
   "next.setup-continue": "Tell the user that the password was received and that nothing needs to be approved again. Call setup again with the same target, now or after a short wait; it goes on from here. Never ask for the password in the conversation.",
   "next.setup-again": "Tell the user. If they want to try again, call setup again with the same target.",
   "next.setup-refused": "Tell the user that an administrator account is not used and what happened to its password. They should sign in as the account for the tool, e.g. in a private window, then call setup again with the same target.",
@@ -20317,6 +20345,12 @@ var en = {
   "next.error-site": "The password was not sent. Ask the user whether the address in the profile is right. They set the site of the password with /plugin configure pressdraft@pressdraft and restart Claude Code. Do not change either address on your own.",
   "next.error-plan": "Nothing was written. Make a new plan, show it to the user and wait for a new approval.",
   "next.error-profile": "The project is not set up. Offer the user the tool setup.",
+  "next.error-site-other": "The password was not sent. A stored password belongs to the address it was approved for. Ask the user whether the address in the profile is right; if the site moved, call setup with the new address (url), which asks for a new approval. Do not change either address on your own.",
+  "next.error-credentials-other": "Call setup with this target and the address of the site (url): it asks for the password by an approval in WordPress and stores it. If the setup says why that is not possible, tell the user. Never ask for the password in the conversation.",
+  "next.error-project": "Tell the user which folder was refused and why. Call the tool again with project set to the folder of the user's project, if you know it; otherwise ask the user for it.",
+  "next.error-project-unknown": "Call the tool again with project set to the absolute path of the folder the conversation works in. Ask the user only if you do not know that folder.",
+  "next.busy": "Call {tool} again with the arguments it had, to get its result; then call {asked} again.",
+  "next.working": "Tell the user in a few words that the site is slow and the work goes on. Call {tool} again with the same arguments; it waits for the work and gives its result. Do not start anything else in between, and never call it with other arguments to hurry it.",
   "next.error-profile-invalid": "Tell the user what is wrong with the profile. Correct it only when they agree; the problem is named above.",
   "next.error-tag": "Use an existing tag, or ask the user to create the tag in WordPress.",
   "next.error-unknown": "It is not certain whether WordPress carried out the request. Make a new plan before you try again.",
@@ -20482,8 +20516,8 @@ var runCommand = (command, args, stdin) => new Promise((resolve, reject) => {
 });
 function systemStore(platform = process.platform, run2 = runCommand, env2 = process.env) {
   if (platform === "win32") {
-    const root = env2["SystemRoot"] ?? env2["windir"];
-    return root ? new WindowsStore(run2, path2.win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")) : void 0;
+    const root2 = env2["SystemRoot"] ?? env2["windir"];
+    return root2 ? new WindowsStore(run2, path2.win32.join(root2, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")) : void 0;
   }
   if (platform === "darwin") return new MacStore(run2);
   if (platform === "linux") return new LinuxStore(run2);
@@ -22468,10 +22502,104 @@ var Server = class extends Protocol {
   }
 };
 
-// src/mcp/tools.ts
-import { mkdir as mkdir3, readFile as readFile8, stat as stat5, writeFile as writeFile4 } from "node:fs/promises";
-import path11 from "node:path";
+// src/mcp/project.ts
+import { realpath, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import path3 from "node:path";
 import { fileURLToPath } from "node:url";
+
+// src/workflow/errors.ts
+var WorkflowError = class extends LocalizedError {
+  constructor(code, text2) {
+    super(text2);
+    this.code = code;
+  }
+  code;
+  name = "WorkflowError";
+};
+
+// src/mcp/project.ts
+async function chooseProject(hints) {
+  const check = (folder, source) => checkProject(folder, source, hints);
+  if (hints.server !== void 0) {
+    const fixed2 = await check(hints.server, "server");
+    if (hints.argument !== void 0) {
+      const given = await check(hints.argument, "argument").catch(() => void 0);
+      if (given?.folder !== fixed2.folder) {
+        throw new WorkflowError("project-mismatch", message("project.mismatch", { given: hints.argument, folder: fixed2.folder }));
+      }
+    }
+    return fixed2;
+  }
+  if (hints.argument !== void 0) return check(hints.argument, "argument");
+  if (hints.client !== void 0) return check(hints.client, "client");
+  const roots = await hints.roots?.().catch(() => []) ?? [];
+  if (roots.length === 1 && roots[0] !== void 0) {
+    const root2 = await check(roots[0], "roots").catch(() => void 0);
+    if (root2) return root2;
+  }
+  if (hints.folder !== void 0) {
+    const started = await check(hints.folder, "folder").catch(() => void 0);
+    if (started) return started;
+  }
+  throw new WorkflowError("project-unknown", message("project.unknown"));
+}
+async function checkProject(given, source, hints) {
+  const refuse = (folder2, reason) => {
+    throw new WorkflowError("project-invalid", message("project.invalid", { folder: folder2, reason }));
+  };
+  if (!path3.isAbsolute(given)) refuse(given, message("project.not-absolute"));
+  const folder = await realpath(path3.resolve(given)).catch(() => void 0);
+  const isFolder = folder !== void 0 && await stat(folder).then((info) => info.isDirectory(), () => false);
+  if (folder === void 0 || !isFolder) return refuse(given, message("project.not-folder"));
+  if (path3.parse(folder).root === folder) refuse(folder, message("project.drive-root"));
+  const home = await realpath(hints.home ?? homedir()).catch(() => hints.home ?? homedir());
+  if (same(folder, home)) refuse(folder, message("project.home"));
+  for (const plugin2 of hints.plugin ?? []) {
+    if (plugin2 === void 0) continue;
+    const root2 = await realpath(plugin2).catch(() => path3.resolve(plugin2));
+    if (inside(folder, root2)) refuse(folder, message("project.plugin"));
+  }
+  return { folder, source };
+}
+function clientFolder(meta2) {
+  if (!isRecord(meta2)) return void 0;
+  for (const key of ["codex/sandbox-state-meta", "codex/sandbox-state"]) {
+    const state = meta2[key];
+    const cwd = isRecord(state) ? state["sandboxCwd"] : void 0;
+    if (typeof cwd !== "string" || cwd === "") continue;
+    try {
+      return cwd.startsWith("file:") ? fileURLToPath(cwd) : cwd;
+    } catch {
+      return void 0;
+    }
+  }
+  return void 0;
+}
+function rootFolders(roots) {
+  return roots.flatMap(({ uri }) => {
+    try {
+      return uri.startsWith("file:") ? [fileURLToPath(uri)] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+function same(a, b) {
+  return path3.relative(a, b) === "";
+}
+function inside(folder, root2) {
+  const relative = path3.relative(root2, folder);
+  return relative === "" || !relative.startsWith("..") && !path3.isAbsolute(relative);
+}
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// src/mcp/tools.ts
+import { mkdir as mkdir3, readFile as readFile8, stat as stat6, writeFile as writeFile4 } from "node:fs/promises";
+import path14 from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/block-support.ts
 var USED_BLOCKS = [
@@ -22853,9 +22981,9 @@ var DocumentConverter = class _DocumentConverter {
     this.add(headingBlock(level + this.context.headingShift, text2));
     this.index++;
   }
-  image(alt, path13, caption) {
-    const item = this.context.findMedia({ path: path13, alt, caption: caption ?? "" });
-    if (!item) this.fail("image-not-uploaded", message("convert.image-not-uploaded", { path: path13 }));
+  image(alt, path16, caption) {
+    const item = this.context.findMedia({ path: path16, alt, caption: caption ?? "" });
+    if (!item) this.fail("image-not-uploaded", message("convert.image-not-uploaded", { path: path16 }));
     this.add(imageBlock(item, alt, caption));
     this.index++;
   }
@@ -22925,8 +23053,8 @@ var DocumentConverter = class _DocumentConverter {
   }
 };
 function convert(markdown, media = {}, options = {}) {
-  const anyCase = new Map(Object.entries(media).map(([path13, item]) => [path13.toLowerCase(), item]));
-  const findMedia2 = ({ path: path13 }) => Object.hasOwn(media, path13) ? media[path13] : anyCase.get(path13.toLowerCase());
+  const anyCase = new Map(Object.entries(media).map(([path16, item]) => [path16.toLowerCase(), item]));
+  const findMedia2 = ({ path: path16 }) => Object.hasOwn(media, path16) ? media[path16] : anyCase.get(path16.toLowerCase());
   return run(markdown, findMedia2, options);
 }
 function scanImages(markdown, options = {}) {
@@ -22954,8 +23082,8 @@ function isAnimatedWebp(bytes) {
 }
 
 // src/profile/profile.ts
-import { mkdir, readFile as readFile2, rename, stat, writeFile } from "node:fs/promises";
-import path5 from "node:path";
+import { mkdir, readFile as readFile2, rename, stat as stat2, writeFile } from "node:fs/promises";
+import path6 from "node:path";
 
 // src/wp/block-types.ts
 var UNREADABLE = /* @__PURE__ */ new Set(["unauthorized", "forbidden", "not-found", "http", "response-invalid"]);
@@ -23066,10 +23194,10 @@ var WpClient = class {
     const url = this.#routeUrl(await this.restPath(), "/", { _fields: "authentication" });
     const response = await this.#send(message("wp.rest-detection"), "GET", url, {}, void 0);
     const data = this.#parse("GET /", response);
-    const authentication = isRecord(data) ? data["authentication"] : void 0;
-    const passwords = isRecord(authentication) ? authentication["application-passwords"] : void 0;
-    const endpoints = isRecord(passwords) ? passwords["endpoints"] : void 0;
-    const approval = isRecord(endpoints) ? endpoints["authorization"] : void 0;
+    const authentication = isRecord2(data) ? data["authentication"] : void 0;
+    const passwords = isRecord2(authentication) ? authentication["application-passwords"] : void 0;
+    const endpoints = isRecord2(passwords) ? passwords["endpoints"] : void 0;
+    const approval = isRecord2(endpoints) ? endpoints["authorization"] : void 0;
     if (typeof approval !== "string") return null;
     try {
       const found = new URL(approval);
@@ -23110,9 +23238,9 @@ var WpClient = class {
     for (const [name, value] of Object.entries(query)) {
       if (value !== void 0) parameters.set(name, Array.isArray(value) ? value.join(",") : String(value));
     }
-    const path13 = restPath === "/wp-json/" ? `/wp-json${route}` : "/";
+    const path16 = restPath === "/wp-json/" ? `/wp-json${route}` : "/";
     const search = parameters.toString();
-    return `${this.url}${path13}${search ? `?${search}` : ""}`;
+    return `${this.url}${path16}${search ? `?${search}` : ""}`;
   }
   async #send(label, method, url, headers, body, timeoutMs = this.#timeoutMs) {
     const signal = AbortSignal.timeout(timeoutMs);
@@ -23209,7 +23337,7 @@ function isRestIndex(response) {
   if (response.status === 200) {
     try {
       const data = JSON.parse(response.text);
-      const namespaces = isRecord(data) ? data["namespaces"] : void 0;
+      const namespaces = isRecord2(data) ? data["namespaces"] : void 0;
       return Array.isArray(namespaces) && namespaces.includes("wp/v2");
     } catch {
       return false;
@@ -23220,14 +23348,14 @@ function isRestIndex(response) {
 function restError(text2) {
   try {
     const data = JSON.parse(text2);
-    if (isRecord(data) && typeof data["code"] === "string" && typeof data["message"] === "string") {
+    if (isRecord2(data) && typeof data["code"] === "string" && typeof data["message"] === "string") {
       return { code: data["code"], message: data["message"] };
     }
   } catch {
   }
   return void 0;
 }
-function isRecord(value) {
+function isRecord2(value) {
   return typeof value === "object" && value !== null;
 }
 function plainText(html) {
@@ -23244,7 +23372,7 @@ function redirectTarget(location, base) {
 }
 function networkReason(error2) {
   const cause = error2 instanceof Error ? error2.cause : void 0;
-  if (isRecord(cause) && typeof cause["code"] === "string") return cause["code"];
+  if (isRecord2(cause) && typeof cause["code"] === "string") return cause["code"];
   return error2 instanceof Error ? error2.message : "unknown reason";
 }
 
@@ -23276,31 +23404,21 @@ async function listAuthors(client) {
 
 // src/workflow/anonymization.ts
 import { readdir, readFile } from "node:fs/promises";
-import path4 from "node:path";
-
-// src/workflow/errors.ts
-var WorkflowError = class extends LocalizedError {
-  constructor(code, text2) {
-    super(text2);
-    this.code = code;
-  }
-  code;
-  name = "WorkflowError";
-};
+import path5 from "node:path";
 
 // src/workflow/files.ts
-import { realpath } from "node:fs/promises";
-import path3 from "node:path";
+import { realpath as realpath2 } from "node:fs/promises";
+import path4 from "node:path";
 function missingFile(error2) {
   const code = error2.code;
   if (code !== "ENOENT" && code !== "ENOTDIR") throw error2;
   return void 0;
 }
 async function fileInside(folder, file) {
-  const target2 = await realpath(path3.join(folder, file)).catch(missingFile);
+  const target2 = await realpath2(path4.join(folder, file)).catch(missingFile);
   if (target2 === void 0) return "missing";
-  const relative = path3.relative(await realpath(folder), target2);
-  return relative.startsWith("..") || path3.isAbsolute(relative) ? "outside" : { path: target2 };
+  const relative = path4.relative(await realpath2(folder), target2);
+  return relative.startsWith("..") || path4.isAbsolute(relative) ? "outside" : { path: target2 };
 }
 
 // src/workflow/anonymization.ts
@@ -23410,12 +23528,12 @@ function isException(value, exceptions) {
 async function scanScripts(folder, rules) {
   const findings = [];
   for (const name of SCRIPT_FOLDERS) {
-    const entries = await readdir(path4.join(folder, name), { recursive: true, withFileTypes: true }).catch(missingFile) ?? [];
+    const entries = await readdir(path5.join(folder, name), { recursive: true, withFileTypes: true }).catch(missingFile) ?? [];
     for (const entry of entries) {
       if (!entry.isFile()) continue;
-      const file = path4.join(entry.parentPath, entry.name);
+      const file = path5.join(entry.parentPath, entry.name);
       const content = decodeText(await readFile(file));
-      if (content !== void 0) findings.push(...scanText(content, rules, path4.relative(folder, file).replaceAll("\\", "/")));
+      if (content !== void 0) findings.push(...scanText(content, rules, path5.relative(folder, file).replaceAll("\\", "/")));
     }
   }
   return findings;
@@ -23428,8 +23546,8 @@ function decodeText(data) {
 // src/profile/validate.ts
 var PASSWORD_NAME = /pass|pwd|secret|token|credential|heslo/i;
 var PASSWORD_VALUE = /^(?=.*\d)(?:[A-Za-z0-9]{4} ){5}[A-Za-z0-9]{4}$/;
-function validate2(value, schema, path13 = "") {
-  const at = path13 || "/";
+function validate2(value, schema, path16 = "") {
+  const at = path16 || "/";
   if (typeof value === "string" && PASSWORD_VALUE.test(value)) return [message("profile.password", { path: at })];
   if (!hasType(value, schema.type)) return [message("profile.type", { path: at, expected: schema.type })];
   if (typeof value === "string") {
@@ -23441,17 +23559,17 @@ function validate2(value, schema, path13 = "") {
   }
   if (Array.isArray(value)) {
     const { items } = schema;
-    return items ? value.flatMap((item, index) => validate2(item, items, `${path13}[${index}]`)) : [];
+    return items ? value.flatMap((item, index) => validate2(item, items, `${path16}[${index}]`)) : [];
   }
-  return isObject2(value) ? validateObject(value, schema, path13) : [];
+  return isObject2(value) ? validateObject(value, schema, path16) : [];
 }
-function validateObject(object4, schema, path13) {
-  const child = (name) => path13 ? `${path13}.${name}` : name;
+function validateObject(object4, schema, path16) {
+  const child = (name) => path16 ? `${path16}.${name}` : name;
   const problems = [];
   for (const name of schema.required ?? []) {
     if (!Object.hasOwn(object4, name)) problems.push(message("profile.required", { path: child(name) }));
   }
-  if (Object.keys(object4).length < (schema.minProperties ?? 0)) problems.push(message("profile.form", { path: path13 || "/" }));
+  if (Object.keys(object4).length < (schema.minProperties ?? 0)) problems.push(message("profile.form", { path: path16 || "/" }));
   const patterns = Object.entries(schema.patternProperties ?? {});
   for (const [name, value] of Object.entries(object4)) {
     const properties = schema.properties ?? {};
@@ -23600,12 +23718,12 @@ var PROFILE_SCHEMA = {
 // src/profile/profile.ts
 var PROFILE_FILE = "pressdraft.config.json";
 async function loadProfile(location) {
-  const given = path5.resolve(location);
-  const isFolder = (await stat(given).catch(missingFile))?.isDirectory() ?? false;
-  const file = isFolder ? path5.join(given, PROFILE_FILE) : given;
+  const given = path6.resolve(location);
+  const isFolder = (await stat2(given).catch(missingFile))?.isDirectory() ?? false;
+  const file = isFolder ? path6.join(given, PROFILE_FILE) : given;
   const text2 = await readFile2(file, "utf8").catch(missingFile);
   if (text2 === void 0) {
-    throw new WorkflowError("profile-missing", message("profile.not-found", { file: path5.basename(file), folder: path5.dirname(file) }));
+    throw new WorkflowError("profile-missing", message("profile.not-found", { file: path6.basename(file), folder: path6.dirname(file) }));
   }
   let json;
   try {
@@ -23621,7 +23739,7 @@ async function loadProfile(location) {
 async function saveProfile({ file, profile, legacy }) {
   if (legacy) throw new WorkflowError("profile-invalid", message("profile.legacy-save", { file, profile: PROFILE_FILE }));
   assertProfile(profile, file);
-  await mkdir(path5.dirname(file), { recursive: true });
+  await mkdir(path6.dirname(file), { recursive: true });
   const temporary = `${file}.tmp`;
   await writeFile(temporary, `${JSON.stringify(profile, null, 2)}
 `, "utf8");
@@ -23663,7 +23781,7 @@ async function openTarget(loaded, name, options = {}) {
 }
 async function checkOptions({ file, profile }, name) {
   const [, site] = chooseTarget(profile, name);
-  const folder = path5.dirname(file);
+  const folder = path6.dirname(file);
   const { scriptLibrary, callouts: callouts2 } = profile;
   const anonymization2 = profile.anonymization && await readRules(folder, profile.anonymization);
   return {
@@ -23675,7 +23793,7 @@ async function checkOptions({ file, profile }, name) {
     },
     rules: {
       ...profile.checks,
-      ...scriptLibrary && { scriptLibrary: { ...scriptLibrary, folder: path5.resolve(folder, scriptLibrary.folder) } },
+      ...scriptLibrary && { scriptLibrary: { ...scriptLibrary, folder: path6.resolve(folder, scriptLibrary.folder) } },
       ...anonymization2 && { anonymization: anonymization2 }
     },
     ...site.cache && { known: site.cache }
@@ -23710,7 +23828,7 @@ function siteClient(name, site, { env: env2, requireSite = false, ...options }) 
   return new WpClient({ url: site.url, credentials, ...site.restPath && { restPath: site.restPath }, ...options });
 }
 async function readRules(folder, file) {
-  const text2 = await readFile2(path5.resolve(folder, file), "utf8").catch(missingFile);
+  const text2 = await readFile2(path6.resolve(folder, file), "utf8").catch(missingFile);
   let json;
   try {
     json = text2 === void 0 ? void 0 : JSON.parse(text2.replace(/^\uFEFF/, ""));
@@ -23723,8 +23841,8 @@ async function readRules(folder, file) {
 
 // src/setup/setup.ts
 import { existsSync } from "node:fs";
-import { appendFile, mkdir as mkdir2, readFile as readFile7, stat as stat4, writeFile as writeFile3 } from "node:fs/promises";
-import path10 from "node:path";
+import { appendFile, mkdir as mkdir2, readFile as readFile7, stat as stat5, writeFile as writeFile3 } from "node:fs/promises";
+import path12 from "node:path";
 
 // src/wp/connection.ts
 async function currentUser(client) {
@@ -23768,13 +23886,13 @@ async function wordpressVersion(client) {
 }
 
 // src/workflow/articles.ts
-import { readdir as readdir2, readFile as readFile6, stat as stat3 } from "node:fs/promises";
-import path9 from "node:path";
+import { readdir as readdir2, readFile as readFile6, stat as stat4 } from "node:fs/promises";
+import path10 from "node:path";
 
 // src/workflow/article.ts
 import { createHash as createHash2 } from "node:crypto";
 import { readFile as readFile4 } from "node:fs/promises";
-import path7 from "node:path";
+import path8 from "node:path";
 
 // src/wp/upload.ts
 var TYPES = {
@@ -24021,7 +24139,7 @@ function parseScalar(value) {
 
 // src/workflow/rules.ts
 import { readFile as readFile3 } from "node:fs/promises";
-import path6 from "node:path";
+import path7 from "node:path";
 var DEFAULT_TITLE_LENGTH = 70;
 var FENCE = /^```/;
 function findSection(body, title) {
@@ -24048,7 +24166,7 @@ function checkSections(body, sections = []) {
 }
 async function readOpenTasks(folder, checklist) {
   if (!checklist) return [];
-  const text2 = await readFile3(path6.join(folder, checklist), "utf8").catch(missingFile) ?? "";
+  const text2 = await readFile3(path7.join(folder, checklist), "utf8").catch(missingFile) ?? "";
   return [...text2.matchAll(/^[ \t]*[-*] \[ \][ \t]+(.+?)[ \t]*\r?$/gm)].map((match) => match[1] ?? "");
 }
 async function checkScript(body, library, value) {
@@ -24186,7 +24304,7 @@ function convertArticle(article2, media, options = {}) {
 async function readArticleFile(folder) {
   const found = [];
   for (const name of ARTICLE_FILES) {
-    const text2 = await readFile4(path7.join(folder, name), "utf8").catch(missingFile);
+    const text2 = await readFile4(path8.join(folder, name), "utf8").catch(missingFile);
     if (text2 !== void 0) found.push({ file: name, text: text2 });
   }
   if (found.length > 1) {
@@ -24201,7 +24319,7 @@ async function loadImage(folder, file) {
   const target2 = await fileInside(folder, file);
   if (target2 === "missing") return message("article.image-missing", { file });
   if (target2 === "outside") return message("article.image-outside", { file });
-  const filename = path7.basename(file);
+  const filename = path8.basename(file);
   try {
     mediaType(filename);
   } catch (error2) {
@@ -24214,17 +24332,17 @@ async function loadImage(folder, file) {
 }
 
 // src/workflow/state.ts
-import { readFile as readFile5, rename as rename2, stat as stat2, writeFile as writeFile2 } from "node:fs/promises";
-import path8 from "node:path";
+import { readFile as readFile5, rename as rename2, stat as stat3, writeFile as writeFile2 } from "node:fs/promises";
+import path9 from "node:path";
 var FORMATS = [
   { file: "pressdraft.json", article: "article.md", uploaded: "uploaded", wordpressEdit: "wordpress_edit" },
   { file: "publikace.json", article: "clanek.md", uploaded: "nahrano", wordpressEdit: "korektura" }
 ];
 var ArticleState = class _ArticleState {
-  constructor(folder, format, root, entry, media) {
+  constructor(folder, format, root2, entry, media) {
     this.folder = folder;
     this.format = format;
-    this.root = root;
+    this.root = root2;
     this.entry = entry;
     this.media = media;
   }
@@ -24237,7 +24355,7 @@ var ArticleState = class _ArticleState {
     if (!/^[A-Za-z0-9][\w-]*$/.test(target2)) throw new WorkflowError("state-invalid", message("state.target-invalid", { target: target2 }));
     const found = [];
     for (const format2 of FORMATS) {
-      const text2 = await readFile5(path8.join(folder, format2.file), "utf8").catch(missingFile);
+      const text2 = await readFile5(path9.join(folder, format2.file), "utf8").catch(missingFile);
       if (text2 !== void 0) found.push({ format: format2, text: text2 });
     }
     if (found.length > 1) {
@@ -24245,18 +24363,18 @@ var ArticleState = class _ArticleState {
       throw new WorkflowError("state-invalid", message("state.two-files", { files }));
     }
     let format = found[0]?.format ?? FORMATS[0];
-    if (!found[0] && await stat2(path8.join(folder, FORMATS[1].article)).catch(missingFile)) format = FORMATS[1];
+    if (!found[0] && await stat3(path9.join(folder, FORMATS[1].article)).catch(missingFile)) format = FORMATS[1];
     const invalid = (problem) => {
       throw new WorkflowError("state-invalid", message("state.damaged", { file: format.file, problem }));
     };
-    let root = {};
+    let root2 = {};
     try {
-      if (found[0]) root = JSON.parse(found[0].text.replace(/^\uFEFF/, ""));
+      if (found[0]) root2 = JSON.parse(found[0].text.replace(/^\uFEFF/, ""));
     } catch {
       invalid(message("state.not-json"));
     }
-    if (!isObject3(root)) return invalid(message("state.not-object"));
-    const entry = Object.hasOwn(root, target2) ? root[target2] : {};
+    if (!isObject3(root2)) return invalid(message("state.not-object"));
+    const entry = Object.hasOwn(root2, target2) ? root2[target2] : {};
     if (!isObject3(entry)) return invalid(message("state.target-not-object", { target: target2 }));
     if (entry["wp_id"] !== void 0 && !isId(entry["wp_id"])) return invalid(message("state.post-id", { target: target2 }));
     const stored = entry["media"] ?? {};
@@ -24268,8 +24386,8 @@ var ArticleState = class _ArticleState {
       }
       media.set(file, { sha256: item["sha256"].toUpperCase(), id: item["id"], url: item["url"] });
     }
-    root[target2] = entry;
-    return new _ArticleState(folder, format, root, entry, media);
+    root2[target2] = entry;
+    return new _ArticleState(folder, format, root2, entry, media);
   }
   get postId() {
     return this.entry["wp_id"];
@@ -24310,7 +24428,7 @@ var ArticleState = class _ArticleState {
   /** Writes the file through a temporary one, so that an interruption cannot damage it. */
   async save() {
     this.entry["media"] = Object.fromEntries(this.media);
-    const file = path8.join(this.folder, this.format.file);
+    const file = path9.join(this.folder, this.format.file);
     const temporary = `${file}.tmp`;
     await writeFile2(temporary, `${JSON.stringify(this.root, null, 2)}
 `, "utf8");
@@ -24332,15 +24450,15 @@ var DEFAULT_FOLDERS = { inbox: "inbox", drafts: "articles", published: "publishe
 var INBOX_NOTE = "README.md";
 var STAGES = ["drafts", "published", "inbox"];
 var MAX_FILES = 50;
-async function listArticles(project2, { folders, targets = [], checklist } = {}) {
+async function listArticles(project3, { folders, targets = [], checklist } = {}) {
   const list = [];
   for (const stage of STAGES) {
-    const root = await stageFolder(project2, stage, folders);
-    if (!root) continue;
-    const entries = await readdir2(root, { withFileTypes: true });
+    const root2 = await stageFolder(project3, stage, folders);
+    if (!root2) continue;
+    const entries = await readdir2(root2, { withFileTypes: true });
     for (const entry of entries.sort((a, b) => a.name < b.name ? -1 : 1)) {
       if (entry.name.startsWith(".")) continue;
-      if (entry.isDirectory()) list.push({ stage, name: entry.name, ...await describe2(path9.join(root, entry.name), targets, checklist) });
+      if (entry.isDirectory()) list.push({ stage, name: entry.name, ...await describe2(path10.join(root2, entry.name), targets, checklist) });
       else if (stage === "inbox" && entry.isFile() && entry.name !== INBOX_NOTE) list.push({ stage, name: entry.name });
     }
   }
@@ -24350,7 +24468,7 @@ async function describe2(folder, targets, checklist) {
   const file = await articleFile(folder);
   if (!file) {
     const entries = await readdir2(folder, { recursive: true, withFileTypes: true });
-    const files = entries.filter((entry) => entry.isFile()).map((entry) => path9.relative(folder, path9.join(entry.parentPath, entry.name)));
+    const files = entries.filter((entry) => entry.isFile()).map((entry) => path10.relative(folder, path10.join(entry.parentPath, entry.name)));
     return { files: files.map((name) => name.replaceAll("\\", "/")).sort().slice(0, MAX_FILES) };
   }
   try {
@@ -24366,38 +24484,39 @@ async function describe2(folder, targets, checklist) {
     return { problem: error2.text };
   }
 }
-async function findArticle(project2, name, folders, { withoutText = false } = {}) {
+async function findArticle(project3, name, folders, { withoutText = false } = {}) {
   if (!/^[\p{L}\p{N}_][\p{L}\p{N}_. -]*$/u.test(name) || /[. ]$/.test(name)) {
     throw new WorkflowError("article-missing", message("articles.name", { name }));
   }
   const found = [];
   for (const stage of STAGES) {
-    const root = await stageFolder(project2, stage, folders);
-    const inside2 = root && await fileInside(root, name);
-    if (typeof inside2 !== "object") continue;
-    const folder = withoutText && stage !== "inbox" && (await stat3(inside2.path)).isDirectory();
-    if (folder || await articleFile(inside2.path)) found.push(inside2.path);
+    const root2 = await stageFolder(project3, stage, folders);
+    const inside3 = root2 && await fileInside(root2, name);
+    if (typeof inside3 !== "object") continue;
+    const folder = withoutText && stage !== "inbox" && (await stat4(inside3.path)).isDirectory();
+    if (folder || await articleFile(inside3.path)) found.push(inside3.path);
   }
   if (found.length > 1) throw new WorkflowError("article-missing", message("articles.twice", { name, folders: found }));
   if (!found[0]) throw new WorkflowError("article-missing", message("articles.missing", { name }));
   return found[0];
 }
-async function stageFolder(project2, stage, folders = {}) {
+async function stageFolder(project3, stage, folders = {}) {
   const folder = folders[stage] ?? DEFAULT_FOLDERS[stage];
-  const found = await fileInside(project2, folder);
+  const found = await fileInside(project3, folder);
   if (found === "outside") throw new WorkflowError("profile-invalid", message("articles.outside", { folder }));
-  return found !== "missing" && (await stat3(found.path)).isDirectory() ? found.path : void 0;
+  return found !== "missing" && (await stat4(found.path)).isDirectory() ? found.path : void 0;
 }
 async function articleFile(folder) {
   for (const name of ARTICLE_FILES) {
-    const file = path9.join(folder, name);
-    if ((await stat3(file).catch(missingFile))?.isFile()) return file;
+    const file = path10.join(folder, name);
+    if ((await stat4(file).catch(missingFile))?.isFile()) return file;
   }
   return void 0;
 }
 
 // src/workflow/plan.ts
 import { createHash as createHash3 } from "node:crypto";
+import path11 from "node:path";
 
 // src/workflow/post.ts
 var FIELDS = "id,status,link,slug,modified_gmt,title,excerpt,content,categories,tags,featured_media,author,coauthors";
@@ -24601,13 +24720,15 @@ async function preparePlan(target2, folder, options) {
     }
   }
   const code = result === "published" || result === "edited-in-wordpress" ? "" : planCode({
+    // The folder of the article belongs to the code: a plan of another project must not fit.
+    folder: path11.resolve(folder),
     target: target2.name,
     url: client.url,
     post: post?.id ?? null,
     modified: post?.modified ?? null,
     data,
     newTags,
-    uploads: uploads.map(({ path: path13, sha256, alt, caption }) => [path13, sha256, alt, caption]),
+    uploads: uploads.map(({ path: path16, sha256, alt, caption }) => [path16, sha256, alt, caption]),
     featuredUpload: featuredUpload ?? null
   });
   return {
@@ -24867,9 +24988,9 @@ Put the source material for an article here, one folder for each article, for ex
 
 - Notes and links in text or Markdown files, scripts, screenshots and photos (PNG, JPEG), PDF files.
 - Word documents: save them as PDF or text first.
-- Say in a sentence what the article should be about, e.g. in a file \`brief.md\`, or tell Claude.
+- Say in a sentence what the article should be about, e.g. in a file \`brief.md\`, or tell your assistant (Claude, Codex).
 
-Then ask Claude, for example: "Write an article from inbox/weather-station". Claude moves the material to the folder
+Then ask the assistant, for example: "Write an article from inbox/weather-station". It moves the material to the folder
 \`source/\` of the new article in \`articles/\`. Nothing in \`source/\` is uploaded, and git ignores it.
 `,
   gitignore: "# pressdraft: originals of the source material and the anonymization rules stay out of git",
@@ -24973,9 +25094,9 @@ Sem patří podklady k článku, pro každý článek jedna složka, například
 
 - Poznámky a odkazy v textových nebo Markdown souborech, skripty, screenshoty a fotky (PNG, JPEG), soubory PDF.
 - Dokumenty Wordu nejdřív uložte jako PDF nebo text.
-- Jednou větou napište, o čem má článek být, třeba do souboru \`zadani.md\`, nebo to řekněte Claudovi.
+- Jednou větou napište, o čem má článek být, třeba do souboru \`zadani.md\`, nebo to řekněte svému asistentovi (Claude, Codex).
 
-Pak Clauda požádejte, například: „Napiš článek z inbox/meteostanice“. Claude přesune podklady do složky \`source/\`
+Pak asistenta požádejte, například: „Napiš článek z inbox/meteostanice“. Podklady přesune do složky \`source/\`
 nového článku v \`articles/\`. Nic ze \`source/\` se nenahrává a git to ignoruje.
 `,
   gitignore: "# pressdraft: originály podkladů a pravidla anonymizace nepatří do gitu",
@@ -25083,7 +25204,7 @@ async function setUp(options) {
 var Setup = class {
   constructor(options) {
     this.options = options;
-    this.folder = path10.resolve(options.folder);
+    this.folder = path12.resolve(options.folder);
     this.answers = options.answers ?? {};
   }
   options;
@@ -25091,8 +25212,8 @@ var Setup = class {
   answers;
   language = "en";
   async run() {
-    const file = path10.join(this.folder, PROFILE_FILE);
-    const old = await stat4(file).catch(missingFile) && await loadProfile(file);
+    const file = path12.join(this.folder, PROFILE_FILE);
+    const old = await stat5(file).catch(missingFile) && await loadProfile(file);
     this.language = await this.askLanguage(old?.profile.language);
     this.options.onLanguage?.(this.language);
     this.tell(message("setup.welcome", { folder: this.folder }));
@@ -25289,8 +25410,8 @@ var Setup = class {
     const { targets = {}, ...settings2 } = old ?? { callouts: templates.callouts };
     const styleguide = settings2.styleguide ?? "styleguide.md";
     const anonymization2 = settings2.anonymization ?? "anonymization.json";
-    await this.writeNew(path10.resolve(this.folder, styleguide), templates.styleguide);
-    await this.writeNew(path10.resolve(this.folder, anonymization2), templates.anonymization);
+    await this.writeNew(path12.resolve(this.folder, styleguide), templates.styleguide);
+    await this.writeNew(path12.resolve(this.folder, anonymization2), templates.anonymization);
     await this.writeFolders(settings2.folders ?? {});
     await this.writeGitignore(anonymization2);
     const loaded = {
@@ -25305,7 +25426,7 @@ var Setup = class {
   /** The folders of the articles, with a note in the inbox. A folder outside the project is not created. */
   async writeFolders(folders) {
     for (const stage of ["inbox", "drafts", "published"]) {
-      const folder = path10.resolve(this.folder, folders[stage] ?? DEFAULT_FOLDERS[stage]);
+      const folder = path12.resolve(this.folder, folders[stage] ?? DEFAULT_FOLDERS[stage]);
       if (outside(this.folder, folder)) {
         this.tell(message("setup.folder-outside", { folder }));
         continue;
@@ -25314,15 +25435,15 @@ var Setup = class {
         await mkdir2(folder, { recursive: true });
         this.tell(message("setup.folder-created", { folder }));
       }
-      if (stage === "inbox") await this.writeNew(path10.join(folder, INBOX_NOTE), TEMPLATES[this.language].inbox);
+      if (stage === "inbox") await this.writeNew(path12.join(folder, INBOX_NOTE), TEMPLATES[this.language].inbox);
     }
   }
   /** Originals and the anonymization rules stay out of git. An existing .gitignore only gets the lines it lacks. */
   async writeGitignore(anonymization2) {
-    const file = path10.join(this.folder, ".gitignore");
+    const file = path12.join(this.folder, ".gitignore");
     const rules = ["**/source/"];
-    const rulesFile = path10.resolve(this.folder, anonymization2);
-    if (!outside(this.folder, rulesFile)) rules.push(`/${path10.relative(this.folder, rulesFile).split(path10.sep).join("/")}`);
+    const rulesFile = path12.resolve(this.folder, anonymization2);
+    if (!outside(this.folder, rulesFile)) rules.push(`/${path12.relative(this.folder, rulesFile).split(path12.sep).join("/")}`);
     const old = await readFile7(file, "utf8").catch(missingFile);
     const present = new Set((old ?? "").split(/\r?\n/).map((line) => line.trim()));
     const missing = rules.filter((rule) => !present.has(rule));
@@ -25344,7 +25465,7 @@ var Setup = class {
     if (outside(this.folder, file) && !existsSync(file)) {
       throw new WorkflowError("profile-invalid", message("setup.file-outside", { file }));
     }
-    await mkdir2(path10.dirname(file), { recursive: true });
+    await mkdir2(path12.dirname(file), { recursive: true });
     try {
       await writeFile3(file, content, { encoding: "utf8", flag: "wx" });
     } catch (error2) {
@@ -25364,8 +25485,8 @@ var Setup = class {
     try {
       const category = site.cache?.categories[0]?.name;
       if (category === void 0) throw new WorkflowError("category-missing", message("setup.no-category"));
-      const folder = path10.join(this.folder, profile.profile.folders?.drafts ?? DEFAULT_FOLDERS.drafts, TEST_ARTICLE);
-      await this.writeNew(path10.join(folder, "article.md"), TEMPLATES[this.language].testArticle(category));
+      const folder = path12.join(this.folder, profile.profile.folders?.drafts ?? DEFAULT_FOLDERS.drafts, TEST_ARTICLE);
+      await this.writeNew(path12.join(folder, "article.md"), TEMPLATES[this.language].testArticle(category));
       const target2 = await openTarget(profile, name, this.trusted());
       const plan = await planUpload(target2, folder);
       this.options.dialog.tell(describePlan(plan, this.language));
@@ -25385,11 +25506,12 @@ function setOrDelete(site, name, value) {
   else delete site[name];
 }
 function outside(folder, file) {
-  const relative = path10.relative(folder, file);
-  return relative.split(path10.sep)[0] === ".." || path10.isAbsolute(relative);
+  const relative = path12.relative(folder, file);
+  return relative.split(path12.sep)[0] === ".." || path12.isAbsolute(relative);
 }
 
 // src/workflow/block-edit.ts
+import path13 from "node:path";
 var FILTERED = /<(?:script|iframe|style|form|input|select|svg|noscript|embed)\b/i;
 async function planBlockEdit(target2, folder, edit) {
   return (await prepareBlockEdit(target2, folder, edit)).plan;
@@ -25478,7 +25600,8 @@ ${replacement}`;
       wordpressEdit: edited ? await describeEdit(target2.client, post) : void 0,
       warnings,
       approver: target2.approver,
-      code: planCode({ target: target2.name, url: target2.client.url, post: post.id, modified: post.modified, content })
+      // The folder of the article belongs to the code: a plan of another project must not fit.
+      code: planCode({ folder: path13.resolve(folder), target: target2.name, url: target2.client.url, post: post.id, modified: post.modified, content })
     },
     work: { state, post, pieces, index, content }
   };
@@ -25528,8 +25651,8 @@ function redact(bytes, file, options) {
   image = orient(image, rotation);
   const sourceSize = { width: image.width, height: image.height };
   const [red, green, blue] = options.color ?? [0, 0, 0];
-  for (const box of options.boxes ?? []) fill(image, inside(box, image, "image.box-outside"), [red, green, blue]);
-  if (options.crop) image = cut(image, inside(options.crop, image, "image.crop-outside"));
+  for (const box of options.boxes ?? []) fill(image, inside2(box, image, "image.box-outside"), [red, green, blue]);
+  if (options.crop) image = cut(image, inside2(options.crop, image, "image.crop-outside"));
   if (options.maxWidth && image.width > options.maxWidth) image = shrink(image, options.maxWidth);
   return { bytes: encode3(image, options.format), sourceSize, size: { width: image.width, height: image.height }, rotated: rotation !== 1 };
 }
@@ -25613,7 +25736,7 @@ function orient(image, orientation) {
   }
   return { width, height, data };
 }
-function inside(box, image, error2) {
+function inside2(box, image, error2) {
   const x = Math.max(0, box.x);
   const y = Math.max(0, box.y);
   const right = Math.min(image.width, box.x + box.width);
@@ -26014,10 +26137,19 @@ function withSettings(env2, target2, fields) {
 }
 
 // src/mcp/tools.ts
+function clientKind(name) {
+  return name !== void 0 && /^claude/i.test(name) ? "claude" : "other";
+}
 var APPROVAL_WAIT_MS = 25e3;
-var CALL_BUDGET_MS = 4e4;
-var READ_SITE_WITHIN_MS = 1e4;
+var CALL_BUDGET_MS = 45e3;
+var APPROVAL_MARGIN_MS = 5e3;
+var LONG_TOOLS = /* @__PURE__ */ new Set(["setup", "check_connection", "list_terms", "plan_upload", "upload_draft", "edit_block"]);
+var JOB_KEEP_MS = 30 * 6e4;
 var article = { type: "string", description: "Name of the folder of the article, from list_articles. Not a path." };
+var project = {
+  type: "string",
+  description: "Absolute path of the folder of the user's project, i.e. the working folder of the conversation. Give it only when a result asks for it."
+};
 var target = { type: "string", description: "Target from the profile, e.g. test or production. May be left out when there is only one." };
 var planCode2 = (from) => ({ type: "string", description: `Code of the plan the user approved, ${from}.` });
 var area = (description) => ({
@@ -26034,7 +26166,7 @@ var area = (description) => ({
 });
 var input = (properties, required2 = []) => ({
   type: "object",
-  properties,
+  properties: { ...properties, project },
   additionalProperties: false,
   required: required2
 });
@@ -26166,53 +26298,130 @@ var INSTRUCTIONS = `Tools for writing articles as WordPress drafts. The articles
 - Every result has next_step. Follow it.`;
 var ToolRunner = class {
   queue = Promise.resolve();
+  job;
   context;
   constructor(context) {
     this.context = { approvals: new ApprovalBook(), ...context };
   }
-  run(name, args) {
-    const answer = this.queue.then(() => this.answer(name, args));
+  async run(name, args, call = {}) {
+    const arrived = Date.now();
+    const deadline = arrived + (this.context.callBudgetMs ?? CALL_BUDGET_MS);
+    const client = clientKind(call.client);
+    const language = LANGUAGES.find((item) => isObject2(args) && item === args["language"]) ?? "en";
+    let project3;
+    try {
+      project3 = await this.project(name, args, call);
+    } catch (error2) {
+      return failure2(error2, language, client);
+    }
+    const key = jobKey(name, args, project3);
+    const running = this.job;
+    if (running?.ended !== void 0 && Date.now() - running.ended > JOB_KEEP_MS) this.job = void 0;
+    if (this.job && this.job.key === key) return this.waitFor(this.job, deadline);
+    const free = await until(this.queue.then(() => true, () => true), deadline);
+    if (free === void 0) return busy(this.job, name, language);
+    const progress = { language, notes: [] };
+    const answer = this.answer(name, args, { project: project3, client, started: arrived, deadline, progress });
     this.queue = answer;
-    return answer;
+    if (!LONG_TOOLS.has(name)) return answer;
+    const job = { key, tool: name, started: arrived, progress, promise: answer };
+    this.job = job;
+    void answer.then(() => {
+      job.ended = Date.now();
+    });
+    return this.waitFor(job, deadline);
   }
-  async answer(name, args = {}) {
-    let language = "en";
+  /** The result of the job, or "working" when it does not end before the deadline. */
+  async waitFor(job, deadline) {
+    const answer = await until(job.promise, deadline);
+    if (answer !== void 0) {
+      if (this.job === job) this.job = void 0;
+      return answer;
+    }
+    const { language, notes } = job.progress;
+    const seconds2 = Math.round((Date.now() - job.started) / 1e3);
+    const summary = [message("mcp.working", { tool: job.tool, seconds: seconds2 }), ...notes].map((line) => localize(line, language)).join("\n");
+    return { ok: true, data: { status: "working", tool: job.tool, seconds: seconds2, summary, next_step: localize(message("next.working", { tool: job.tool }), language) } };
+  }
+  project(name, args, call) {
+    const given = isObject2(args) && typeof args["project"] === "string" && args["project"] !== "" ? args["project"] : void 0;
+    const { project: project3, startFolder, pluginFolders = [], homeFolder, env: env2 } = this.context;
+    void name;
+    return chooseProject({
+      server: project3,
+      argument: given,
+      client: clientFolder(call.meta),
+      roots: call.roots,
+      folder: startFolder,
+      // The folder of the server and the plugin root above it; Claude Code names its root too.
+      plugin: [...pluginFolders, path14.dirname(fileURLToPath2(import.meta.url)), env2?.["CLAUDE_PLUGIN_ROOT"]],
+      ...homeFolder !== void 0 && { home: homeFolder }
+    }).then(({ folder }) => folder);
+  }
+  async answer(name, args = {}, call) {
     try {
       const tool = TOOLS.find((item) => item.name === name);
       const problems = tool ? validate2(args, tool.inputSchema) : [message("mcp.unknown-tool", { tool: name })];
       if (problems.length > 0 || !isObject2(args)) {
         throw new WorkflowError("arguments-invalid", message("mcp.arguments", { tool: name, problems: { lines: problems } }));
       }
-      this.assertProject();
-      const run2 = new Run(this.context, args);
-      const result = await run2.call(name).finally(() => {
-        language = run2.language;
-      });
-      return { ok: true, data: translate(result, language) };
+      const run2 = new Run(this.context, args, call);
+      const result = await run2.call(name);
+      return { ok: true, data: translate(result, call.progress.language) };
     } catch (error2) {
-      const code = error2 instanceof WorkflowError || error2 instanceof WpError ? error2.code : "internal";
-      const next = localize(message(nextAfterError(code)), language);
-      return { ok: false, data: { error: localize(error2, language), code, next_step: next } };
-    }
-  }
-  /** Started in its own folder, the server would take the plugin for the project. */
-  assertProject() {
-    const { project: project2 } = this.context;
-    const folders = [path11.dirname(fileURLToPath(import.meta.url)), this.context.env?.["CLAUDE_PLUGIN_ROOT"]];
-    if (folders.some((folder) => folder && path11.relative(folder, project2) === "")) {
-      throw new WorkflowError("profile-missing", message("mcp.plugin-folder", { folder: project2 }));
+      return failure2(error2, call.progress.language, call.client);
     }
   }
 };
+function failure2(error2, language, client) {
+  const code = error2 instanceof WorkflowError || error2 instanceof WpError ? error2.code : "internal";
+  const next = localize(message(nextAfterError(code, client)), language);
+  return { ok: false, data: { error: localize(error2, language), code, next_step: next } };
+}
+function busy(job, tool, language) {
+  const other = job?.tool ?? tool;
+  const seconds2 = job ? Math.round((Date.now() - job.started) / 1e3) : 0;
+  return {
+    ok: true,
+    data: {
+      status: "busy",
+      tool: other,
+      seconds: seconds2,
+      summary: localize(message("mcp.busy", { tool: other, seconds: seconds2 }), language),
+      next_step: localize(message("next.busy", { tool: other, asked: tool }), language)
+    }
+  };
+}
+function jobKey(name, args, project3) {
+  const rest = isObject2(args) ? Object.fromEntries(Object.entries(args).filter(([key]) => key !== "project" && key !== "open_browser").sort(([a], [b]) => a.localeCompare(b))) : {};
+  return JSON.stringify([name, project3, rest]);
+}
+function until(promise, deadline) {
+  const left = deadline - Date.now();
+  if (left <= 0) return Promise.race([promise, Promise.resolve(void 0)]);
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(void 0), left);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
 var Run = class {
-  constructor(context, args) {
+  constructor(context, args, runCall) {
     this.context = context;
     this.args = args;
+    this.runCall = runCall;
+    this.project = runCall.project;
   }
   context;
   args;
-  language = "en";
-  started = Date.now();
+  runCall;
+  project;
+  get language() {
+    return this.runCall.progress.language;
+  }
+  set language(language) {
+    this.runCall.progress.language = language;
+  }
   call(name) {
     const tools = {
       setup: () => this.setup(),
@@ -26235,7 +26444,12 @@ var Run = class {
     return typeof value === "string" && value !== "" ? value : void 0;
   }
   async profile() {
-    const loaded = await loadProfile(this.context.project);
+    const loaded = await loadProfile(this.project).catch((error2) => {
+      if (error2 instanceof WorkflowError && error2.code === "profile-missing") {
+        throw new WorkflowError("profile-missing", message("mcp.profile-missing", { folder: this.project }));
+      }
+      throw error2;
+    });
     this.language = loaded.profile.language ?? "en";
     return loaded;
   }
@@ -26276,7 +26490,7 @@ var Run = class {
     return Boolean(variables[user]?.trim() && variables[password]?.trim());
   }
   folder({ profile }) {
-    return findArticle(this.context.project, this.text("article") ?? "", profile.folders);
+    return findArticle(this.project, this.text("article") ?? "", profile.folders);
   }
   async setup() {
     const name = this.text("target") ?? "";
@@ -26301,8 +26515,6 @@ var Run = class {
       if (approval.login) {
         context = withLogin(context, name, url, approval.login);
         fresh = { stored: approval.stored };
-        const { readSiteWithinMs = READ_SITE_WITHIN_MS } = this.context;
-        if (Date.now() - this.started > readSiteWithinMs) return this.passwordOnly(name, fresh.stored, notes, message("setup.site-later"));
       }
     }
     const answers = Object.fromEntries(Object.entries(this.args).filter(([, value]) => value !== ""));
@@ -26312,10 +26524,10 @@ var Run = class {
     try {
       result = await setUp({
         ...context,
-        folder: this.context.project,
+        folder: this.project,
         answers: { ...answers, ...url && { url } },
         acceptDefaults: true,
-        credentialsHelp: () => message("mcp.credentials", { target: name, url: url ?? "", ...variables, site }),
+        credentialsHelp: () => message(this.runCall.client === "claude" ? "mcp.credentials" : "mcp.credentials-other", { target: name, url: url ?? "", ...variables, site }),
         dialog: { tell: (line) => said.push(line), ask: () => Promise.resolve(void 0) }
       });
     } catch (error2) {
@@ -26373,7 +26585,7 @@ var Run = class {
         book.unfinished.add(key);
         opened = this.args["open_browser"] !== false && openBrowser2 !== void 0 && await openBrowser2(direct ? pending.wordpressLink : pending.formLink);
       }
-      const state = await pending.wait(Math.min(approvalWaitMs, CALL_BUDGET_MS - (Date.now() - this.started)));
+      const state = await pending.wait(Math.min(approvalWaitMs, this.runCall.deadline - APPROVAL_MARGIN_MS - Date.now()));
       if (state === "pending") {
         const lines = [message("setup.awaiting", { site: key, minutes: Math.round(approvalLifetimeMs / 6e4) })];
         if (replaced) lines.push(message("setup.replaced", { profile }));
@@ -26464,6 +26676,7 @@ var Run = class {
     const { store } = this.context;
     const tell = (text2) => {
       said.push(localize(text2, this.language));
+      this.runCall.progress.notes.push(text2);
     };
     if (!store) {
       tell(message("setup.store-none"));
@@ -26539,7 +26752,7 @@ var Run = class {
   }
   async listArticles() {
     const { profile } = await this.profile();
-    const list = await listArticles(this.context.project, {
+    const list = await listArticles(this.project, {
       ...profile.folders && { folders: profile.folders },
       targets: Object.keys(profile.targets),
       checklist: profile.checks?.checklist
@@ -26606,12 +26819,12 @@ var Run = class {
   }
   async redactImage() {
     const { profile } = await this.profile();
-    const folder = await findArticle(this.context.project, this.text("article") ?? "", profile.folders, { withoutText: true });
+    const folder = await findArticle(this.project, this.text("article") ?? "", profile.folders, { withoutText: true });
     const name = (this.text("source") ?? "").replaceAll("\\", "/");
     const found = await fileInside(folder, name);
-    if (found === "outside" || path11.isAbsolute(name)) throw new WorkflowError("image-invalid", message("image.outside", { file: name }));
-    if (found === "missing" || !(await stat5(found.path)).isFile()) throw new WorkflowError("image-invalid", message("image.source-missing", { file: name }));
-    if ((await stat5(found.path)).size > MAX_IMAGE_BYTES) {
+    if (found === "outside" || path14.isAbsolute(name)) throw new WorkflowError("image-invalid", message("image.outside", { file: name }));
+    if (found === "missing" || !(await stat6(found.path)).isFile()) throw new WorkflowError("image-invalid", message("image.source-missing", { file: name }));
+    if ((await stat6(found.path)).size > MAX_IMAGE_BYTES) {
       throw new WorkflowError("image-invalid", message("image.file-too-large", { file: name, limit: MAX_IMAGE_BYTES / 1e6 }));
     }
     const bytes = await readFile8(found.path);
@@ -26620,13 +26833,13 @@ var Run = class {
     const extension = /\.(png|jpe?g)$/i.exec(file)?.[1]?.toLowerCase();
     if (!extension || !/^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(file)) throw new WorkflowError("image-invalid", message("image.output", { file }));
     const format = extension === "png" ? "png" : "jpeg";
-    await mkdir3(path11.join(folder, "images"), { recursive: true });
+    await mkdir3(path14.join(folder, "images"), { recursive: true });
     const images = await fileInside(folder, "images");
     if (typeof images !== "object") throw new WorkflowError("image-invalid", message("image.outside", { file: "images" }));
-    const target2 = path11.join(images.path, file);
+    const target2 = path14.join(images.path, file);
     if (target2.toLowerCase() === found.path.toLowerCase()) throw new WorkflowError("image-invalid", message("image.same", { file: name }));
     const replace = this.args["replace"] === true;
-    if (!replace && await stat5(target2).catch(() => void 0)) throw new WorkflowError("image-invalid", message("image.exists", { file: `images/${file}` }));
+    if (!replace && await stat6(target2).catch(() => void 0)) throw new WorkflowError("image-invalid", message("image.exists", { file: `images/${file}` }));
     const color = this.text("color");
     const result = redact(bytes, name, {
       boxes: this.args["boxes"] ?? [],
@@ -26707,7 +26920,7 @@ function translate(value, language) {
 }
 var MAX_IMAGE_BYTES = 1e8;
 function defaultImageName(source, format) {
-  const base = path11.posix.basename(source).replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^[-.]+|[-.]+$/g, "");
+  const base = path14.posix.basename(source).replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^[-.]+|[-.]+$/g, "");
   return `${base || "image"}.${format === "png" ? "png" : "jpg"}`;
 }
 var isTargetName = (name) => /^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/.test(name);
@@ -26716,8 +26929,13 @@ function withLogin(context, name, url, login) {
   const env2 = { ...context.env ?? process.env, [user]: login.user, [password]: login.password, [siteVariable(name)]: url };
   return { ...context, env: env2 };
 }
-function nextAfterError(code) {
+function nextAfterError(code, client = "claude") {
   switch (code) {
+    case "project-unknown":
+      return "next.error-project-unknown";
+    case "project-invalid":
+    case "project-mismatch":
+      return "next.error-project";
     case "image-invalid":
       return "next.error-image";
     case "arguments-invalid":
@@ -26735,9 +26953,9 @@ function nextAfterError(code) {
     case "credentials-missing":
     case "credentials-invalid":
     case "unauthorized":
-      return "next.error-credentials";
+      return client === "claude" ? "next.error-credentials" : "next.error-credentials-other";
     case "credentials-other-site":
-      return "next.error-site";
+      return client === "claude" ? "next.error-site" : "next.error-site-other";
     case "plan-code-missing":
     case "plan-changed":
       return "next.error-plan";
@@ -26763,12 +26981,25 @@ function nextAfterError(code) {
 function createServer2(context, version2) {
   const server2 = new Server(
     { name: "pressdraft", title: "pressdraft", version: version2 },
-    { capabilities: { tools: {} }, instructions: INSTRUCTIONS }
+    {
+      capabilities: {
+        tools: {},
+        // Codex then sends the working folder of the conversation with every call (sandboxCwd in _meta). Not
+        // documented by OpenAI; without it the tools ask for the argument project.
+        experimental: { "codex/sandbox-state-meta": {} }
+      },
+      instructions: INSTRUCTIONS
+    }
   );
   const runner = new ToolRunner(context);
   server2.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...TOOLS] }));
   server2.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
-    const { ok, data } = await runner.run(params.name, params.arguments);
+    const offersRoots = server2.getClientCapabilities()?.roots !== void 0;
+    const { ok, data } = await runner.run(params.name, params.arguments, {
+      meta: params._meta,
+      client: server2.getClientVersion()?.name,
+      roots: offersRoots ? async () => rootFolders((await server2.listRoots()).roots) : void 0
+    });
     return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }], isError: !ok };
   });
   return server2;
@@ -26778,12 +27009,15 @@ function createServer2(context, version2) {
 var { values } = parseArgs({ options: { project: { type: "string" } } });
 var env = process.env;
 var settings = readPluginSettings(env);
-var project = path12.resolve(values.project ?? (env["CLAUDE_PROJECT_DIR"] || process.cwd()));
+var fixed = values.project ?? (env["CLAUDE_PROJECT_DIR"] || void 0);
+var project2 = fixed === void 0 ? void 0 : path15.resolve(fixed);
+var root = path15.resolve(path15.dirname(fileURLToPath3(import.meta.url)), "..");
+var plugin = [".claude-plugin", ".codex-plugin"].some((folder) => existsSync2(path15.join(root, folder))) ? root : void 0;
 var seconds = Number(env["PRESSDRAFT_TIMEOUT_SECONDS"]);
 var system = env["PRESSDRAFT_PASSWORD_STORE"] === "off" ? void 0 : systemStore();
 var server = createServer2(
-  { project, env, settings, requireSite: true, openBrowser, ...system && { store: cachedStore(system) }, ...seconds > 0 && { timeoutMs: seconds * 1e3 } },
-  "0.4.0"
+  { ...project2 && { project: project2 }, startFolder: process.cwd(), pluginFolders: [plugin], env, settings, requireSite: true, openBrowser, ...system && { store: cachedStore(system) }, ...seconds > 0 && { timeoutMs: seconds * 1e3 } },
+  "0.5.0"
 );
 await server.connect(new StdioServerTransport());
-console.error(`pressdraft ${"0.4.0"}, project ${project}`);
+console.error(`pressdraft ${"0.5.0"}, project ${project2 ?? "named by each call"}`);

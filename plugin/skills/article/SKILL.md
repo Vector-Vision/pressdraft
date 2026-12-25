@@ -62,9 +62,19 @@ Every step in detail: [references/workflow.md](references/workflow.md).
 | anonymized copy of an image | `redact_image`, then look at the copy |
 | forget the stored password of a site | `forget_password` |
 
-An article is given by the name of its folder. Every result has `next_step`; follow it. If the tools are missing, the
-plugin is not enabled or its server did not start (it needs Node.js 22 or newer): tell the user. Do not replace the
-tools with scripts or direct requests to WordPress.
+An article is given by the name of its folder, as `list_articles` names it. Every result has `next_step`; follow it.
+If the tools are missing, the plugin is not enabled or its server did not start (it needs Node.js 22 or newer): tell
+the user. Do not replace the tools with scripts or direct requests to WordPress.
+
+- **`working`**: the site is slow and the work goes on. Call the same tool with the same arguments again; it waits and
+  gives the result. Never call it with other arguments to hurry it, and start nothing else in between. **`busy`**:
+  another call is still running; get its result first.
+- **`project`**: the tools find the folder of the project themselves. When a result asks for it, call again with
+  `project` set to the absolute path of the folder the conversation works in.
+- **A refusal is an answer.** When a tool refuses something or a plan code no longer matches: stop, explain, ask. Do
+  not work around it with other tools, scripts or requests to WordPress.
+- **An image nobody has looked at is not anonymized.** If you could not look at an image, say so.
+- **Change the text of an article only when asked to**, following the style guide. Answer in the language of the user.
 
 ## When something is missing
 

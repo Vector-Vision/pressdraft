@@ -286,6 +286,8 @@ Publish the post in WordPress. pressdraft never publishes.
 | Claude has no pressdraft tools, or says the plugin did not start | Is the address filled in (step 4)? Without it Claude Code does not start the tools; then start a new session. Ask Claude: "Is Node.js 22 or newer installed?" If not, install it (step 1). Check that the plugin is enabled (Settings → Plugins, or `/plugin` → Installed). After installing or changing the settings, start a new session. |
 | The setup says that the password was received but the site did not answer in time | Do not approve again. Say "Go on": the setup goes on with the same password. A slow site may need a few such steps. |
 | The setup says that an unused password "pressdraft" may be left in WordPress | An earlier approval did not end in a stored password. In WordPress, under Users → Profile → Application passwords, revoke the "pressdraft" password that is not used (the stored one shows a recent "Last used"). |
+| Codex: a tool says that it does not know the folder of the project | Start the conversation in the folder of your site. Codex then gives that folder to the tool; otherwise the tool asks for it. |
+| The answer is "working" | The site answers slowly; the work goes on. Say "Go on"; nothing is written twice. |
 | The setup waits for an approval, but no browser opened | Ask Claude for the approval link and open it yourself (in a private window if you are signed in as somebody else). |
 | The setup says that the site does not offer application passwords | A security plugin switched them off, or the site has no https. Ask the administrator of the site to allow them. |
 | The setup refused an administrator | Sign in as the account for the tool, e.g. in a private window, and run the setup again. |
@@ -312,6 +314,41 @@ password store of your system. Then `/plugin uninstall pressdraft@pressdraft`, a
 pressdraft` for the marketplace. Settings you filled in stay in the configuration of Claude Code. Revoke the password
 in WordPress too (**Users → Profile → Application Passwords**, `/wp-admin/profile.php#application-passwords-section`),
 then it is useless wherever it is left. Your project folder and your articles are not touched.
+
+## ChatGPT (Codex)
+
+pressdraft works with Codex in the ChatGPT app too: the same tools and the same skill, with a manifest of its own.
+These steps were tried with the Codex command line (version 0.167) on Windows; how the ChatGPT app shows them is not
+described here yet.
+
+1. **Node.js 22 or newer** and **WordPress** as in steps 1 and 2.
+2. **Install** in a terminal where the command `codex` works:
+
+   ```
+   codex plugin marketplace add Vector-Vision/pressdraft
+   codex plugin add pressdraft@pressdraft
+   ```
+
+   `codex plugin list` then shows `pressdraft@pressdraft  installed, enabled`. Codex copies the plugin into its own
+   folder; the tools are there in conversations started after the installation.
+3. **The project:** start the conversation in the folder of your site, as in step 5. pressdraft takes the working
+   folder of the conversation as the project; it never works in the folder of the plugin, the home folder or the root
+   of a drive.
+4. **Set up the site:** there are no plugin settings in Codex, so name the address in the conversation:
+
+   > Set up my WordPress site https://blog.example.org for pressdraft.
+
+   The approval in WordPress is the same as in step 6, and the password goes to the password store of your system,
+   for that address only.
+5. **Approvals:** Codex asks before every tool that writes (`setup`, `list_terms`, which updates the profile,
+   `upload_draft`, `edit_block`, `redact_image`, `forget_password`); tools that only read run without asking. The plan you approve in the conversation stays the
+   rule: approve `upload_draft` only for the plan you have read.
+6. **A slow site:** a call answers within about 45 seconds. If the site is slower, the answer is "working" and the
+   work goes on; Codex asks again and gets the result. Nothing is written twice.
+7. **Articles:** steps 7 to 13 are the same; where they say Claude, it is Codex.
+
+**Uninstall:** say "Forget the stored password of my site", then `codex plugin remove pressdraft@pressdraft` and
+`codex plugin marketplace remove pressdraft`. Revoke the password in WordPress as described above.
 
 ## More
 

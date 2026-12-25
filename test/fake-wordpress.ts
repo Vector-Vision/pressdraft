@@ -61,6 +61,9 @@ export class FakeWordPress {
   private nextId = 101;
   private clock = Date.UTC(2030, 0, 1);
 
+  /** A slow site: every request is answered this much later. */
+  delayMs = 0;
+
   /** Requests for which this returns true get no answer, until the client gives up (its timeout). */
   hang: ((method: string, route: string) => boolean) | undefined;
 
@@ -72,6 +75,15 @@ export class FakeWordPress {
         const alive = setInterval(() => undefined, 1000);
         init.signal?.addEventListener('abort', () => {
           clearInterval(alive);
+          reject(init.signal?.reason as Error);
+        });
+      });
+    }
+    if (this.delayMs > 0) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve(this.answer(url, init)), this.delayMs);
+        init.signal?.addEventListener('abort', () => {
+          clearTimeout(timer);
           reject(init.signal?.reason as Error);
         });
       });

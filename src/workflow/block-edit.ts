@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { convert } from '../convert.js';
 import type { MediaItem } from '../convert.js';
 import { message } from '../messages/message.js';
@@ -176,7 +177,8 @@ async function prepareBlockEdit(
       wordpressEdit: edited ? await describeEdit(target.client, post) : undefined,
       warnings,
       approver: target.approver,
-      code: planCode({ target: target.name, url: target.client.url, post: post.id, modified: post.modified, content }),
+      // The folder of the article belongs to the code: a plan of another project must not fit.
+      code: planCode({ folder: path.resolve(folder), target: target.name, url: target.client.url, post: post.id, modified: post.modified, content }),
     },
     work: { state, post, pieces, index, content },
   };

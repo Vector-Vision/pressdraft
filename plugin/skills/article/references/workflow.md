@@ -47,7 +47,7 @@ author). Do not use other image tools or scripts. For every image:
    what the reader does not need and `max_width` (e.g. 1200) for large screenshots. Coordinates are always pixels of
    the original. Solid colour is safe; blurring and pixelation of text can sometimes be reversed and the tool does not
    offer them.
-4. **Open the copy in `images/` with Read and look at it whole**: nothing private may be left, also not in the corners,
+4. **Open the copy in `images/` as an image and look at it whole**: nothing private may be left, also not in the corners,
    in the title bar, tabs, notifications or reflections. Not right? Call again with all areas and `replace: true`.
 5. When in doubt, ask. For a screenshot full of private data, a new one from a test environment is better.
 

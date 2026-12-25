@@ -2,6 +2,24 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
+## 0.5.0 – not released yet
+
+- **A plugin for Codex** (the ChatGPT app): `plugin/.codex-plugin/plugin.json` with its own server configuration
+  `plugin/.codex-mcp.json` (no `${user_config}`, which Codex does not fill in) and the marketplace
+  `.agents/plugins/marketplace.json`. Claude Code is unchanged; the server, the skill and the version are shared, and a
+  test keeps the versions of package.json and both manifests equal.
+- **The folder of the project per call:** the argument `project` in every tool, the working folder Codex sends with
+  a call, MCP roots, then the start folder unless it is the plugin's. Claude Code keeps `CLAUDE_PROJECT_DIR`, and an
+  argument cannot change it. Relative paths, missing folders, the plugin, the home folder and the root of a drive are
+  refused. The plan code contains the folder of the article.
+- **Slow sites:** a call answers within 45 seconds; longer work goes on and the answer is `working`; the same call
+  again gets the result, another call meanwhile `busy`. The profile is written only when the site is read whole, and
+  an upload is never started twice.
+- **Advice for every app:** messages about settings forms and restarts of Claude Code are given to Claude Code only;
+  other clients are told to call `setup` with the address. The skill took over the rules of the agent `editor`
+  (stop at a refusal, `working`, `project`, images nobody looked at) and names no tool of one app; the agent stays
+  for Claude Code.
+
 ## 0.4.0 – not released yet
 
 - **The password without copying:** without a password in the settings or the environment, `setup` opens the

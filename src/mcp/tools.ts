@@ -44,6 +44,7 @@ import type { Box, ImageFormat } from './image.js';
 import { APPROVAL_LIFETIME_MS, ApprovalBook, ApprovalReceiver } from './approval.js';
 import type { BrowserOpener } from './browser.js';
 import type { CurrentUser } from '../wp/connection.js';
+import { chooseProject, clientFolder } from './project.js';
 import { itemName } from './secret-store.js';
 import type { SecretStore, StoredLogin } from './secret-store.js';
 import { settingsFor, withSettings } from './settings.js';
@@ -61,8 +62,20 @@ export interface Tool {
 }
 
 export interface ToolContext extends OpenTargetOptions {
-  /** Folder of the user's project with the profile and the articles. */
-  project: string;
+  /**
+   * Folder of the user's project with the profile and the articles, when it is fixed for the server (--project,
+   * CLAUDE_PROJECT_DIR of Claude Code). Without it every call finds the folder: the argument project, the working
+   * folder the client sends with the call, its only root, or the folder the server was started in.
+   */
+  project?: string;
+  /** The folder the server was started in; used as the project only if it is not the plugin's. */
+  startFolder?: string;
+  /** Folders of the plugin, never taken for the project. */
+  pluginFolders?: readonly (string | undefined)[];
+  /** The home folder of the user, never taken for the project; for tests. */
+  homeFolder?: string;
+  /** How long one call may take before it answers "working" and the work goes on; 45 s by default. */
+  callBudgetMs?: number;
   /** The plugin settings; they belong to targets by their address. */
   settings?: PluginSettings;
   /**
@@ -78,15 +91,37 @@ export interface ToolContext extends OpenTargetOptions {
   approvalWaitMs?: number;
   /** How long an approval stays open; 30 minutes by default. */
   approvalLifetimeMs?: number;
-  /** After a new password was stored, the site is read in the same call only if no more than this has passed; 10 s by default. */
-  readSiteWithinMs?: number;
+}
+
+/** What the server knows about one call besides its arguments. */
+export interface CallInfo {
+  /** `_meta` of the request; Codex puts the working folder of the conversation there. */
+  meta?: unknown;
+  /** Name of the client from the initialization, e.g. claude-code or codex-mcp-client. */
+  client?: string | undefined;
+  /** The file roots of the client, when it offers roots. */
+  roots?: (() => Promise<string[]>) | undefined;
+}
+
+/** The kind of client, where the advice differs: settings forms exist in Claude Code only. */
+export type ClientKind = 'claude' | 'other';
+
+export function clientKind(name: string | undefined): ClientKind {
+  return name !== undefined && /^claude/i.test(name) ? 'claude' : 'other';
 }
 
 const APPROVAL_WAIT_MS = 25_000;
-/** A call of setup that waits for an approval ends this long after it started, whatever the site took before. */
-const CALL_BUDGET_MS = 40_000;
-/** After a new password was stored, the site is read in the same call only if this call has not taken longer. */
-const READ_SITE_WITHIN_MS = 10_000;
+/**
+ * A call answers at the latest this long after it arrived: clients give a call about a minute (Codex: 60 s by its
+ * documentation). Longer work goes on, and the next call with the same arguments gets its result.
+ */
+const CALL_BUDGET_MS = 45_000;
+/** The approval inside setup stops waiting this long before the end of the call. */
+const APPROVAL_MARGIN_MS = 5_000;
+/** Tools whose work may outlast a call: they read or write the site. */
+const LONG_TOOLS = new Set(['setup', 'check_connection', 'list_terms', 'plan_upload', 'upload_draft', 'edit_block']);
+/** The result of work nobody asked for again is dropped after this time. */
+const JOB_KEEP_MS = 30 * 60_000;
 
 export interface ToolAnswer {
   ok: boolean;
@@ -96,6 +131,10 @@ export interface ToolAnswer {
 // --- definitions; short and flat, because every one takes space in the context of the model ---
 
 const article: Schema = { type: 'string', description: 'Name of the folder of the article, from list_articles. Not a path.' };
+const project: Schema = {
+  type: 'string',
+  description: 'Absolute path of the folder of the user\'s project, i.e. the working folder of the conversation. Give it only when a result asks for it.',
+};
 const target: Schema = { type: 'string', description: 'Target from the profile, e.g. test or production. May be left out when there is only one.' };
 const planCode = (from: string): Schema => ({ type: 'string', description: `Code of the plan the user approved, ${from}.` });
 const area = (description: string): Schema => ({
@@ -112,7 +151,7 @@ const area = (description: string): Schema => ({
 });
 const input = (properties: Record<string, Schema>, required: string[] = []): Tool['inputSchema'] => ({
   type: 'object',
-  properties,
+  properties: { ...properties, project },
   additionalProperties: false,
   required,
 });
@@ -255,9 +294,31 @@ export const INSTRUCTIONS = `Tools for writing articles as WordPress drafts. The
 
 // --- running ---
 
-/** Runs the tools one after another: two writes to the state file of an article must not meet. */
+/** What a call has done so far; a call that answers "working" passes it on. */
+interface Progress {
+  language: Language;
+  notes: Message[];
+}
+
+/** Work that may outlast the call that started it. */
+interface Job {
+  key: string;
+  tool: string;
+  started: number;
+  progress: Progress;
+  promise: Promise<ToolAnswer>;
+  ended?: number;
+}
+
+/**
+ * Runs the tools one after another: two writes to the state file of an article must not meet. A call answers within
+ * the budget of a call; work that reads or writes the site goes on after that, and a call of the same tool with the
+ * same arguments in the same project waits for it and gets its result. So a slow site never makes the client give up
+ * while pressdraft writes, and asking again never writes twice.
+ */
 export class ToolRunner {
   private queue: Promise<unknown> = Promise.resolve();
+  private job: Job | undefined;
 
   private readonly context: ToolContext;
 
@@ -265,52 +326,147 @@ export class ToolRunner {
     this.context = { approvals: new ApprovalBook(), ...context };
   }
 
-  run(name: string, args: unknown): Promise<ToolAnswer> {
-    const answer = this.queue.then(() => this.answer(name, args));
+  async run(name: string, args: unknown, call: CallInfo = {}): Promise<ToolAnswer> {
+    const arrived = Date.now();
+    const deadline = arrived + (this.context.callBudgetMs ?? CALL_BUDGET_MS);
+    const client = clientKind(call.client);
+    const language = LANGUAGES.find((item) => isObject(args) && item === args['language']) ?? 'en';
+    let project: string;
+    try {
+      project = await this.project(name, args, call);
+    } catch (error) {
+      return failure(error, language, client);
+    }
+    const key = jobKey(name, args, project);
+    const running = this.job;
+    if (running?.ended !== undefined && Date.now() - running.ended > JOB_KEEP_MS) this.job = undefined;
+    if (this.job && this.job.key === key) return this.waitFor(this.job, deadline);
+
+    const free = await until(this.queue.then(() => true, () => true), deadline);
+    if (free === undefined) return busy(this.job, name, language);
+    const progress: Progress = { language, notes: [] };
+    const answer = this.answer(name, args, { project, client, started: arrived, deadline, progress });
     this.queue = answer;
-    return answer;
+    if (!LONG_TOOLS.has(name)) return answer;
+    const job: Job = { key, tool: name, started: arrived, progress, promise: answer };
+    this.job = job;
+    void answer.then(() => {
+      job.ended = Date.now();
+    });
+    return this.waitFor(job, deadline);
   }
 
-  private async answer(name: string, args: unknown = {}): Promise<ToolAnswer> {
-    let language: Language = 'en';
+  /** The result of the job, or "working" when it does not end before the deadline. */
+  private async waitFor(job: Job, deadline: number): Promise<ToolAnswer> {
+    const answer = await until(job.promise, deadline);
+    if (answer !== undefined) {
+      if (this.job === job) this.job = undefined;
+      return answer;
+    }
+    const { language, notes } = job.progress;
+    const seconds = Math.round((Date.now() - job.started) / 1000);
+    const summary = [message('mcp.working', { tool: job.tool, seconds }), ...notes].map((line) => localize(line, language)).join('\n');
+    return { ok: true, data: { status: 'working', tool: job.tool, seconds, summary, next_step: localize(message('next.working', { tool: job.tool }), language) } };
+  }
+
+  private project(name: string, args: unknown, call: CallInfo): Promise<string> {
+    const given = isObject(args) && typeof args['project'] === 'string' && args['project'] !== '' ? args['project'] : undefined;
+    const { project, startFolder, pluginFolders = [], homeFolder, env } = this.context;
+    void name;
+    return chooseProject({
+      server: project,
+      argument: given,
+      client: clientFolder(call.meta),
+      roots: call.roots,
+      folder: startFolder,
+      // The folder of the server and the plugin root above it; Claude Code names its root too.
+      plugin: [...pluginFolders, path.dirname(fileURLToPath(import.meta.url)), env?.['CLAUDE_PLUGIN_ROOT']],
+      ...(homeFolder !== undefined && { home: homeFolder }),
+    }).then(({ folder }) => folder);
+  }
+
+  private async answer(name: string, args: unknown = {}, call: RunCall): Promise<ToolAnswer> {
     try {
       const tool = TOOLS.find((item) => item.name === name);
       const problems = tool ? validate(args, tool.inputSchema) : [message('mcp.unknown-tool', { tool: name })];
       if (problems.length > 0 || !isObject(args)) {
         throw new WorkflowError('arguments-invalid', message('mcp.arguments', { tool: name, problems: { lines: problems } }));
       }
-      this.assertProject();
-      const run = new Run(this.context, args);
-      const result = await run.call(name).finally(() => {
-        language = run.language;
-      });
-      return { ok: true, data: translate(result, language) as Record<string, unknown> };
+      const run = new Run(this.context, args, call);
+      const result = await run.call(name);
+      return { ok: true, data: translate(result, call.progress.language) as Record<string, unknown> };
     } catch (error) {
-      const code = error instanceof WorkflowError || error instanceof WpError ? error.code : 'internal';
-      const next = localize(message(nextAfterError(code)), language);
-      return { ok: false, data: { error: localize(error, language), code, next_step: next } };
-    }
-  }
-
-  /** Started in its own folder, the server would take the plugin for the project. */
-  private assertProject(): void {
-    const { project } = this.context;
-    const folders = [path.dirname(fileURLToPath(import.meta.url)), this.context.env?.['CLAUDE_PLUGIN_ROOT']];
-    if (folders.some((folder) => folder && path.relative(folder, project) === '')) {
-      throw new WorkflowError('profile-missing', message('mcp.plugin-folder', { folder: project }));
+      return failure(error, call.progress.language, call.client);
     }
   }
 }
 
+/** What a run knows about its call. */
+interface RunCall {
+  project: string;
+  client: ClientKind;
+  started: number;
+  deadline: number;
+  progress: Progress;
+}
+
+function failure(error: unknown, language: Language, client: ClientKind): ToolAnswer {
+  const code = error instanceof WorkflowError || error instanceof WpError ? error.code : 'internal';
+  const next = localize(message(nextAfterError(code, client)), language);
+  return { ok: false, data: { error: localize(error, language), code, next_step: next } };
+}
+
+function busy(job: Job | undefined, tool: string, language: Language): ToolAnswer {
+  const other = job?.tool ?? tool;
+  const seconds = job ? Math.round((Date.now() - job.started) / 1000) : 0;
+  return {
+    ok: true,
+    data: {
+      status: 'busy',
+      tool: other,
+      seconds,
+      summary: localize(message('mcp.busy', { tool: other, seconds }), language),
+      next_step: localize(message('next.busy', { tool: other, asked: tool }), language),
+    },
+  };
+}
+
+/** The same work: the same tool with the same arguments in the same project. */
+function jobKey(name: string, args: unknown, project: string): string {
+  const rest = isObject(args) ? Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'project' && key !== 'open_browser').sort(([a], [b]) => a.localeCompare(b))) : {};
+  return JSON.stringify([name, project, rest]);
+}
+
+/** The value of the promise, or undefined when it does not settle before the deadline. */
+function until<T>(promise: Promise<T>, deadline: number): Promise<T | undefined> {
+  const left = deadline - Date.now();
+  if (left <= 0) return Promise.race([promise, Promise.resolve(undefined)]);
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), left);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 /** One call of a tool. */
 class Run {
-  language: Language = 'en';
-  private readonly started = Date.now();
+  private readonly project: string;
 
   constructor(
     private readonly context: ToolContext,
     private readonly args: Arguments,
-  ) {}
+    private readonly runCall: RunCall,
+  ) {
+    this.project = runCall.project;
+  }
+
+  get language(): Language {
+    return this.runCall.progress.language;
+  }
+
+  set language(language: Language) {
+    this.runCall.progress.language = language;
+  }
 
   call(name: string): Promise<Result> {
     const tools: Record<string, () => Promise<Result>> = {
@@ -336,7 +492,13 @@ class Run {
   }
 
   private async profile(): Promise<LoadedProfile> {
-    const loaded = await loadProfile(this.context.project);
+    const loaded = await loadProfile(this.project).catch((error: unknown) => {
+      // The library advises the command line; here the tool setup does it.
+      if (error instanceof WorkflowError && error.code === 'profile-missing') {
+        throw new WorkflowError('profile-missing', message('mcp.profile-missing', { folder: this.project }));
+      }
+      throw error;
+    });
     this.language = loaded.profile.language ?? 'en';
     return loaded;
   }
@@ -385,7 +547,7 @@ class Run {
   }
 
   private folder({ profile }: LoadedProfile): Promise<string> {
-    return findArticle(this.context.project, this.text('article') ?? '', profile.folders);
+    return findArticle(this.project, this.text('article') ?? '', profile.folders);
   }
 
   private async setup(): Promise<Result> {
@@ -412,9 +574,6 @@ class Run {
       if (approval.login) {
         context = withLogin(context, name, url, approval.login);
         fresh = { stored: approval.stored };
-        // Clients give a call about a minute: the site is read in the next call if this one took long already.
-        const { readSiteWithinMs = READ_SITE_WITHIN_MS } = this.context;
-        if (Date.now() - this.started > readSiteWithinMs) return this.passwordOnly(name, fresh.stored, notes, message('setup.site-later'));
       }
     }
     const answers = Object.fromEntries(Object.entries(this.args).filter(([, value]) => value !== ''));
@@ -424,10 +583,11 @@ class Run {
     try {
       result = await setUp({
         ...context,
-        folder: this.context.project,
+        folder: this.project,
         answers: { ...answers, ...(url && { url }) },
         acceptDefaults: true,
-        credentialsHelp: () => message('mcp.credentials', { target: name, url: url ?? '', ...variables, site }),
+        credentialsHelp: () =>
+          message(this.runCall.client === 'claude' ? 'mcp.credentials' : 'mcp.credentials-other', { target: name, url: url ?? '', ...variables, site }),
         dialog: { tell: (line) => said.push(line), ask: () => Promise.resolve(undefined) },
       });
     } catch (error) {
@@ -490,7 +650,7 @@ class Run {
         opened = this.args['open_browser'] !== false && openBrowser !== undefined && (await openBrowser(direct ? pending.wordpressLink : pending.formLink));
       }
       // Clients give a call about a minute (Codex: 60 s); a slow site leaves less time to wait.
-      const state = await pending.wait(Math.min(approvalWaitMs, CALL_BUDGET_MS - (Date.now() - this.started)));
+      const state = await pending.wait(Math.min(approvalWaitMs, this.runCall.deadline - APPROVAL_MARGIN_MS - Date.now()));
       if (state === 'pending') {
         const lines = [message('setup.awaiting', { site: key, minutes: Math.round(approvalLifetimeMs / 60_000) })];
         if (replaced) lines.push(message('setup.replaced', { profile }));
@@ -586,6 +746,7 @@ class Run {
     const { store } = this.context;
     const tell = (text: Message): void => {
       said.push(localize(text, this.language));
+      this.runCall.progress.notes.push(text); // a call that answers "working" says it too
     };
     if (!store) {
       tell(message('setup.store-none'));
@@ -667,7 +828,7 @@ class Run {
 
   private async listArticles(): Promise<Result> {
     const { profile } = await this.profile();
-    const list = await listArticles(this.context.project, {
+    const list = await listArticles(this.project, {
       ...(profile.folders && { folders: profile.folders }),
       targets: Object.keys(profile.targets),
       checklist: profile.checks?.checklist,
@@ -739,7 +900,7 @@ class Run {
 
   private async redactImage(): Promise<Result> {
     const { profile } = await this.profile();
-    const folder = await findArticle(this.context.project, this.text('article') ?? '', profile.folders, { withoutText: true });
+    const folder = await findArticle(this.project, this.text('article') ?? '', profile.folders, { withoutText: true });
     const name = (this.text('source') ?? '').replaceAll('\\', '/');
     const found = await fileInside(folder, name);
     if (found === 'outside' || path.isAbsolute(name)) throw new WorkflowError('image-invalid', message('image.outside', { file: name }));
@@ -867,8 +1028,13 @@ function withLogin(context: ToolContext, name: string, url: string, login: Store
   return { ...context, env };
 }
 
-function nextAfterError(code: string): Extract<MessageKey, `next.error${string}`> {
+function nextAfterError(code: string, client: ClientKind = 'claude'): Extract<MessageKey, `next.error${string}`> {
   switch (code) {
+    case 'project-unknown':
+      return 'next.error-project-unknown';
+    case 'project-invalid':
+    case 'project-mismatch':
+      return 'next.error-project';
     case 'image-invalid':
       return 'next.error-image';
     case 'arguments-invalid':
@@ -886,9 +1052,9 @@ function nextAfterError(code: string): Extract<MessageKey, `next.error${string}`
     case 'credentials-missing':
     case 'credentials-invalid':
     case 'unauthorized':
-      return 'next.error-credentials';
+      return client === 'claude' ? 'next.error-credentials' : 'next.error-credentials-other';
     case 'credentials-other-site':
-      return 'next.error-site';
+      return client === 'claude' ? 'next.error-site' : 'next.error-site-other';
     case 'plan-code-missing':
     case 'plan-changed':
       return 'next.error-plan';

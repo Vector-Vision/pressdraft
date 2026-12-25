@@ -35,9 +35,9 @@ Put the source material for an article here, one folder for each article, for ex
 
 - Notes and links in text or Markdown files, scripts, screenshots and photos (PNG, JPEG), PDF files.
 - Word documents: save them as PDF or text first.
-- Say in a sentence what the article should be about, e.g. in a file \`brief.md\`, or tell Claude.
+- Say in a sentence what the article should be about, e.g. in a file \`brief.md\`, or tell your assistant (Claude, Codex).
 
-Then ask Claude, for example: "Write an article from inbox/weather-station". Claude moves the material to the folder
+Then ask the assistant, for example: "Write an article from inbox/weather-station". It moves the material to the folder
 \`source/\` of the new article in \`articles/\`. Nothing in \`source/\` is uploaded, and git ignores it.
 `,
   gitignore: '# pressdraft: originals of the source material and the anonymization rules stay out of git',
@@ -143,9 +143,9 @@ Sem patří podklady k článku, pro každý článek jedna složka, například
 
 - Poznámky a odkazy v textových nebo Markdown souborech, skripty, screenshoty a fotky (PNG, JPEG), soubory PDF.
 - Dokumenty Wordu nejdřív uložte jako PDF nebo text.
-- Jednou větou napište, o čem má článek být, třeba do souboru \`zadani.md\`, nebo to řekněte Claudovi.
+- Jednou větou napište, o čem má článek být, třeba do souboru \`zadani.md\`, nebo to řekněte svému asistentovi (Claude, Codex).
 
-Pak Clauda požádejte, například: „Napiš článek z inbox/meteostanice“. Claude přesune podklady do složky \`source/\`
+Pak asistenta požádejte, například: „Napiš článek z inbox/meteostanice“. Podklady přesune do složky \`source/\`
 nového článku v \`articles/\`. Nic ze \`source/\` se nenahrává a git to ignoruje.
 `,
   gitignore: '# pressdraft: originály podkladů a pravidla anonymizace nepatří do gitu',

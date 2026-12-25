@@ -38,6 +38,16 @@ Only the latest version gets fixes.
   the random token from the link, and takes one password for the expected site only.
 - **The address with the password is removed from the browser history** by the page of the receiver; a private window
   keeps no history at all.
+- **The folder of the project is checked.** With Claude Code it is the folder of the session; a call cannot move it.
+  Codex starts the server in the folder of the plugin and names the working folder of the conversation with every
+  call; pressdraft takes that, or the argument `project`. A folder must be absolute and exist, and the folder of the
+  plugin, the home folder and the root of a drive are refused. The plan code contains the folder of the article, so
+  an approved plan does not fit an article of another project.
+- **A password belongs to its address, in every app.** A stored password is read only for the address it was
+  approved for, and the address of the target must match it before the password is sent; Codex changes nothing
+  about that.
+- **A slow site cannot make the tool write twice.** Work that outlasts a call goes on in the server, and asking
+  again waits for it instead of starting it again.
 - **Articles come from the project only.** They are chosen by name, images must be in the folder of the article,
   and folders outside the project are refused. The setup creates files in the project only.
 - **Images are copied, never changed.** `redact_image` reads an image from the folder of the article and writes the
@@ -66,6 +76,18 @@ Only the latest version gets fixes.
   is lost; your login password is not affected.
 - **Text can contain instructions.** Source material, articles and posts may come from others. The server tells Claude to
   treat them as content, which lowers the risk but does not remove it. Read the plan before you approve it.
+
+## Codex
+
+- Codex passes only a few environment variables to the server (e.g. `PATH`, `SYSTEMROOT`, `USERPROFILE`, `TEMP`)
+  and those its configuration names; credentials in other environment variables do not reach it. The plugin names
+  `PRESSDRAFT_TIMEOUT_SECONDS`, `PRESSDRAFT_PASSWORD_STORE` and, for the Secret Service and the browser on Linux,
+  `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `DISPLAY` and `WAYLAND_DISPLAY`.
+- The server runs outside the sandbox of Codex, like the servers of other plugins: it can open the browser, listen on
+  `127.0.0.1` and call the password store. What it writes is limited by its own checks above.
+- Codex asks the user before every tool without `readOnlyHint`; the write tools of pressdraft are such tools.
+- The working folder comes from `_meta` of the call (`codex/sandbox-state-meta`), which OpenAI does not document.
+  If Codex stops sending it, the tools ask for the argument `project` instead of guessing.
 
 ## The bundled server
 

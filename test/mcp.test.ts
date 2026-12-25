@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import pngjs from 'pngjs';
@@ -45,8 +45,8 @@ const pluginRunner = (main: object = MAIN, test: object = {}): ToolRunner =>
   new ToolRunner({ project, env: {}, settings: { main, test }, requireSite: true, fetch: wordpress.fetch });
 
 /** Calls a tool that has to work. */
-async function call(name: string, args: object = {}): Promise<Record<string, any>> {
-  const { ok, data } = await tools.run(name, args);
+async function call(name: string, args: object = {}, client?: string): Promise<Record<string, any>> {
+  const { ok, data } = await tools.run(name, args, { client });
   assert.ok(ok, JSON.stringify(data));
   assert.equal(typeof data['next_step'], 'string');
   return data;
@@ -208,7 +208,7 @@ describe('the tools', () => {
 
   it('do not take the folder of the plugin for a project', async () => {
     tools = runner({ env: { ...ENV, CLAUDE_PLUGIN_ROOT: project } });
-    await refused('setup', { target: 'production' }, 'profile-missing', /folder of the plugin/);
+    await refused('setup', { target: 'production' }, 'project-invalid', /folder of the plugin/);
   });
 });
 
@@ -280,9 +280,13 @@ describe('the anonymization of images', () => {
 describe('credentials', () => {
   it('are explained when they are missing, for the plugin and not for a terminal', async () => {
     tools = runner({ env: {} });
-    const data = await call('setup', { target: 'production', url: SITE });
+    const data = await call('setup', { target: 'production', url: SITE }, 'claude-code');
     assert.equal(data['status'], 'credentials-missing');
     assert.match(data['summary'], /\/plugin configure pressdraft/);
+    // Other clients have no settings form of the plugin.
+    const other = await call('setup', { target: 'production', url: SITE }, 'codex-mcp-client');
+    assert.doesNotMatch(other['summary'], /\/plugin configure|Claude Code/);
+    assert.match(other['summary'], /environment variables/);
     assert.doesNotMatch(data['summary'], /npx|Read-Host/);
     assert.match(data['summary'], /authorize-application\.php\?app_name=pressdraft/);
     assert.match(data['next_step'], /Never ask for the password/);
@@ -574,15 +578,23 @@ describe('the password from an approval in WordPress', () => {
     assert.match(waiting['summary'], /Signing in alone is not enough/);
   });
 
-  it('reads the site in the next call when the approval took most of the time of this one', async () => {
-    tools = approving({ readSiteWithinMs: -1 });
+  it('answers "working" on a slow site, stores the password at once and writes the profile only when the site is read', async () => {
+    tools = approving({ callBudgetMs: 400 });
     const waiting = await call('setup', { target: 'production', url: SITE });
     await approve(waiting['approval_link']);
-    const stored = await call('setup', { target: 'production', url: SITE });
-    assert.equal(stored['status'], 'password-stored');
+    wordpress.delayMs = 60;
+    const working = await call('setup', { target: 'production', url: SITE });
+    assert.equal(working['status'], 'working');
+    assert.match(working['next_step'], /same arguments/);
     assert.equal(store.items.size, 1);
+    assert.match(working['summary'], /stored/i);
     await assert.rejects(readFile(path.join(project, PROFILE_FILE)), { code: 'ENOENT' });
-    assert.equal((await call('setup', { target: 'production', url: SITE }))['status'], 'done');
+    let result = working;
+    for (let i = 0; i < 20 && result['status'] === 'working'; i++) result = await call('setup', { target: 'production', url: SITE });
+    assert.equal(result['status'], 'done');
+    assert.equal(result['password_stored'], true);
+    await readFile(path.join(project, PROFILE_FILE));
+    assert.equal(opened.length, 1);
   });
 
   it('falls back to the instructions when the site offers no application passwords', async () => {
@@ -708,6 +720,28 @@ describe('the bundled server in the plugin', () => {
     }
   });
 
+  it('has one version in package.json and in the manifests of Claude Code and Codex', async () => {
+    const read = async (file: string): Promise<any> => JSON.parse(await readFile(new URL(`../../${file}`, import.meta.url), 'utf8'));
+    const { version } = await read('package.json');
+    assert.equal((await read('plugin/.claude-plugin/plugin.json')).version, version);
+    assert.equal((await read('plugin/.codex-plugin/plugin.json')).version, version);
+    assert.equal((await read('package-lock.json')).version, version);
+  });
+
+  it('starts for Codex from its own configuration, without the settings of Claude Code', async () => {
+    const manifest = JSON.parse(await readFile(path.join(plugin, '.codex-plugin/plugin.json'), 'utf8'));
+    assert.equal(manifest.name, 'pressdraft');
+    const config = await readFile(path.join(plugin, manifest.mcpServers), 'utf8');
+    assert.doesNotMatch(config, /user_config|CLAUDE_/); // Codex fills in neither
+    const { command, args, cwd } = JSON.parse(config).mcpServers.pressdraft;
+    assert.deepEqual([command, cwd], ['node', '.']); // the arguments are relative to the plugin
+    await stat(path.join(plugin, args[0]));
+    await stat(path.join(plugin, manifest.skills, 'article/SKILL.md'));
+    const market = JSON.parse(await readFile(new URL('../../.agents/plugins/marketplace.json', import.meta.url), 'utf8'));
+    const entry = market.plugins.find((item: { name: string }) => item.name === 'pressdraft');
+    assert.equal(path.resolve(fileURLToPath(new URL('../../', import.meta.url)), entry.source.path), path.resolve(plugin));
+  });
+
   it('gets all settings of the plugin, and each sensitive one is marked', async () => {
     const { userConfig } = JSON.parse(await readFile(path.join(plugin, '.claude-plugin/plugin.json'), 'utf8'));
     const { env } = JSON.parse(await readFile(path.join(plugin, '.mcp.json'), 'utf8')).mcpServers.pressdraft;
@@ -721,5 +755,106 @@ describe('the bundled server in the plugin', () => {
     // Each field reaches the server under the name that readPluginSettings reads.
     const names = Object.keys(env).map((name) => name.replace(/^PRESSDRAFT_OPTION_/, ''));
     assert.deepEqual(names, ['MAIN_SITE', 'MAIN_USER', 'MAIN_PASSWORD', 'MAIN_AUTHOR', 'TEST_SITE', 'TEST_USER', 'TEST_PASSWORD', 'TEST_AUTHOR']);
+  });
+});
+
+describe('the folder of the project', () => {
+  const free = (context: Partial<ToolContext> = {}): ToolRunner =>
+    new ToolRunner({ env: ENV, requireSite: true, fetch: wordpress.fetch, homeFolder: root, ...context });
+  const codexMeta = (folder: string): object => ({ 'codex/sandbox-state-meta': { sandboxCwd: pathToFileURL(folder).href } });
+
+  it('comes from the working folder Codex sends with the call', async () => {
+    tools = free();
+    const { ok, data } = await tools.run('setup', { target: 'production', url: SITE }, { meta: codexMeta(project), client: 'codex-mcp-client' });
+    assert.ok(ok, JSON.stringify(data));
+    await readFile(path.join(project, PROFILE_FILE));
+    const listed = await tools.run('list_articles', {}, { meta: codexMeta(project) });
+    assert.ok(listed.ok, JSON.stringify(listed.data));
+  });
+
+  it('is asked for when nobody names it, and then taken from the argument', async () => {
+    tools = free();
+    const unknown = await refused('setup', { target: 'production', url: SITE }, 'project-unknown');
+    assert.match(unknown['next_step'], /project set to the absolute path/);
+    await call('setup', { target: 'production', url: SITE, project });
+    await readFile(path.join(project, PROFILE_FILE));
+  });
+
+  it('comes from the only root of a client that offers roots', async () => {
+    tools = free();
+    const { ok, data } = await tools.run('setup', { target: 'production', url: SITE }, { roots: () => Promise.resolve([project]) });
+    assert.ok(ok, JSON.stringify(data));
+    await readFile(path.join(project, PROFILE_FILE));
+  });
+
+  it('is never a relative path, a missing folder, the home folder, the root of a drive or the plugin', async () => {
+    tools = free({ pluginFolders: [project] });
+    await refused('setup', { target: 'production', url: SITE, project: 'articles' }, 'project-invalid', /not an absolute path/);
+    await refused('setup', { target: 'production', url: SITE, project: path.join(root, 'missing') }, 'project-invalid', /no such folder/);
+    await refused('setup', { target: 'production', url: SITE, project: root }, 'project-invalid', /home folder/);
+    await refused('setup', { target: 'production', url: SITE, project: path.parse(root).root }, 'project-invalid', /root of a drive/);
+    await refused('setup', { target: 'production', url: SITE, project }, 'project-invalid', /folder of the plugin/);
+    await refused('setup', { target: 'production', url: SITE }, 'project-unknown');
+  });
+
+  it('started in the folder of the plugin, the server asks instead of taking it', async () => {
+    tools = free({ startFolder: project, pluginFolders: [project] });
+    await refused('setup', { target: 'production', url: SITE }, 'project-unknown');
+  });
+
+  it('fixed for the server, it cannot be changed by the argument', async () => {
+    const other = await mkdtemp(path.join(root, 'other-'));
+    await refused('setup', { target: 'production', url: SITE, project: other }, 'project-mismatch', /works in that folder only/);
+    await call('setup', { target: 'production', url: SITE, project });
+  });
+
+  it('belongs to the plan code: the same article in another project has another code', async () => {
+    await setUp();
+    await writeArticle('Text.');
+    const first = (await call('plan_upload', { article: 'stations' }))['plan_code'];
+    const other = await mkdtemp(path.join(root, 'other-'));
+    await cp(project, other, { recursive: true });
+    tools = runner({ project: other });
+    const second = (await call('plan_upload', { article: 'stations' }))['plan_code'];
+    assert.notEqual(first, second);
+    await refused('upload_draft', { article: 'stations', plan_code: first }, 'plan-changed');
+  });
+});
+
+describe('a slow site', () => {
+  it('gets "working" answers while an upload goes on, and the upload is written once', async () => {
+    await setUp();
+    await writeArticle('Text.');
+    const plan = await call('plan_upload', { article: 'stations' });
+    tools = runner({ callBudgetMs: 150 });
+    wordpress.delayMs = 120; // an upload needs several requests: far more than one budget
+    const args = { article: 'stations', plan_code: plan['plan_code'] };
+    const first = await call('upload_draft', args);
+    assert.equal(first['status'], 'working');
+    assert.match(first['next_step'], /same arguments/);
+    const other = await call('list_terms');
+    assert.equal(other['status'], 'busy', JSON.stringify(other).slice(0, 400));
+    let result = first;
+    for (let i = 0; i < 40 && result['status'] === 'working'; i++) result = await call('upload_draft', args);
+    assert.equal(result['result'], 'created');
+    assert.equal(wordpress.posts.size, 1);
+    // Asked once more after the result, the old plan no longer fits: nothing is written twice.
+    wordpress.delayMs = 0;
+    await refused('upload_draft', args, 'plan-changed');
+    assert.equal(wordpress.posts.size, 1);
+  });
+
+  it('answers within the budget of a call while the setup reads the site', async () => {
+    tools = runner({ callBudgetMs: 200 });
+    wordpress.delayMs = 50;
+    const started = Date.now();
+    const first = await call('setup', { target: 'production', url: SITE });
+    assert.ok(Date.now() - started < 1000);
+    assert.equal(first['status'], 'working');
+    await assert.rejects(readFile(path.join(project, PROFILE_FILE)), { code: 'ENOENT' });
+    let result = first;
+    for (let i = 0; i < 40 && result['status'] === 'working'; i++) result = await call('setup', { target: 'production', url: SITE });
+    assert.equal(result['status'], 'done');
+    await readFile(path.join(project, PROFILE_FILE));
   });
 });

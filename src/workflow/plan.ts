@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import path from 'node:path';
 import type { ConvertOptions, MediaItem } from '../convert.js';
 import { message } from '../messages/message.js';
 import type { Message } from '../messages/message.js';
@@ -258,6 +259,8 @@ export async function preparePlan(
     result === 'published' || result === 'edited-in-wordpress'
       ? ''
       : planCode({
+          // The folder of the article belongs to the code: a plan of another project must not fit.
+          folder: path.resolve(folder),
           target: target.name,
           url: client.url,
           post: post?.id ?? null,

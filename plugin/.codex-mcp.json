@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "pressdraft": {
+      "command": "node",
+      "args": ["./server/pressdraft-mcp.mjs"],
+      "cwd": ".",
+      "startup_timeout_sec": 20,
+      "tool_timeout_sec": 120,
+      "env_vars": ["PRESSDRAFT_TIMEOUT_SECONDS", "PRESSDRAFT_PASSWORD_STORE", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY"]
+    }
+  }
+}

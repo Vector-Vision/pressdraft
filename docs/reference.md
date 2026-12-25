@@ -18,6 +18,27 @@ of articles.
 | `edit_block` | changes one block of a post; needs a plan code as well | WordPress |
 | `forget_password` | deletes the stored application password of a site | the password store of the system |
 
+Every tool takes the argument `project`, the absolute path of the folder of the project; it is needed only when a
+result asks for it. The folder is chosen in this order:
+
+1. the folder fixed when the server started (`--project`, or `CLAUDE_PROJECT_DIR` of Claude Code); an argument
+   `project` that names another folder is refused (`project-mismatch`),
+2. the argument `project`,
+3. the working folder the client sends with the call (Codex sends it in `_meta`, when the server declares the
+   experimental capability `codex/sandbox-state-meta`),
+4. the only root of a client that offers MCP roots,
+5. the folder the server was started in, unless it is the folder of the plugin.
+
+Otherwise the result is `project-unknown`. A folder must be absolute and exist, and must not be the folder of the
+plugin, the home folder or the root of a drive (`project-invalid`). Except for `setup`, it must contain
+`pressdraft.config.json`.
+
+**Slow sites.** A call answers within 45 seconds. Work that reads or writes the site (`setup`, `check_connection`,
+`list_terms`, `plan_upload`, `upload_draft`, `edit_block`) goes on after that, and the answer is `status:
+working`. The same tool with the same arguments in the same project waits for that work and gives its result; any
+other call meanwhile answers `status: busy` and does nothing. The work lives in the memory of the server: a
+server that is stopped loses it, and nothing that was not finished is written to the profile.
+
 ## The profile
 
 `pressdraft.config.json` describes one or more sites. Its format is in

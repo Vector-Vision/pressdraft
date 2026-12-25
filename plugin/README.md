@@ -1,4 +1,4 @@
-# pressdraft – plugin for Claude Code
+# pressdraft – plugin for Claude Code and Codex
 
 Write articles in Markdown and store them as drafts on your WordPress site. Claude checks the article, shows you a plan
 and writes only after you have approved it. Nothing is ever published: you do that in WordPress.
@@ -32,6 +32,20 @@ In older versions:
 ```
 
 In the Claude app: **+** → **Add plugins**.
+
+## Codex (the ChatGPT app)
+
+The folder holds a second manifest, `.codex-plugin/plugin.json`, with the server configuration `.codex-mcp.json`;
+Codex finds it through `.agents/plugins/marketplace.json` of the repository:
+
+```
+codex plugin marketplace add Vector-Vision/pressdraft
+codex plugin add pressdraft@pressdraft
+```
+
+Codex has no settings form; the address of the site is named in the conversation ("Set up my WordPress site …").
+The tools take the working folder of the conversation as the project. More in
+[getting started](../docs/getting-started.md#chatgpt-codex).
 
 ## Settings
 

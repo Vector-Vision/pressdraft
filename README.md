@@ -1,9 +1,9 @@
 # pressdraft
 
-Write articles in Markdown and store them as **drafts** on your own WordPress site, with Claude Code or from your own
-program. Before every write you see a plan and approve it. Nothing is ever published: you do that in WordPress.
+Write articles in Markdown and store them as **drafts** on your own WordPress site, with Claude Code, with Codex in the ChatGPT
+app, or from your own program. Before every write you see a plan and approve it. Nothing is ever published: you do that in WordPress.
 
-> **Status: early development**, version 0.3.0. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
+> **Status: early development**, version 0.5.0. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
 > published to npm yet.
 
 **Start here:** [Getting started](docs/getting-started.md) · [Začínáme (česky)](docs/zaciname.md)
@@ -17,7 +17,7 @@ stored in WordPress as a draft. You proofread and publish it there; edits you ma
 
 What you get:
 
-- a **plugin for Claude Code** with an MCP server of ten tools, the skill `/pressdraft:article` (from source material
+- a **plugin for Claude Code and for Codex** (the ChatGPT app) with an MCP server of ten tools, the skill `/pressdraft:article` (from source material
   to a draft) and the agent `pressdraft:editor` (checking, uploading, single edits); images are anonymized by the
   plugin itself, nothing else has to be installed,
 - a **library** for Node.js without dependencies, and a small command line program for the setup of a site.
@@ -55,6 +55,19 @@ your disk: `claude --plugin-dir ./plugin`; it is then called `pressdraft@inline`
 `/plugin` → pressdraft → **Configure options**, or before the start with
 `claude --plugin-dir ./plugin plugin configure pressdraft@inline --values-stdin` and the JSON
 `{"main_site": "https://blog.example.org"}` on stdin. Without the address Claude Code does not start its tools.
+
+### Codex (the ChatGPT app)
+
+The same plugin, with its own manifest for Codex. In a terminal with the Codex command line:
+
+```
+codex plugin marketplace add Vector-Vision/pressdraft
+codex plugin add pressdraft@pressdraft
+```
+
+Codex has no settings form: in a new conversation in the folder of your site, say "Set up my WordPress site
+https://blog.example.org for pressdraft". The approval in WordPress works as in Claude Code. Codex asks before every
+tool that writes. Details and what is not tested yet: [getting started](docs/getting-started.md#chatgpt-codex).
 
 ## Update and uninstall
 
