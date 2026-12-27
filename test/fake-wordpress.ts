@@ -67,7 +67,11 @@ export class FakeWordPress {
   /** Requests for which this returns true get no answer, until the client gives up (its timeout). */
   hang: ((method: string, route: string) => boolean) | undefined;
 
+  /** Requests made, including those that got no answer. */
+  requests = 0;
+
   readonly fetch = ((input: unknown, init: RequestInit) => {
+    this.requests += 1;
     const url = new URL(String(input));
     if (this.hang?.(init.method ?? 'GET', url.searchParams.get('rest_route') ?? '')) {
       return new Promise((_resolve, reject) => {

@@ -33,6 +33,19 @@ Otherwise the result is `project-unknown`. A folder must be absolute and exist, 
 plugin, the home folder or the root of a drive (`project-invalid`). Except for `setup`, it must contain
 `pressdraft.config.json`.
 
+**The author of new drafts.** `targets.<name>.author` in the profile, or the author in the plugin settings, which
+wins. When neither names one, the account may set another author and the site has more than one, the result of
+`setup` has `authors` (name and slug) and its `next_step` asks the user to choose; `author` in the result says the
+slug, where it comes from (`settings`, `profile`, `none`), the signed-in account and whether it may choose.
+`setup` with only `target` and `author` writes the author to the profile without asking the site, when the authors
+the profile has read include it; otherwise the whole setup runs. The slug of the signed-in account is a valid choice.
+Only another user than the signed-in one is sent to WordPress: a new draft is otherwise by the signed-in user, and an
+existing one keeps its author. Every plan has a line with the author and says which of these happens.
+
+**A request without an answer.** When the site does not answer in time, the error is `timeout`. For a call that
+writes nothing to WordPress, `next_step` says that nothing was changed and to call the same tool again; after
+`upload_draft`, `edit_block` with `plan_code` or `setup` with `draft`, it is not certain, and a new plan comes first.
+
 **Slow sites.** A call answers within 45 seconds. Work that reads or writes the site (`setup`, `check_connection`,
 `list_terms`, `plan_upload`, `upload_draft`, `edit_block`) goes on after that, and the answer is `status:
 working`. The same tool with the same arguments in the same project waits for that work and gives its result; any

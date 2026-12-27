@@ -311,36 +311,50 @@ Složky projektu a vašich článků se odinstalace nedotkne.
 
 ## ChatGPT (Codex)
 
-pressdraft funguje i s Codexem v aplikaci ChatGPT: stejné nástroje i skill, jen s vlastním manifestem. Kroky jsou
-vyzkoušené s příkazovou řádkou Codexu (verze 0.167) ve Windows; jak je ukazuje aplikace ChatGPT, tady zatím popsané
-není.
+pressdraft funguje i s Codexem v aplikaci ChatGPT: stejné nástroje i skill, jen s vlastním manifestem. Vyzkoušeno
+v aplikaci ChatGPT ve Windows 2026-12-27 proti místnímu testovacímu webu. Zatím nevyzkoušeno: přidání tržiště
+z GitHubu (zkouška použila místní složku), stránka schválení ve WordPressu z aplikace (heslo už bylo uložené), macOS
+a Linux.
 
 1. **Node.js 22 nebo novější** a **WordPress** jako v krocích 1 a 2.
-2. **Instalace** v terminálu, kde funguje příkaz `codex`:
+2. **Instalace v aplikaci:** na stránce **Pluginy** klikněte na **Přidat**. V okně **Přidat tržiště s pluginy** zadejte
+   do pole **Zdroj** `Vector-Vision/pressdraft` (aplikace přijme repozitář na GitHubu, adresu Gitu nebo místní složku),
+   pole **Git reference** a **Řídké cesty** nechte prázdná a klikněte na **Přidat tržiště**. Pak nainstalujte pressdraft
+   z katalogu tohoto tržiště (**Procházet katalog**). Detail nainstalovaného pluginu ukazuje MCP server pressdraft,
+   skill Article a verzi.
+
+   **Nebo v terminálu**, kde funguje příkaz `codex`:
 
    ```
    codex plugin marketplace add Vector-Vision/pressdraft
    codex plugin add pressdraft@pressdraft
    ```
 
-   `codex plugin list` pak ukáže `pressdraft@pressdraft  installed, enabled`. Codex si plugin zkopíruje do své
-   složky; nástroje jsou v konverzacích začatých po instalaci.
+   `codex plugin list` pak ukáže `pressdraft@pressdraft  installed, enabled`. Nástroje jsou v konverzacích začatých
+   po instalaci.
 3. **Projekt:** začněte konverzaci ve složce svého webu, jako v kroku 5. pressdraft bere pracovní složku konverzace
    jako projekt; nikdy nepracuje ve složce pluginu, v domovské složce ani v kořeni disku.
 4. **Nastavení webu:** Codex nemá nastavení pluginu, adresu tedy řekněte v konverzaci:
 
    > Nastav můj web s WordPressem https://blog.example.org pro pressdraft.
 
-   Schválení ve WordPressu je stejné jako v kroku 6 a heslo jde do úložiště hesel systému, jen pro tuto adresu.
-5. **Schvalování:** Codex se ptá před každým nástrojem, který zapisuje (`setup`, `list_terms`, který
-   obnovuje profil, `upload_draft`, `edit_block`, `redact_image`, `forget_password`); nástroje, které jen čtou, běží bez ptaní. Pravidlem zůstává plán schválený
-   v konverzaci: `upload_draft` povolte jen pro plán, který jste si přečetli.
+   Schválení ve WordPressu je stejné jako v kroku 6 a heslo jde do úložiště hesel systému, jen pro tuto adresu. Smí-li
+   účet nastavit autorem jiného uživatele, Codex se pak zeptá, kdo má být autorem nových konceptů; odpověď se zapíše do
+   profilu a platnou odpovědí je i přihlášený účet.
+5. **Schvalování:** platí schválení plánu v konverzaci: před každým nahráním uvidíte plán i s autorem a Codex nahraje
+   jen plán, který jste schválili. Na dialog aplikace se nespoléhejte. Nástroje, které zapisují (`setup`, `list_terms`,
+   který obnovuje profil, `upload_draft`, `edit_block`, `redact_image`, `forget_password`), v Codexu schválení
+   potřebují, ale v desktopové aplikaci ho ve výchozím stavu dává AI posuzovatel („Approve for me“) a vás se pak nikdo
+   neptá. Chcete-li je schvalovat sami, zvolte v ovládání oprávnění pod polem pro zprávu **Ask for approval** (názvy
+   podle anglické dokumentace OpenAI, česká aplikace je může pojmenovat jinak), nebo v konfiguraci Codexu nastavte
+   `approvals_reviewer = "user"` ([OpenAI: Auto-review](https://learn.chatgpt.com/docs/sandboxing/auto-review)).
 6. **Pomalý web:** volání odpoví nejpozději asi za 45 sekund. Je-li web pomalejší, odpověď je „working“ a práce
    pokračuje; Codex se zeptá znovu a dostane výsledek. Nic se nezapíše dvakrát.
 7. **Články:** kroky 7 až 13 jsou stejné; kde stojí Claude, je to Codex.
 
-**Odinstalace:** řekněte „Zapomeň uložené heslo mého webu“, pak `codex plugin remove pressdraft@pressdraft`
-a `codex plugin marketplace remove pressdraft`. Heslo zrušte i ve WordPressu, jak je popsáno výše.
+**Odinstalace:** řekněte „Zapomeň uložené heslo mého webu“, pak plugin odinstalujte v jeho detailu v aplikaci
+(**Odinstalovat**, nebo `codex plugin remove pressdraft@pressdraft` v terminálu) a tržiště odeberte příkazem
+`codex plugin marketplace remove pressdraft`. Heslo zrušte i ve WordPressu, jak je popsáno výše.
 
 ## Dál
 

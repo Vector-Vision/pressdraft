@@ -36,14 +36,17 @@ In the Claude app: **+** → **Add plugins**.
 ## Codex (the ChatGPT app)
 
 The folder holds a second manifest, `.codex-plugin/plugin.json`, with the server configuration `.codex-mcp.json`;
-Codex finds it through `.agents/plugins/marketplace.json` of the repository:
+Codex finds it through `.agents/plugins/marketplace.json` of the repository. In the ChatGPT app, add a marketplace of
+plugins with the source `Vector-Vision/pressdraft` on the page of plugins and install pressdraft from its catalog; or in
+a terminal:
 
 ```
 codex plugin marketplace add Vector-Vision/pressdraft
 codex plugin add pressdraft@pressdraft
 ```
 
-Codex has no settings form; the address of the site is named in the conversation ("Set up my WordPress site …").
+Codex has no settings form; the address of the site is named in the conversation ("Set up my WordPress site …"),
+and the setup asks who the author of new drafts is.
 The tools take the working folder of the conversation as the project. More in
 [getting started](../docs/getting-started.md#chatgpt-codex).
 

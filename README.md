@@ -58,7 +58,8 @@ your disk: `claude --plugin-dir ./plugin`; it is then called `pressdraft@inline`
 
 ### Codex (the ChatGPT app)
 
-The same plugin, with its own manifest for Codex. In a terminal with the Codex command line:
+The same plugin, with its own manifest for Codex. In the ChatGPT app, on the page of plugins, add a marketplace with
+the source `Vector-Vision/pressdraft` and install pressdraft from its catalog. Or in a terminal:
 
 ```
 codex plugin marketplace add Vector-Vision/pressdraft
@@ -66,8 +67,10 @@ codex plugin add pressdraft@pressdraft
 ```
 
 Codex has no settings form: in a new conversation in the folder of your site, say "Set up my WordPress site
-https://blog.example.org for pressdraft". The approval in WordPress works as in Claude Code. Codex asks before every
-tool that writes. Details and what is not tested yet: [getting started](docs/getting-started.md#chatgpt-codex).
+https://blog.example.org for pressdraft". The approval in WordPress works as in Claude Code, and Codex asks you who
+the author of new drafts is. The approval that counts is the plan in the conversation: the desktop app may let an AI
+reviewer approve the tools instead of asking you. Tried in the ChatGPT app on Windows; details and what is not tried
+yet: [getting started](docs/getting-started.md#chatgpt-codex).
 
 ## Update and uninstall
 

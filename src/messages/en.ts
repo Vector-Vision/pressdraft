@@ -149,6 +149,7 @@ export const en = {
   'plan.published': 'Post {id} is published ({status}) and is not overwritten; nothing was uploaded. Edit single blocks instead.',
   'plan.featured-missing': 'The featured image, media {id}, does not exist on the site; the featured image will not be set.',
   'plan.author-skipped': 'This account may not make another user the author (role Author). The draft will be by the signed-in user; set the author {name} in WordPress.',
+  'plan.author-skipped-update': 'This account may not make another user the author (role Author). The draft keeps its author {now}; set the author {name} in WordPress.',
   'upload.filtered': 'WordPress stored {count} block(s) differently from the article, because it filters the HTML of this account or a plugin changes it. Look at the draft.',
 
   // --- edit of one block ---
@@ -200,6 +201,9 @@ export const en = {
   'detail.user-coauthor': 'user {id}, Co-Authors term {term}',
   'detail.author-role': 'the role of the signed-in user does not allow it',
   'detail.author-self': 'the signed-in user',
+  'detail.author-default': 'the signed-in user; no other author is set',
+  'detail.author-kept': 'as set in WordPress; the upload does not change the author',
+  'detail.author-change': '{detail}; instead of {old}',
   'detail.image-gone': 'no longer in WordPress',
   'detail.image-changed': 'the file changed',
   'detail.image-new': 'new',
@@ -281,6 +285,8 @@ export const en = {
   'setup.role-filtered': 'WordPress filters the HTML of this account. The blocks of this tool get through; after each upload it reports any block that WordPress stored differently.',
   'setup.author-unknown': 'The site has no author "{slug}". It has: {authors}.',
   'setup.author-setting': 'Author of new drafts, from the settings: {slug}.',
+  'setup.author-open': 'Nobody has chosen the author of new drafts yet; until then they are by the signed-in account {user}. Authors of the site: {authors}.',
+  'setup.author-set': 'Author of new drafts: {name} ({slug}), written to {file}. The site was not read again: the author is among the authors read at {read}.',
   'setup.author-setting-unknown': 'The site has no author "{slug}", which the settings name. It has: {authors}. Plans refuse it until the setting is corrected.',
   'setup.author-setting-skipped': 'The author "{slug}" from the settings cannot be set with this account (role Author). Plans skip it with a warning; set the author in WordPress, or use an account with the role Editor.',
   'setup.terms': 'Read categories: {categories}, tags: {tags}, authors: {authors}.',
@@ -328,6 +334,8 @@ export const en = {
   'next.error-published': 'Nothing was uploaded. Change single blocks with edit_block, when the user asks for it.',
   'next.setup-credentials': 'Give the user these instructions. Never ask for the password in the conversation and never write it to a file.',
   'next.setup-done': 'Tell the user what was written. Ask them to fill in the style guide and the anonymization rules before the first article.',
+  'next.setup-author': 'Tell the user what was written. Then ask them who should be the author of new drafts: one of the authors in authors (name and slug), or the signed-in account {user}. Do not choose for them. Call setup again with the same target and author set to the slug they chose; nothing else is needed, and the site is not read again. Then ask them to fill in the style guide and the anonymization rules before the first article.',
+  'next.setup-author-set': 'Tell the user who the author of new drafts is now. Every plan shows the author.',
   'setup.awaiting': 'Waiting for the approval of the application password for {site} (at most {minutes} minutes). The browser shows the approval page of WordPress, or a page of pressdraft with two ways: the approval, or a form for a password copied by hand. Signing in alone is not enough: the connection must be approved on the approval page. The password is made for the account signed in to WordPress there: use the account for the tool, not an administrator (in a private window if this browser is signed in as somebody else). Nothing was written.',
   'setup.approval-rejected': 'The connection to {site} was not approved in WordPress. Nothing was stored.',
   'setup.approval-expired': 'The approval for {site} was not finished in time. Nothing was stored. If it was approved in WordPress after all, an unused password "pressdraft" is left there; revoke it under Application passwords: {profile}',
@@ -386,6 +394,7 @@ export const en = {
   'next.error-profile-invalid': 'Tell the user what is wrong with the profile. Correct it only when they agree; the problem is named above.',
   'next.error-tag': 'Use an existing tag, or ask the user to create the tag in WordPress.',
   'next.error-unknown': 'It is not certain whether WordPress carried out the request. Make a new plan before you try again.',
+  'next.error-timeout-read': 'The site did not answer in time, but the request only read: nothing was changed. Tell the user that the site is slow, and call the same tool again with the same arguments.',
 
   // --- command line ---
   'cli.usage': `Usage: pressdraft init [options]

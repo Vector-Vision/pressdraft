@@ -19739,6 +19739,7 @@ var cs = {
   "plan.published": "Příspěvek {id} je zveřejněný ({status}) a nepřepisuje se; nic nebylo nahráno. Upravujte jednotlivé bloky.",
   "plan.featured-missing": "Náhledový obrázek, médium {id}, na webu není; náhled se nenastaví.",
   "plan.author-skipped": "Tento účet nesmí nastavit autorem jiného uživatele (role Redaktor). Koncept bude od přihlášeného uživatele; autora {name} nastavte ve WordPressu.",
+  "plan.author-skipped-update": "Tento účet nesmí nastavit autorem jiného uživatele (role Redaktor). Koncept si ponechá autora {now}; autora {name} nastavte ve WordPressu.",
   "upload.filtered": "WordPress uložil některé bloky jinak, než jsou v článku (počet: {count}), protože HTML tohoto účtu filtruje nebo ho mění plugin. Koncept si prohlédněte.",
   "block.action": "Neznámá akce „{action}“; použijte replace nebo insert-after.",
   "block.choose": "Uveďte, který blok změnit: buď text, který obsahuje, nebo jeho číslo.",
@@ -19786,6 +19787,9 @@ var cs = {
   "detail.user-coauthor": "uživatel {id}, term Co-Authors {term}",
   "detail.author-role": "role přihlášeného uživatele to nedovoluje",
   "detail.author-self": "přihlášený uživatel",
+  "detail.author-default": "přihlášený uživatel; jiný autor není nastavený",
+  "detail.author-kept": "jak je nastavený ve WordPressu; nahrání autora nemění",
+  "detail.author-change": "{detail}; místo {old}",
   "detail.image-gone": "ve WordPressu už není",
   "detail.image-changed": "soubor se změnil",
   "detail.image-new": "nový",
@@ -19863,6 +19867,8 @@ var cs = {
   "setup.role-filtered": "WordPress filtruje HTML tohoto účtu. Bloky tohoto nástroje projdou; po každém nahrání nástroj ohlásí bloky, které WordPress uložil jinak.",
   "setup.author-unknown": "Web nemá autora „{slug}“. Má: {authors}.",
   "setup.author-setting": "Autor nových konceptů podle nastavení: {slug}.",
+  "setup.author-open": "Autora nových konceptů zatím nikdo nevybral; do té doby budou od přihlášeného účtu {user}. Autoři webu: {authors}.",
+  "setup.author-set": "Autor nových konceptů: {name} ({slug}), zapsáno do {file}. Web se znovu nečetl: autor je mezi autory načtenými {read}.",
   "setup.author-setting-unknown": "Web nemá autora „{slug}“, kterého uvádí nastavení. Má: {authors}. Plány ho odmítnou, dokud nastavení neopravíte.",
   "setup.author-setting-skipped": "Autora „{slug}“ z nastavení tento účet nastavit nemůže (role Redaktor). Plány ho přeskočí s upozorněním; autora nastavte ve WordPressu, nebo použijte účet s rolí Šéfredaktor.",
   "setup.terms": "Načteno: kategorie {categories}, štítky {tags}, autoři {authors}.",
@@ -19906,6 +19912,8 @@ var cs = {
   "next.error-published": "Nic se nenahrálo. Když o to uživatel požádá, měňte jednotlivé bloky přes edit_block.",
   "next.setup-credentials": "Předejte uživateli tento návod. Heslo nikdy nechtějte v konverzaci a nikdy ho nezapisujte do souboru.",
   "next.setup-done": "Řekněte uživateli, co se zapsalo. Požádejte ho, aby před prvním článkem doplnil pravidla stylu a anonymizace.",
+  "next.setup-author": "Řekněte uživateli, co se zapsalo. Pak se ho zeptejte, kdo má být autorem nových konceptů: jeden z autorů v authors (jméno a slug), nebo přihlášený účet {user}. Nevybírejte za něj. Zavolejte setup znovu se stejným target a s author nastaveným na zvolený slug; nic dalšího není třeba a web se znovu nečte. Pak ho požádejte, aby před prvním článkem doplnil pravidla stylu a anonymizace.",
+  "next.setup-author-set": "Řekněte uživateli, kdo je teď autorem nových konceptů. Každý plán autora ukazuje.",
   "setup.awaiting": "Čeká se na schválení hesla aplikace pro {site} (nejvýš {minutes} minut). Prohlížeč ukazuje stránku schválení ve WordPressu, nebo stránku pressdraftu se dvěma cestami: schválení, nebo formulář pro ručně zkopírované heslo. Samotné přihlášení nestačí: připojení je třeba na stránce schválení schválit. Heslo vznikne účtu, který je tam ve WordPressu přihlášený: použijte účet pro nástroj, ne administrátora (v anonymním okně, je-li prohlížeč přihlášený jako někdo jiný). Nic se nezapsalo.",
   "setup.approval-rejected": "Připojení k {site} nebylo ve WordPressu schváleno. Nic se neuložilo.",
   "setup.approval-expired": "Schválení pro {site} se nedokončilo včas. Nic se neuložilo. Pokud se ve WordPressu přece jen schválilo, zůstalo tam nepoužité heslo „pressdraft“; zrušte ho v části Hesla aplikací: {profile}",
@@ -19964,6 +19972,7 @@ var cs = {
   "next.error-profile-invalid": "Řekněte uživateli, co je v profilu špatně. Opravte to, jen když souhlasí; chyba je popsaná výše.",
   "next.error-tag": "Použijte existující štítek, nebo požádejte uživatele, aby ho založil ve WordPressu.",
   "next.error-unknown": "Není jisté, jestli WordPress požadavek provedl. Než to zkusíte znovu, udělejte nový plán.",
+  "next.error-timeout-read": "Web neodpověděl včas, ale požadavek jen četl: nic se nezměnilo. Řekněte uživateli, že web je pomalý, a zavolejte stejný nástroj znovu se stejnými argumenty.",
   "cli.usage": `Použití: pressdraft init [volby]
 
 Nastaví web s WordPressem: ověří připojení, načte kategorie a bloky, zapíše {profile}.
@@ -20123,6 +20132,7 @@ var en = {
   "plan.published": "Post {id} is published ({status}) and is not overwritten; nothing was uploaded. Edit single blocks instead.",
   "plan.featured-missing": "The featured image, media {id}, does not exist on the site; the featured image will not be set.",
   "plan.author-skipped": "This account may not make another user the author (role Author). The draft will be by the signed-in user; set the author {name} in WordPress.",
+  "plan.author-skipped-update": "This account may not make another user the author (role Author). The draft keeps its author {now}; set the author {name} in WordPress.",
   "upload.filtered": "WordPress stored {count} block(s) differently from the article, because it filters the HTML of this account or a plugin changes it. Look at the draft.",
   // --- edit of one block ---
   "block.action": 'Unknown action "{action}"; use replace or insert-after.',
@@ -20172,6 +20182,9 @@ var en = {
   "detail.user-coauthor": "user {id}, Co-Authors term {term}",
   "detail.author-role": "the role of the signed-in user does not allow it",
   "detail.author-self": "the signed-in user",
+  "detail.author-default": "the signed-in user; no other author is set",
+  "detail.author-kept": "as set in WordPress; the upload does not change the author",
+  "detail.author-change": "{detail}; instead of {old}",
   "detail.image-gone": "no longer in WordPress",
   "detail.image-changed": "the file changed",
   "detail.image-new": "new",
@@ -20251,6 +20264,8 @@ var en = {
   "setup.role-filtered": "WordPress filters the HTML of this account. The blocks of this tool get through; after each upload it reports any block that WordPress stored differently.",
   "setup.author-unknown": 'The site has no author "{slug}". It has: {authors}.',
   "setup.author-setting": "Author of new drafts, from the settings: {slug}.",
+  "setup.author-open": "Nobody has chosen the author of new drafts yet; until then they are by the signed-in account {user}. Authors of the site: {authors}.",
+  "setup.author-set": "Author of new drafts: {name} ({slug}), written to {file}. The site was not read again: the author is among the authors read at {read}.",
   "setup.author-setting-unknown": 'The site has no author "{slug}", which the settings name. It has: {authors}. Plans refuse it until the setting is corrected.',
   "setup.author-setting-skipped": 'The author "{slug}" from the settings cannot be set with this account (role Author). Plans skip it with a warning; set the author in WordPress, or use an account with the role Editor.',
   "setup.terms": "Read categories: {categories}, tags: {tags}, authors: {authors}.",
@@ -20296,6 +20311,8 @@ var en = {
   "next.error-published": "Nothing was uploaded. Change single blocks with edit_block, when the user asks for it.",
   "next.setup-credentials": "Give the user these instructions. Never ask for the password in the conversation and never write it to a file.",
   "next.setup-done": "Tell the user what was written. Ask them to fill in the style guide and the anonymization rules before the first article.",
+  "next.setup-author": "Tell the user what was written. Then ask them who should be the author of new drafts: one of the authors in authors (name and slug), or the signed-in account {user}. Do not choose for them. Call setup again with the same target and author set to the slug they chose; nothing else is needed, and the site is not read again. Then ask them to fill in the style guide and the anonymization rules before the first article.",
+  "next.setup-author-set": "Tell the user who the author of new drafts is now. Every plan shows the author.",
   "setup.awaiting": "Waiting for the approval of the application password for {site} (at most {minutes} minutes). The browser shows the approval page of WordPress, or a page of pressdraft with two ways: the approval, or a form for a password copied by hand. Signing in alone is not enough: the connection must be approved on the approval page. The password is made for the account signed in to WordPress there: use the account for the tool, not an administrator (in a private window if this browser is signed in as somebody else). Nothing was written.",
   "setup.approval-rejected": "The connection to {site} was not approved in WordPress. Nothing was stored.",
   "setup.approval-expired": 'The approval for {site} was not finished in time. Nothing was stored. If it was approved in WordPress after all, an unused password "pressdraft" is left there; revoke it under Application passwords: {profile}',
@@ -20354,6 +20371,7 @@ var en = {
   "next.error-profile-invalid": "Tell the user what is wrong with the profile. Correct it only when they agree; the problem is named above.",
   "next.error-tag": "Use an existing tag, or ask the user to create the tag in WordPress.",
   "next.error-unknown": "It is not certain whether WordPress carried out the request. Make a new plan before you try again.",
+  "next.error-timeout-read": "The site did not answer in time, but the request only read: nothing was changed. Tell the user that the site is slow, and call the same tool again with the same arguments.",
   // --- command line ---
   "cli.usage": `Usage: pressdraft init [options]
 
@@ -24634,9 +24652,9 @@ async function preparePlan(target2, folder, options) {
       add("create", message("item.tag", { name }));
     }
   }
-  const author = await findAuthor(target2);
-  if (author) add(author.skipped ? "skip" : "use", message("item.author", { name: author.name }), author.detail);
-  if (author?.skipped) warnings.push(message("plan.author-skipped", { name: author.name }));
+  const author = await planAuthor(target2, post);
+  add(author.action, message("item.author", { name: author.name }), author.detail);
+  if (author.warning) warnings.push(author.warning);
   const uploads = [];
   const resolveImage = async (image) => {
     const known = state.media.get(image.path);
@@ -24801,20 +24819,36 @@ function automaticImage(target2, article2) {
   const category = Object.keys(byCategory).find((name) => sameName(name, article2.categories[0] ?? ""));
   return category === void 0 ? fallback : byCategory[category];
 }
-async function findAuthor({ client, author: slug }) {
-  if (!slug) return void 0;
+async function planAuthor({ client, author: slug }, post) {
   const me = await currentUser(client);
-  if (me.slug === slug) return { name: me.name, detail: message("detail.author-self") };
-  const author = (await listAuthors(client)).find((user) => user.slug === slug);
-  if (!author) throw new WorkflowError("author-missing", message("term.author-missing", { slug }));
-  if (me.capabilities?.["edit_others_posts"] !== true) {
-    return { name: author.name, skipped: true, detail: message("detail.author-role") };
+  const myName = decodeEntities(me.name);
+  let authors;
+  const all = async () => authors ??= await listAuthors(client);
+  const nameOf = async (id3) => id3 === me.id ? myName : (await all()).find((user) => user.id === id3)?.name ?? userNumber(id3);
+  const wanted = slug && slug !== me.slug ? (await all()).find((user) => user.slug === slug) : void 0;
+  if (slug && slug !== me.slug && !wanted) throw new WorkflowError("author-missing", message("term.author-missing", { slug }));
+  if (!wanted) {
+    const detail2 = message(slug ? "detail.author-self" : "detail.author-default");
+    if (!post) return { name: myName, action: "use", detail: detail2 };
+    if (post.author === me.id) return { name: myName, action: "unchanged", detail: detail2 };
+    return { name: await nameOf(post.author), action: "keep", detail: message("detail.author-kept") };
   }
-  const term = await findCoauthorTerm(client, slug);
-  const { id: id2, name } = author;
-  if (term === void 0) return { name, id: id2, detail: message("detail.user", { id: id2 }) };
-  return { name, id: id2, term, detail: message("detail.user-coauthor", { id: id2, term }) };
+  if (me.capabilities?.["edit_others_posts"] !== true) {
+    const detail2 = message("detail.author-role");
+    if (!post) return { name: wanted.name, action: "skip", detail: detail2, warning: message("plan.author-skipped", { name: wanted.name }) };
+    const now = await nameOf(post.author);
+    return { name: wanted.name, action: "skip", detail: detail2, warning: message("plan.author-skipped-update", { name: wanted.name, now }) };
+  }
+  const term = await findCoauthorTerm(client, wanted.slug);
+  const { id: id2, name } = wanted;
+  const detail = term === void 0 ? message("detail.user", { id: id2 }) : message("detail.user-coauthor", { id: id2, term });
+  const sameTerm = term === void 0 || post?.coauthors.join() === String(term);
+  if (!post) return { name, id: id2, term, action: "use", detail };
+  if (post.author === id2 && sameTerm) return { name, id: id2, term, action: "unchanged", detail };
+  const old = await nameOf(post.author);
+  return { name, id: id2, term, action: "update", detail: message("detail.author-change", { detail, old }) };
 }
+var userNumber = (id2) => `#${id2}`;
 async function findCoauthorTerm(client, slug) {
   try {
     const { data } = await client.get("/wp/v2/coauthors", { slug: `cap-${slug}`, _fields: "id" });
@@ -25239,13 +25273,18 @@ var Setup = class {
     this.reportBlocks(capabilities.blocks, unknownBlocks);
     setOrDelete(site, "author", await this.askAuthor(account, site));
     this.reportAuthorSetting(name, account, cache.authors);
+    const author = this.authorChoice(name, account, site);
+    if (author.open) {
+      const authors = author.authors.map((item) => `${item.name} (${item.slug})`);
+      this.tell(message("setup.author-open", { user: account.user.slug, authors }));
+    }
     const nobody = localize(message("approver.default"), this.language);
     const approver = await this.question("approver", message("setup.ask-approver"), site.approver ?? nobody);
     setOrDelete(site, "approver", approver === nobody ? "" : approver);
     const profile = await this.writeFiles(file, old?.profile, name, site);
     const testDraft = await this.createTestDraft(profile, name, site);
     this.tell(message("setup.done", { file }));
-    return { status: "done", profile, target: name, testDraft };
+    return { status: "done", profile, target: name, testDraft, author };
   }
   // --- questions ---
   tell(text2) {
@@ -25319,13 +25358,27 @@ var Setup = class {
   }
   async askAuthor({ user, can }, { author = "", cache }) {
     if (!can.editOthersPosts && !this.answers.author) return author;
-    const slugs = (cache?.authors ?? []).map(({ slug }) => slug);
+    const slugs = [.../* @__PURE__ */ new Set([...(cache?.authors ?? []).map(({ slug }) => slug), user.slug])];
     return this.question(
       "author",
       message("setup.ask-author", { user: user.slug }),
       author,
       (answer) => answer === "" || slugs.includes(answer) ? void 0 : message("setup.author-unknown", { slug: answer, authors: slugs })
     );
+  }
+  authorChoice(name, { user, can }, site) {
+    const setting = (this.options.env ?? process.env)[authorVariable(name)]?.trim();
+    const slug = setting || site.author;
+    const authors = (site.cache?.authors ?? []).map(({ name: who, slug: id2 }) => ({ name: who, slug: id2 }));
+    const open2 = !slug && can.editOthersPosts && authors.some((item) => item.slug !== user.slug);
+    return {
+      ...slug && { slug },
+      source: setting ? "settings" : site.author ? "profile" : "none",
+      account: { name: user.name, slug: user.slug },
+      canChoose: can.editOthersPosts,
+      authors,
+      open: open2
+    };
   }
   /** The text of an expected error, so that a person can correct the answer. */
   async problemOf(action) {
@@ -25501,6 +25554,20 @@ var Setup = class {
     }
   }
 };
+async function setAuthor(folder, target2, slug) {
+  const file = path12.join(path12.resolve(folder), PROFILE_FILE);
+  if (!await stat5(file).catch(missingFile)) return void 0;
+  const loaded = await loadProfile(file);
+  const site = Object.hasOwn(loaded.profile.targets, target2) ? loaded.profile.targets[target2] : void 0;
+  const author = site?.cache?.authors.find((item) => item.slug === slug);
+  if (loaded.legacy || !site?.cache || !author) return void 0;
+  const profile = {
+    ...loaded,
+    profile: { ...loaded.profile, targets: { ...loaded.profile.targets, [target2]: { ...site, author: slug } } }
+  };
+  await saveProfile(profile);
+  return { profile, author: { name: author.name, slug: author.slug }, read: site.cache.read };
+}
 function setOrDelete(site, name, value) {
   if (value) site[name] = value;
   else delete site[name];
@@ -26184,7 +26251,10 @@ var TOOLS = [
           type: "boolean",
           description: "Whether it is a test site. Only when the user says so; by default only an address of this computer is one."
         },
-        author: { type: "string", description: "Slug of the author of new posts for the profile. An author in the plugin settings wins over it." },
+        author: {
+          type: "string",
+          description: "Slug of the author of new drafts, as the user chose it; the slug of the signed-in account keeps them by that account. Given with only target for a site that is set up, it is written to the profile without reading the site again. An author in the plugin settings wins over it."
+        },
         approver: { type: "string", description: "Who approves the plans, as the messages should call them." },
         draft: { type: "boolean", description: "Whether to create a draft with every kind of block; test sites only." },
         open_browser: { type: "boolean", description: "Whether to open the approval of the password in the browser when credentials are missing; true by default." }
@@ -26291,6 +26361,7 @@ var INSTRUCTIONS = `Tools for writing articles as WordPress drafts. The articles
 - The result edited-in-wordpress is not an error. Somebody, e.g. the proofreader, edited the draft in WordPress and that version counts. Upload nothing and overwrite nothing. Take the differences into the article only when the user asks for it. There is no way to force an upload.
 - A published post is changed only block by block, with edit_block: first without plan_code, then, after approval of exactly that change, with it.
 - When a plan code does not match, something has changed: make a new plan and ask again.
+- The author of new drafts is the user's choice. When setup returns authors, ask the user and never choose for them. Show the author line of every plan.
 - Do not invent facts, IDs or URLs. Use what is in the source material or verified; say what you could not verify. Categories must exist; new tags are created by the user.
 - Images that go out are copies made with redact_image, never the originals. Look at every copy whole afterwards, and ask the user to look at it too.
 - Never ask for a password, and never print or save one. The setup gets it by an approval in WordPress and keeps it in the password store of the system; the plugin settings and environment variables win over that.
@@ -26369,13 +26440,13 @@ var ToolRunner = class {
       const result = await run2.call(name);
       return { ok: true, data: translate(result, call.progress.language) };
     } catch (error2) {
-      return failure2(error2, call.progress.language, call.client);
+      return failure2(error2, call.progress.language, call.client, writesSite(name, args));
     }
   }
 };
-function failure2(error2, language, client) {
+function failure2(error2, language, client, writes = true) {
   const code = error2 instanceof WorkflowError || error2 instanceof WpError ? error2.code : "internal";
-  const next = localize(message(nextAfterError(code, client)), language);
+  const next = localize(message(code === "timeout" && !writes ? "next.error-timeout-read" : nextAfterError(code, client)), language);
   return { ok: false, data: { error: localize(error2, language), code, next_step: next } };
 }
 function busy(job, tool, language) {
@@ -26391,6 +26462,13 @@ function busy(job, tool, language) {
       next_step: localize(message("next.busy", { tool: other, asked: tool }), language)
     }
   };
+}
+function writesSite(name, args) {
+  const given = (key) => isObject2(args) ? args[key] : void 0;
+  if (name === "upload_draft") return true;
+  if (name === "edit_block") return typeof given("plan_code") === "string" && given("plan_code") !== "";
+  if (name === "setup") return given("draft") === true;
+  return false;
 }
 function jobKey(name, args, project3) {
   const rest = isObject2(args) ? Object.fromEntries(Object.entries(args).filter(([key]) => key !== "project" && key !== "open_browser").sort(([a], [b]) => a.localeCompare(b))) : {};
@@ -26502,6 +26580,8 @@ var Run = class {
     });
     const language = LANGUAGES.find((item) => item === this.args["language"]);
     if (language) this.language = language;
+    const quick = await this.authorOnly(name, old);
+    if (quick) return quick;
     const known = old && Object.hasOwn(old.profile.targets, name) ? old.profile.targets[name] : void 0;
     const { main = {}, test = {} } = this.context.settings ?? {};
     const isTest = this.args["test"] === true || this.args["test"] === void 0 && known?.test === true;
@@ -26537,13 +26617,43 @@ var Run = class {
       throw error2;
     }
     const draft = result.status === "done" ? result.testDraft : void 0;
+    const author = result.status === "done" ? result.author : void 0;
+    const next = result.status === "credentials-missing" ? message("next.setup-credentials") : author?.open ? message("next.setup-author", { user: author.account.slug }) : message("next.setup-done");
     return {
       status: result.status,
       target: name,
       ...fresh && { password_stored: fresh.stored },
       ...draft && { test_draft: { id: draft.id, status: draft.status, link: draft.link } },
+      ...author && {
+        author: { slug: author.slug ?? author.account.slug, source: author.source, signed_in: author.account.slug, can_choose: author.canChoose }
+      },
+      ...author?.open && { authors: author.authors },
       summary: [...said, ...notes].join("\n"),
-      next_step: message(result.status === "credentials-missing" ? "next.setup-credentials" : "next.setup-done")
+      next_step: next
+    };
+  }
+  /**
+   * A setup that only names the author of a target that is set up writes it to the profile without reading the site
+   * again, when the profile knows that author; otherwise the whole setup runs.
+   */
+  async authorOnly(name, old) {
+    const slug = this.text("author");
+    const others = Object.keys(this.args).filter((key) => !["target", "author", "language", "project", "open_browser"].includes(key) && this.args[key] !== "");
+    if (!old || slug === void 0 || others.length > 0) return void 0;
+    const done = await setAuthor(this.project, name, slug);
+    if (!done) return void 0;
+    const lines = [message("setup.author-set", { ...done.author, file: done.profile.file, read: done.read })];
+    const { settings: settings2, env: env2 = process.env } = this.context;
+    const site = done.profile.profile.targets[name];
+    const variables = settings2 && site ? withSettings(env2, name, settingsFor(settings2, site)) : env2;
+    const setting = variables[authorVariable(name)]?.trim();
+    if (setting && setting !== slug) lines.push(message("setup.author-setting", { slug: setting }));
+    return {
+      status: "done",
+      target: name,
+      author: { slug: setting || slug, source: setting ? "settings" : "profile" },
+      summary: lines.map((line) => localize(line, this.language)).join("\n"),
+      next_step: message("next.setup-author-set")
     };
   }
   /** The password is checked (and stored, if the store worked); the site is read in the next call. */

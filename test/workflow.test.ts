@@ -130,7 +130,7 @@ describe('a new article', () => {
     assert.match(plan.code, /^[0-9A-F]{16}$/);
     assert.deepEqual(
       plan.items.map(({ action, subject }) => `${action} ${subject}`),
-      ['use category Weather', 'use category Q&A', 'use tag stations', 'upload image images/map.png', 'create post'],
+      ['use category Weather', 'use category Q&A', 'use tag stations', 'use author Writer', 'upload image images/map.png', 'create post'],
     );
     assert.deepEqual(wordpress.writes, []);
     await assert.rejects(access(path.join(folder, 'pressdraft.json')));
@@ -514,6 +514,41 @@ describe('categories, tags and the author', () => {
     const plan = await planUpload(target, folder);
     assert.ok(plan.items.some((item) => item.action === 'use' && String(item.subject) === 'author Writer'));
     assert.doesNotMatch(plan.warnings.map(String).join(), /author/);
+  });
+
+  it('the plan always names the author and says truthfully what an update does with it', async () => {
+    const line = async (): Promise<string[]> =>
+      (await planUpload(target, folder)).items
+        .filter((item) => String(item.subject).startsWith('author'))
+        .map((item) => `${item.action} ${String(item.subject)}: ${String(item.detail)}`);
+    // Nobody has chosen an author: the signed-in user, and the plan says so.
+    assert.deepEqual(await line(), ['use author Writer: the signed-in user; no other author is set']);
+    await publish();
+    assert.equal(wordpress.post.author, 2);
+    assert.deepEqual(await line(), ['unchanged author Writer: the signed-in user; no other author is set']);
+    // Somebody made Eva the author in WordPress: an update without an author in the profile keeps her.
+    wordpress.post.author = 1;
+    await writeArticle({ title: 'Changed' });
+    assert.deepEqual(await line(), ['keep author Eva: as set in WordPress; the upload does not change the author']);
+    await publish();
+    assert.equal(wordpress.post.author, 1);
+    // The profile names another author than the post has: the update changes it, and the plan says from whom.
+    wordpress.post.author = 2;
+    target.author = 'eva';
+    assert.deepEqual(await line(), ['update author Eva: user 1; instead of Writer']);
+    await publish();
+    assert.equal(wordpress.post.author, 1);
+    assert.deepEqual(await line(), ['unchanged author Eva: user 1']);
+  });
+
+  it('an update keeps the author when the account may not set another one', async () => {
+    await publish();
+    target.author = 'eva';
+    wordpress.canEditOthers = false;
+    await writeArticle({ title: 'Changed' });
+    const plan = await planUpload(target, folder);
+    assert.ok(plan.items.some((item) => item.action === 'skip' && String(item.subject) === 'author Eva'));
+    assert.match(plan.warnings.map(String).join(), /keeps its author Writer; set the author Eva in WordPress/);
   });
 
   it('the author is left alone without the right to set it', async () => {

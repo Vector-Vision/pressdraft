@@ -318,19 +318,25 @@ then it is useless wherever it is left. Your project folder and your articles ar
 ## ChatGPT (Codex)
 
 pressdraft works with Codex in the ChatGPT app too: the same tools and the same skill, with a manifest of its own.
-These steps were tried with the Codex command line (version 0.167) on Windows; how the ChatGPT app shows them is not
-described here yet.
+Tried in the ChatGPT app on Windows on 2026-12-27 against a local test site. Not tried yet: adding the marketplace
+from GitHub (the trial used a local folder), the approval page of WordPress from the app (the password was stored
+already), macOS and Linux.
 
 1. **Node.js 22 or newer** and **WordPress** as in steps 1 and 2.
-2. **Install** in a terminal where the command `codex` works:
+2. **Install in the app:** on the page of plugins, add a marketplace of plugins with the source
+   `Vector-Vision/pressdraft`; the app accepts a GitHub repository, a Git URL or a local folder, and the other fields
+   stay empty. Then install pressdraft from the catalog of that marketplace. The detail of the installed plugin shows
+   the MCP server pressdraft, the skill Article and the version.
+
+   **Or in a terminal**, where the command `codex` works:
 
    ```
    codex plugin marketplace add Vector-Vision/pressdraft
    codex plugin add pressdraft@pressdraft
    ```
 
-   `codex plugin list` then shows `pressdraft@pressdraft  installed, enabled`. Codex copies the plugin into its own
-   folder; the tools are there in conversations started after the installation.
+   `codex plugin list` then shows `pressdraft@pressdraft  installed, enabled`. The tools are there in conversations
+   started after the installation.
 3. **The project:** start the conversation in the folder of your site, as in step 5. pressdraft takes the working
    folder of the conversation as the project; it never works in the folder of the plugin, the home folder or the root
    of a drive.
@@ -339,15 +345,21 @@ described here yet.
    > Set up my WordPress site https://blog.example.org for pressdraft.
 
    The approval in WordPress is the same as in step 6, and the password goes to the password store of your system,
-   for that address only.
-5. **Approvals:** Codex asks before every tool that writes (`setup`, `list_terms`, which updates the profile,
-   `upload_draft`, `edit_block`, `redact_image`, `forget_password`); tools that only read run without asking. The plan you approve in the conversation stays the
-   rule: approve `upload_draft` only for the plan you have read.
+   for that address only. If the account may make another user the author, Codex then asks you who the author of new
+   drafts is; the answer is written to the profile, and the signed-in account is a valid answer too.
+5. **Approvals:** the approval that counts is the plan in the conversation: before every upload you see the plan,
+   with the author, and Codex uploads only the plan you approved. Do not count on a dialog of the app. The tools that
+   write (`setup`, `list_terms`, which updates the profile, `upload_draft`, `edit_block`, `redact_image`,
+   `forget_password`) need an approval in Codex, but in the desktop app an AI reviewer gives it by default ("Approve
+   for me"), and then you are not asked. To approve them yourself, choose **Ask for approval** in the permissions
+   control below the message box, or set `approvals_reviewer = "user"` in the configuration of Codex
+   ([OpenAI: Auto-review](https://learn.chatgpt.com/docs/sandboxing/auto-review)).
 6. **A slow site:** a call answers within about 45 seconds. If the site is slower, the answer is "working" and the
    work goes on; Codex asks again and gets the result. Nothing is written twice.
 7. **Articles:** steps 7 to 13 are the same; where they say Claude, it is Codex.
 
-**Uninstall:** say "Forget the stored password of my site", then `codex plugin remove pressdraft@pressdraft` and
+**Uninstall:** say "Forget the stored password of my site", then uninstall the plugin in its detail in the app (or
+`codex plugin remove pressdraft@pressdraft` in a terminal), and remove the marketplace with
 `codex plugin marketplace remove pressdraft`. Revoke the password in WordPress as described above.
 
 ## More

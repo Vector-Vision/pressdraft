@@ -71,6 +71,8 @@ the user. Do not replace the tools with scripts or direct requests to WordPress.
   another call is still running; get its result first.
 - **`project`**: the tools find the folder of the project themselves. When a result asks for it, call again with
   `project` set to the absolute path of the folder the conversation works in.
+- **The author is the user's choice.** When `setup` returns `authors`, ask who the author of new drafts is and call
+  `setup` again with `author` (see [setup](references/setup.md)). Every plan names the author; show that line.
 - **A refusal is an answer.** When a tool refuses something or a plan code no longer matches: stop, explain, ask. Do
   not work around it with other tools, scripts or requests to WordPress.
 - **An image nobody has looked at is not anonymized.** If you could not look at an image, say so.

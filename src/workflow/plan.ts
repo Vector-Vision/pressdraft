@@ -8,7 +8,7 @@ import { currentUser } from '../wp/connection.js';
 import { WpError } from '../wp/errors.js';
 import { decodeEntities } from '../wp/html.js';
 import { listAuthors, listCategories, listTags } from '../wp/taxonomies.js';
-import type { Term } from '../wp/taxonomies.js';
+import type { Author, Term } from '../wp/taxonomies.js';
 import { convertArticle, readArticle } from './article.js';
 import type { Article, ArticleImage, KnownTerms } from './article.js';
 import { compareBlocks, sameContent } from './blocks.js';
@@ -156,9 +156,10 @@ export async function preparePlan(
       add('create', message('item.tag', { name }));
     }
   }
-  const author = await findAuthor(target);
-  if (author) add(author.skipped ? 'skip' : 'use', message('item.author', { name: author.name }), author.detail);
-  if (author?.skipped) warnings.push(message('plan.author-skipped', { name: author.name }));
+  // Always a line: who the author is matters, also when it is the signed-in account.
+  const author = await planAuthor(target, post);
+  add(author.action, message('item.author', { name: author.name }), author.detail);
+  if (author.warning) warnings.push(author.warning);
 
   // --- images: only new and changed files are uploaded ---
   const uploads: ArticleImage[] = [];
@@ -363,29 +364,55 @@ function automaticImage(target: Target, article: Article): number | undefined {
 }
 
 interface PlannedAuthor {
+  /** Who the author of the post will be. */
   name: string;
+  action: PlanItem['action'];
   detail: Message;
-  /** The account may not set another author; the post keeps the signed-in user. */
-  skipped?: boolean;
+  warning?: Message;
+  /** Set only when the upload sends another user as the author. */
   id?: number;
   /** Term of the Co-Authors Plus plugin, which otherwise overrides the author of the post. */
   term?: number;
 }
 
-async function findAuthor({ client, author: slug }: Target): Promise<PlannedAuthor | undefined> {
-  if (!slug) return undefined;
+/**
+ * Who the author of the post will be, and whether the upload changes it. Only another user than the signed-in one is
+ * sent; without that, a new post is by the signed-in user and an existing one keeps its author.
+ */
+async function planAuthor({ client, author: slug }: Target, post: Post | undefined): Promise<PlannedAuthor> {
   const me = await currentUser(client);
-  if (me.slug === slug) return { name: me.name, detail: message('detail.author-self') };
-  const author = (await listAuthors(client)).find((user) => user.slug === slug);
-  if (!author) throw new WorkflowError('author-missing', message('term.author-missing', { slug }));
-  if (me.capabilities?.['edit_others_posts'] !== true) {
-    return { name: author.name, skipped: true, detail: message('detail.author-role') };
+  const myName = decodeEntities(me.name);
+  let authors: Author[] | undefined;
+  const all = async (): Promise<Author[]> => (authors ??= await listAuthors(client));
+  const nameOf = async (id: number): Promise<string> =>
+    id === me.id ? myName : ((await all()).find((user) => user.id === id)?.name ?? userNumber(id));
+  const wanted = slug && slug !== me.slug ? (await all()).find((user) => user.slug === slug) : undefined;
+  if (slug && slug !== me.slug && !wanted) throw new WorkflowError('author-missing', message('term.author-missing', { slug }));
+
+  if (!wanted) {
+    // Nothing is sent: the signed-in user for a new post, the author it has for an existing one.
+    const detail = message(slug ? 'detail.author-self' : 'detail.author-default');
+    if (!post) return { name: myName, action: 'use', detail };
+    if (post.author === me.id) return { name: myName, action: 'unchanged', detail };
+    return { name: await nameOf(post.author), action: 'keep', detail: message('detail.author-kept') };
   }
-  const term = await findCoauthorTerm(client, slug);
-  const { id, name } = author;
-  if (term === undefined) return { name, id, detail: message('detail.user', { id }) };
-  return { name, id, term, detail: message('detail.user-coauthor', { id, term }) };
+  if (me.capabilities?.['edit_others_posts'] !== true) {
+    const detail = message('detail.author-role');
+    if (!post) return { name: wanted.name, action: 'skip', detail, warning: message('plan.author-skipped', { name: wanted.name }) };
+    const now = await nameOf(post.author);
+    return { name: wanted.name, action: 'skip', detail, warning: message('plan.author-skipped-update', { name: wanted.name, now }) };
+  }
+  const term = await findCoauthorTerm(client, wanted.slug);
+  const { id, name } = wanted;
+  const detail = term === undefined ? message('detail.user', { id }) : message('detail.user-coauthor', { id, term });
+  const sameTerm = term === undefined || post?.coauthors.join() === String(term);
+  if (!post) return { name, id, term, action: 'use', detail };
+  if (post.author === id && sameTerm) return { name, id, term, action: 'unchanged', detail };
+  const old = await nameOf(post.author);
+  return { name, id, term, action: 'update', detail: message('detail.author-change', { detail, old }) };
 }
+
+const userNumber = (id: number): string => `#${id}`;
 
 async function findCoauthorTerm(client: WpClient, slug: string): Promise<number | undefined> {
   try {

@@ -18,16 +18,23 @@ Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a
    `password-kept`, `password-stored`, `password-checked`: the password arrived, but the site was slow; tell the user not
    to approve again and call `setup` again with the same arguments. `password-invalid`: WordPress did not accept it;
    ask whether to try again. Pass on a warning about an unused password "pressdraft" left in WordPress.
-   The role of the account is the user's choice: Editor sets the author of the settings automatically but may edit the
-   posts of others; Author is safer, and the author is then set in WordPress. Never ask for the password in the
-   conversation.
+   The role of the account is the user's choice: Editor can make another user the author but may edit the posts of
+   others; Author is safer, and the author is then set in WordPress. Never ask for the password in the conversation.
    Status `credentials-missing` (the site offers no approval): give the user the instructions from the result.
    `forget_password` deletes a stored password, e.g. before an uninstall or when it was revoked in WordPress.
-4. Status `done`: the project has `pressdraft.config.json`, a style guide, anonymization rules, the folders
+4. **The author of new drafts.** The account that uploads is often a service account, and the drafts should be by a
+   real person. When the result of `setup` has `authors` (nobody has chosen an author yet, the account may set
+   another one, and the site has more than one author), ask the user who should be the author of new drafts: one of
+   the authors (name and slug), or the signed-in account (`author.signed_in`). Do not choose for them. Then call
+   `setup` again with the same `target` and `author` set to the chosen slug and nothing else: it writes the author to
+   the profile without reading the site again. The signed-in account is a valid answer and is then not asked for
+   again. An author in the plugin settings wins over the profile (`author.source` is `settings`); then do not ask.
+   When the account may not set another author, tell the user that the author is changed in WordPress.
+5. Status `done`: the project has `pressdraft.config.json`, a style guide, anonymization rules, the folders
    `inbox/` (source material, with a short README), `articles/` (articles in progress) and `published/` (finished
    ones), and a `.gitignore` that keeps `source/` folders and the anonymization rules out of git. The setup changes no
    file that exists; to an existing `.gitignore` it only adds the missing lines and says so.
-5. Offer to fill in the style guide and the anonymization rules together with the user, now: ask how the site writes
+6. Offer to fill in the style guide and the anonymization rules together with the user, now: ask how the site writes
    (language, tone, form of address, length, structure, sections every article has) and what must never be published
    (names, domains, addresses, customer data). Write the answers into the two files.
 

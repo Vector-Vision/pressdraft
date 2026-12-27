@@ -6,6 +6,7 @@ import {
   checkArticle,
   checkOptions,
   Credentials,
+  authorVariable,
   credentialVariables,
   currentUser,
   isLocal,
@@ -24,6 +25,7 @@ import {
   planUpload,
   refreshTarget,
   saveProfile,
+  setAuthor,
   setUp,
   siteAddress,
   siteVariable,
@@ -171,7 +173,11 @@ export const TOOLS: readonly Tool[] = [
           type: 'boolean',
           description: 'Whether it is a test site. Only when the user says so; by default only an address of this computer is one.',
         },
-        author: { type: 'string', description: 'Slug of the author of new posts for the profile. An author in the plugin settings wins over it.' },
+        author: {
+          type: 'string',
+          description:
+            'Slug of the author of new drafts, as the user chose it; the slug of the signed-in account keeps them by that account. Given with only target for a site that is set up, it is written to the profile without reading the site again. An author in the plugin settings wins over it.',
+        },
         approver: { type: 'string', description: 'Who approves the plans, as the messages should call them.' },
         draft: { type: 'boolean', description: 'Whether to create a draft with every kind of block; test sites only.' },
         open_browser: { type: 'boolean', description: 'Whether to open the approval of the password in the browser when credentials are missing; true by default.' },
@@ -286,6 +292,7 @@ export const INSTRUCTIONS = `Tools for writing articles as WordPress drafts. The
 - The result edited-in-wordpress is not an error. Somebody, e.g. the proofreader, edited the draft in WordPress and that version counts. Upload nothing and overwrite nothing. Take the differences into the article only when the user asks for it. There is no way to force an upload.
 - A published post is changed only block by block, with edit_block: first without plan_code, then, after approval of exactly that change, with it.
 - When a plan code does not match, something has changed: make a new plan and ask again.
+- The author of new drafts is the user's choice. When setup returns authors, ask the user and never choose for them. Show the author line of every plan.
 - Do not invent facts, IDs or URLs. Use what is in the source material or verified; say what you could not verify. Categories must exist; new tags are created by the user.
 - Images that go out are copies made with redact_image, never the originals. Look at every copy whole afterwards, and ask the user to look at it too.
 - Never ask for a password, and never print or save one. The setup gets it by an approval in WordPress and keeps it in the password store of the system; the plugin settings and environment variables win over that.
@@ -396,7 +403,7 @@ export class ToolRunner {
       const result = await run.call(name);
       return { ok: true, data: translate(result, call.progress.language) as Record<string, unknown> };
     } catch (error) {
-      return failure(error, call.progress.language, call.client);
+      return failure(error, call.progress.language, call.client, writesSite(name, args));
     }
   }
 }
@@ -410,9 +417,10 @@ interface RunCall {
   progress: Progress;
 }
 
-function failure(error: unknown, language: Language, client: ClientKind): ToolAnswer {
+function failure(error: unknown, language: Language, client: ClientKind, writes = true): ToolAnswer {
   const code = error instanceof WorkflowError || error instanceof WpError ? error.code : 'internal';
-  const next = localize(message(nextAfterError(code, client)), language);
+  // A call that writes nothing to WordPress changed nothing there, also when the site did not answer in time.
+  const next = localize(message(code === 'timeout' && !writes ? 'next.error-timeout-read' : nextAfterError(code, client)), language);
   return { ok: false, data: { error: localize(error, language), code, next_step: next } };
 }
 
@@ -429,6 +437,15 @@ function busy(job: Job | undefined, tool: string, language: Language): ToolAnswe
       next_step: localize(message('next.busy', { tool: other, asked: tool }), language),
     },
   };
+}
+
+/** Whether the call may write to WordPress: then a request without an answer may still have been carried out. */
+function writesSite(name: string, args: unknown): boolean {
+  const given = (key: string): unknown => (isObject(args) ? args[key] : undefined);
+  if (name === 'upload_draft') return true;
+  if (name === 'edit_block') return typeof given('plan_code') === 'string' && given('plan_code') !== '';
+  if (name === 'setup') return given('draft') === true;
+  return false;
 }
 
 /** The same work: the same tool with the same arguments in the same project. */
@@ -560,6 +577,8 @@ class Run {
     });
     const language = LANGUAGES.find((item) => item === this.args['language']);
     if (language) this.language = language;
+    const quick = await this.authorOnly(name, old);
+    if (quick) return quick;
     const known = old && Object.hasOwn(old.profile.targets, name) ? old.profile.targets[name] : undefined;
     const { main = {}, test = {} } = this.context.settings ?? {};
     const isTest = this.args['test'] === true || (this.args['test'] === undefined && known?.test === true);
@@ -598,13 +617,50 @@ class Run {
       throw error;
     }
     const draft = result.status === 'done' ? result.testDraft : undefined;
+    const author = result.status === 'done' ? result.author : undefined;
+    const next =
+      result.status === 'credentials-missing'
+        ? message('next.setup-credentials')
+        : author?.open
+          ? message('next.setup-author', { user: author.account.slug })
+          : message('next.setup-done');
     return {
       status: result.status,
       target: name,
       ...(fresh && { password_stored: fresh.stored }),
       ...(draft && { test_draft: { id: draft.id, status: draft.status, link: draft.link } }),
+      ...(author && {
+        author: { slug: author.slug ?? author.account.slug, source: author.source, signed_in: author.account.slug, can_choose: author.canChoose },
+      }),
+      ...(author?.open && { authors: author.authors }),
       summary: [...said, ...notes].join('\n'),
-      next_step: message(result.status === 'credentials-missing' ? 'next.setup-credentials' : 'next.setup-done'),
+      next_step: next,
+    };
+  }
+
+  /**
+   * A setup that only names the author of a target that is set up writes it to the profile without reading the site
+   * again, when the profile knows that author; otherwise the whole setup runs.
+   */
+  private async authorOnly(name: string, old: LoadedProfile | undefined): Promise<Result | undefined> {
+    const slug = this.text('author');
+    const others = Object.keys(this.args).filter((key) => !['target', 'author', 'language', 'project', 'open_browser'].includes(key) && this.args[key] !== '');
+    if (!old || slug === undefined || others.length > 0) return undefined;
+    const done = await setAuthor(this.project, name, slug);
+    if (!done) return undefined;
+    const lines = [message('setup.author-set', { ...done.author, file: done.profile.file, read: done.read })];
+    // The plugin settings of the site win over the profile, as in every plan.
+    const { settings, env = process.env } = this.context;
+    const site = done.profile.profile.targets[name];
+    const variables = settings && site ? withSettings(env, name, settingsFor(settings, site)) : env;
+    const setting = variables[authorVariable(name)]?.trim();
+    if (setting && setting !== slug) lines.push(message('setup.author-setting', { slug: setting }));
+    return {
+      status: 'done',
+      target: name,
+      author: { slug: setting || slug, source: setting ? 'settings' : 'profile' },
+      summary: lines.map((line) => localize(line, this.language)).join('\n'),
+      next_step: message('next.setup-author-set'),
     };
   }
 

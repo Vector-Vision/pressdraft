@@ -19,6 +19,17 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   other clients are told to call `setup` with the address. The skill took over the rules of the agent `editor`
   (stop at a refusal, `working`, `project`, images nobody looked at) and names no tool of one app; the agent stays
   for Claude Code.
+- **The author of new drafts is asked for:** when nobody has chosen one (neither the settings nor the profile), the
+  account may set another author and the site has more than one, `setup` returns the authors and its next step asks
+  the user. A second `setup` with only `author` writes it to the profile without reading the site again. The
+  signed-in account is a valid answer and is then not asked for again; the plugin settings keep winning. An account
+  that may not set another author is told that the author is changed in WordPress.
+- **Every plan names the author,** also when it is the signed-in account ("no other author is set"); for an existing
+  draft it says whether the upload keeps its author (as set in WordPress) or changes it, and from whom.
+- **A read without an answer** (e.g. `GET /wp/v2/users/me` during the setup) now says that nothing was changed and
+  to call the same tool again; only a tool that may have written asks for a new plan.
+- Tried in the ChatGPT app on Windows; the guides lead with the installation in the app and say that its AI reviewer
+  may approve tools without asking, so the plan in the conversation is the approval that counts.
 
 ## 0.4.0 – not released yet
 

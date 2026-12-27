@@ -54,8 +54,24 @@ export interface SetupOptions extends OpenTargetOptions {
   onLanguage?: (language: Language) => void;
 }
 
+/** Who the author of new drafts is, and whether somebody still has to choose one. */
+export interface AuthorChoice {
+  /** Slug of the author; missing: nobody has chosen one, the drafts are by the signed-in account. */
+  slug?: string;
+  /** Where the author comes from: the settings (environment) win over the profile. */
+  source: 'settings' | 'profile' | 'none';
+  /** The signed-in account. */
+  account: { name: string; slug: string };
+  /** Whether the account may make another user the author. */
+  canChoose: boolean;
+  /** The authors of the site. */
+  authors: { name: string; slug: string }[];
+  /** Nobody has chosen, and there is a choice: ask the user. */
+  open: boolean;
+}
+
 export type SetupResult =
-  | { status: 'done'; profile: LoadedProfile; target: string; testDraft: UploadResult | undefined }
+  | { status: 'done'; profile: LoadedProfile; target: string; testDraft: UploadResult | undefined; author: AuthorChoice }
   /** The instructions were shown; the setup has to run again with the environment variables. */
   | { status: 'credentials-missing'; variables: { user: string; password: string } }
   | { status: 'cancelled' };
@@ -114,6 +130,11 @@ class Setup {
 
     setOrDelete(site, 'author', await this.askAuthor(account, site));
     this.reportAuthorSetting(name, account, cache.authors);
+    const author = this.authorChoice(name, account, site);
+    if (author.open) {
+      const authors = author.authors.map((item) => `${item.name} (${item.slug})`);
+      this.tell(message('setup.author-open', { user: account.user.slug, authors }));
+    }
     const nobody = localize(message('approver.default'), this.language);
     const approver = await this.question('approver', message('setup.ask-approver'), site.approver ?? nobody);
     setOrDelete(site, 'approver', approver === nobody ? '' : approver);
@@ -121,7 +142,7 @@ class Setup {
     const profile = await this.writeFiles(file, old?.profile, name, site);
     const testDraft = await this.createTestDraft(profile, name, site);
     this.tell(message('setup.done', { file }));
-    return { status: 'done', profile, target: name, testDraft };
+    return { status: 'done', profile, target: name, testDraft, author };
   }
 
   // --- questions ---
@@ -205,10 +226,26 @@ class Setup {
 
   private async askAuthor({ user, can }: Connection, { author = '', cache }: TargetProfile): Promise<string> {
     if (!can.editOthersPosts && !this.answers.author) return author; // WordPress would not allow a change
-    const slugs = (cache?.authors ?? []).map(({ slug }) => slug);
+    // The signed-in account is a valid answer too: then nobody asks again.
+    const slugs = [...new Set([...(cache?.authors ?? []).map(({ slug }) => slug), user.slug])];
     return this.question('author', message('setup.ask-author', { user: user.slug }), author, (answer) =>
       answer === '' || slugs.includes(answer) ? undefined : message('setup.author-unknown', { slug: answer, authors: slugs }),
     );
+  }
+
+  private authorChoice(name: string, { user, can }: Connection, site: TargetProfile): AuthorChoice {
+    const setting = (this.options.env ?? process.env)[authorVariable(name)]?.trim();
+    const slug = setting || site.author;
+    const authors = (site.cache?.authors ?? []).map(({ name: who, slug: id }) => ({ name: who, slug: id }));
+    const open = !slug && can.editOthersPosts && authors.some((item) => item.slug !== user.slug);
+    return {
+      ...(slug && { slug }),
+      source: setting ? 'settings' : site.author ? 'profile' : 'none',
+      account: { name: user.name, slug: user.slug },
+      canChoose: can.editOthersPosts,
+      authors,
+      open,
+    };
   }
 
   /** The text of an expected error, so that a person can correct the answer. */
@@ -400,6 +437,30 @@ class Setup {
       return undefined;
     }
   }
+}
+
+/**
+ * Sets the author of new drafts of a target that is set up, from the authors the profile has read; asks the site
+ * nothing, so it is quick also on a slow site. Undefined when the profile does not know the target or the author: then
+ * the setup has to read the site.
+ */
+export async function setAuthor(
+  folder: string,
+  target: string,
+  slug: string,
+): Promise<{ profile: LoadedProfile; author: { name: string; slug: string }; read: string } | undefined> {
+  const file = path.join(path.resolve(folder), PROFILE_FILE);
+  if (!(await stat(file).catch(missingFile))) return undefined;
+  const loaded = await loadProfile(file);
+  const site = Object.hasOwn(loaded.profile.targets, target) ? loaded.profile.targets[target] : undefined;
+  const author = site?.cache?.authors.find((item) => item.slug === slug);
+  if (loaded.legacy || !site?.cache || !author) return undefined;
+  const profile: LoadedProfile = {
+    ...loaded,
+    profile: { ...loaded.profile, targets: { ...loaded.profile.targets, [target]: { ...site, author: slug } } },
+  };
+  await saveProfile(profile);
+  return { profile, author: { name: author.name, slug: author.slug }, read: site.cache.read };
 }
 
 function setOrDelete(site: TargetProfile, name: 'author' | 'approver', value: string): void {

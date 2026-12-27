@@ -85,7 +85,10 @@ Only the latest version gets fixes.
   `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `DISPLAY` and `WAYLAND_DISPLAY`.
 - The server runs outside the sandbox of Codex, like the servers of other plugins: it can open the browser, listen on
   `127.0.0.1` and call the password store. What it writes is limited by its own checks above.
-- Codex asks the user before every tool without `readOnlyHint`; the write tools of pressdraft are such tools.
+- Tools without `readOnlyHint`, like the write tools of pressdraft, need an approval in Codex. Who gives it is a
+  setting of Codex (`approvals_reviewer`): the user, or an AI reviewer ("auto_review", the default of the desktop
+  app), which may approve without asking anybody. So pressdraft does not rely on that approval: an upload needs the
+  plan code of a plan, and the plan is shown and approved in the conversation.
 - The working folder comes from `_meta` of the call (`codex/sandbox-state-meta`), which OpenAI does not document.
   If Codex stops sending it, the tools ask for the argument `project` instead of guessing.
 

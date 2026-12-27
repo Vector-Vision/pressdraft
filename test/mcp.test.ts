@@ -695,6 +695,111 @@ describe('the plugin settings', () => {
   });
 });
 
+describe('the author of new drafts', () => {
+  const profileAuthor = async (target = 'production'): Promise<unknown> =>
+    JSON.parse(await readFile(path.join(project, PROFILE_FILE), 'utf8')).targets[target].author;
+
+  it('is asked for when nobody has chosen one, and a second setup with only the author writes it without reading the site', async () => {
+    wordpress.canEditOthers = true;
+    const first = await setUp();
+    assert.equal(first['status'], 'done');
+    assert.deepEqual(first['author'], { slug: 'writer', source: 'none', signed_in: 'writer', can_choose: true });
+    assert.deepEqual(first['authors'], [{ name: 'Eva', slug: 'eva' }, { name: 'Writer', slug: 'writer' }]);
+    assert.match(first['summary'], /Nobody has chosen the author of new drafts yet; until then they are by the signed-in account writer/);
+    assert.match(first['next_step'], /ask them who should be the author of new drafts.*or the signed-in account writer\. Do not choose for them/s);
+    assert.match(first['next_step'], /Call setup again with the same target and author/);
+    assert.equal(await profileAuthor(), undefined);
+
+    wordpress.delayMs = 60_000; // a slow site: the second setup must not wait for it
+    const requests = wordpress.requests;
+    const chosen = await setUp({ author: 'eva' });
+    assert.equal(wordpress.requests, requests);
+    assert.equal(chosen['status'], 'done');
+    assert.deepEqual(chosen['author'], { slug: 'eva', source: 'profile' });
+    assert.match(chosen['summary'], /Author of new drafts: Eva \(eva\).*The site was not read again/s);
+    assert.match(chosen['next_step'], /who the author of new drafts is now/);
+    assert.equal(await profileAuthor(), 'eva');
+    wordpress.delayMs = 0;
+
+    // A full setup later does not ask again, and keeps the author.
+    const again = await setUp();
+    assert.deepEqual(again['author'], { slug: 'eva', source: 'profile', signed_in: 'writer', can_choose: true });
+    assert.equal(again['authors'], undefined);
+    assert.doesNotMatch(again['next_step'], /who should be the author/);
+    assert.equal(await profileAuthor(), 'eva');
+    await writeArticle('Text.');
+    assert.match((await call('plan_upload', { article: 'stations' }))['summary'], /author Eva/);
+  });
+
+  it('may stay the signed-in account, and then it is not asked for again', async () => {
+    wordpress.canEditOthers = true;
+    await setUp();
+    await setUp({ author: 'writer' });
+    assert.equal(await profileAuthor(), 'writer');
+    const again = await setUp();
+    assert.equal(again['author'].source, 'profile');
+    assert.doesNotMatch(again['next_step'], /who should be the author/);
+    await writeArticle('Text.');
+    assert.match((await call('plan_upload', { article: 'stations' }))['summary'], /author Writer/);
+  });
+
+  it('is not asked for when the account may not set another one; the summary says that WordPress does it', async () => {
+    const done = await setUp();
+    assert.equal(done['author'].can_choose, false);
+    assert.equal(done['authors'], undefined);
+    assert.match(done['summary'], /another author is set in WordPress/);
+    assert.doesNotMatch(done['next_step'], /who should be the author/);
+  });
+
+  it('unknown to the profile, the setup reads the site: a new author is found, a wrong one refused', async () => {
+    wordpress.canEditOthers = true;
+    await setUp();
+    wordpress.users.push({ id: 3, name: 'Jan', slug: 'jan' });
+    const requests = wordpress.requests;
+    const found = await setUp({ author: 'jan' });
+    assert.ok(wordpress.requests > requests);
+    assert.equal(found['author'].slug, 'jan');
+    assert.equal(await profileAuthor(), 'jan');
+    await refused('setup', { target: 'production', author: 'nobody' }, 'setup-invalid', /no author "nobody"/);
+    assert.equal(await profileAuthor(), 'jan');
+  });
+
+  it('from the plugin settings wins over the profile, and is not asked for', async () => {
+    wordpress.canEditOthers = true;
+    tools = pluginRunner({ ...MAIN, author: 'eva' });
+    const done = await call('setup', { target: 'produkce' });
+    assert.equal(done['author'].source, 'settings');
+    assert.doesNotMatch(done['next_step'], /who should be the author/);
+    const chosen = await call('setup', { target: 'produkce', author: 'writer' });
+    assert.deepEqual(chosen['author'], { slug: 'eva', source: 'settings' });
+    assert.match(chosen['summary'], /from the settings: eva/);
+    await writeArticle('Text.');
+    assert.match((await call('plan_upload', { article: 'stations' }))['summary'], /author Eva/);
+  });
+});
+
+describe('a request without an answer', () => {
+  it('that only read changed nothing, and the advice is to call the same tool again', async () => {
+    tools = runner({ timeoutMs: 100 });
+    wordpress.hang = (_method, route) => route === '/wp/v2/users/me';
+    const { ok, data } = await tools.run('setup', { target: 'production' });
+    assert.deepEqual([ok, data['code']], [false, 'timeout']);
+    assert.match(String(data['next_step']), /only read: nothing was changed.*call the same tool again/s);
+    assert.doesNotMatch(String(data['next_step']), /new plan/);
+  });
+
+  it('that may have written leaves it open, and the advice is a new plan', async () => {
+    tools = runner({ timeoutMs: 100 });
+    await setUp();
+    await writeArticle('Text.');
+    const plan = await call('plan_upload', { article: 'stations' });
+    wordpress.hang = (method, route) => method === 'POST' && route === '/wp/v2/posts';
+    const { ok, data } = await tools.run('upload_draft', { article: 'stations', plan_code: plan['plan_code'] });
+    assert.deepEqual([ok, data['code']], [false, 'timeout']);
+    assert.match(String(data['next_step']), /not certain whether WordPress carried out the request.*new plan/s);
+  });
+});
+
 describe('the bundled server in the plugin', () => {
   const plugin = fileURLToPath(new URL('../../plugin/', import.meta.url));
 

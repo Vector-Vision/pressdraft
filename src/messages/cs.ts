@@ -138,6 +138,7 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'plan.published': 'Příspěvek {id} je zveřejněný ({status}) a nepřepisuje se; nic nebylo nahráno. Upravujte jednotlivé bloky.',
   'plan.featured-missing': 'Náhledový obrázek, médium {id}, na webu není; náhled se nenastaví.',
   'plan.author-skipped': 'Tento účet nesmí nastavit autorem jiného uživatele (role Redaktor). Koncept bude od přihlášeného uživatele; autora {name} nastavte ve WordPressu.',
+  'plan.author-skipped-update': 'Tento účet nesmí nastavit autorem jiného uživatele (role Redaktor). Koncept si ponechá autora {now}; autora {name} nastavte ve WordPressu.',
   'upload.filtered': 'WordPress uložil některé bloky jinak, než jsou v článku (počet: {count}), protože HTML tohoto účtu filtruje nebo ho mění plugin. Koncept si prohlédněte.',
 
   'block.action': 'Neznámá akce „{action}“; použijte replace nebo insert-after.',
@@ -187,6 +188,9 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'detail.user-coauthor': 'uživatel {id}, term Co-Authors {term}',
   'detail.author-role': 'role přihlášeného uživatele to nedovoluje',
   'detail.author-self': 'přihlášený uživatel',
+  'detail.author-default': 'přihlášený uživatel; jiný autor není nastavený',
+  'detail.author-kept': 'jak je nastavený ve WordPressu; nahrání autora nemění',
+  'detail.author-change': '{detail}; místo {old}',
   'detail.image-gone': 've WordPressu už není',
   'detail.image-changed': 'soubor se změnil',
   'detail.image-new': 'nový',
@@ -266,6 +270,8 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'setup.role-filtered': 'WordPress filtruje HTML tohoto účtu. Bloky tohoto nástroje projdou; po každém nahrání nástroj ohlásí bloky, které WordPress uložil jinak.',
   'setup.author-unknown': 'Web nemá autora „{slug}“. Má: {authors}.',
   'setup.author-setting': 'Autor nových konceptů podle nastavení: {slug}.',
+  'setup.author-open': 'Autora nových konceptů zatím nikdo nevybral; do té doby budou od přihlášeného účtu {user}. Autoři webu: {authors}.',
+  'setup.author-set': 'Autor nových konceptů: {name} ({slug}), zapsáno do {file}. Web se znovu nečetl: autor je mezi autory načtenými {read}.',
   'setup.author-setting-unknown': 'Web nemá autora „{slug}“, kterého uvádí nastavení. Má: {authors}. Plány ho odmítnou, dokud nastavení neopravíte.',
   'setup.author-setting-skipped': 'Autora „{slug}“ z nastavení tento účet nastavit nemůže (role Redaktor). Plány ho přeskočí s upozorněním; autora nastavte ve WordPressu, nebo použijte účet s rolí Šéfredaktor.',
   'setup.terms': 'Načteno: kategorie {categories}, štítky {tags}, autoři {authors}.',
@@ -311,6 +317,8 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'next.error-published': 'Nic se nenahrálo. Když o to uživatel požádá, měňte jednotlivé bloky přes edit_block.',
   'next.setup-credentials': 'Předejte uživateli tento návod. Heslo nikdy nechtějte v konverzaci a nikdy ho nezapisujte do souboru.',
   'next.setup-done': 'Řekněte uživateli, co se zapsalo. Požádejte ho, aby před prvním článkem doplnil pravidla stylu a anonymizace.',
+  'next.setup-author': 'Řekněte uživateli, co se zapsalo. Pak se ho zeptejte, kdo má být autorem nových konceptů: jeden z autorů v authors (jméno a slug), nebo přihlášený účet {user}. Nevybírejte za něj. Zavolejte setup znovu se stejným target a s author nastaveným na zvolený slug; nic dalšího není třeba a web se znovu nečte. Pak ho požádejte, aby před prvním článkem doplnil pravidla stylu a anonymizace.',
+  'next.setup-author-set': 'Řekněte uživateli, kdo je teď autorem nových konceptů. Každý plán autora ukazuje.',
   'setup.awaiting': 'Čeká se na schválení hesla aplikace pro {site} (nejvýš {minutes} minut). Prohlížeč ukazuje stránku schválení ve WordPressu, nebo stránku pressdraftu se dvěma cestami: schválení, nebo formulář pro ručně zkopírované heslo. Samotné přihlášení nestačí: připojení je třeba na stránce schválení schválit. Heslo vznikne účtu, který je tam ve WordPressu přihlášený: použijte účet pro nástroj, ne administrátora (v anonymním okně, je-li prohlížeč přihlášený jako někdo jiný). Nic se nezapsalo.',
   'setup.approval-rejected': 'Připojení k {site} nebylo ve WordPressu schváleno. Nic se neuložilo.',
   'setup.approval-expired': 'Schválení pro {site} se nedokončilo včas. Nic se neuložilo. Pokud se ve WordPressu přece jen schválilo, zůstalo tam nepoužité heslo „pressdraft“; zrušte ho v části Hesla aplikací: {profile}',
@@ -369,6 +377,7 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'next.error-profile-invalid': 'Řekněte uživateli, co je v profilu špatně. Opravte to, jen když souhlasí; chyba je popsaná výše.',
   'next.error-tag': 'Použijte existující štítek, nebo požádejte uživatele, aby ho založil ve WordPressu.',
   'next.error-unknown': 'Není jisté, jestli WordPress požadavek provedl. Než to zkusíte znovu, udělejte nový plán.',
+  'next.error-timeout-read': 'Web neodpověděl včas, ale požadavek jen četl: nic se nezměnilo. Řekněte uživateli, že web je pomalý, a zavolejte stejný nástroj znovu se stejnými argumenty.',
 
   'cli.usage': `Použití: pressdraft init [volby]
 
