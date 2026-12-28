@@ -1,6 +1,6 @@
 {
   "name": "pressdraft",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Draft-only publishing pipeline for WordPress: Markdown to Gutenberg blocks, approved plans, and a setup for any site.",
   "license": "MIT",
@@ -29,7 +29,8 @@
     "scan": "node scripts/scan-private.mjs",
     "schema": "npm run build && node scripts/write-schema.mjs",
     "bundle": "node scripts/bundle.mjs",
-    "bundle:check": "node scripts/bundle.mjs --check"
+    "bundle:check": "node scripts/bundle.mjs --check",
+    "mcpb": "node scripts/mcpb.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",

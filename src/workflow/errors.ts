@@ -24,6 +24,8 @@ export type WorkflowErrorCode =
   | 'post-missing'
   | 'post-trashed'
   | 'slug-taken'
+  | 'upload-running'
+  | 'upload-interrupted'
   | 'content-invalid'
   | 'plan-code-missing'
   | 'plan-changed'
@@ -32,7 +34,8 @@ export type WorkflowErrorCode =
   | 'block-request-invalid'
   | 'block-not-found'
   | 'block-ambiguous'
-  | 'image-invalid';
+  | 'image-invalid'
+  | 'file-invalid';
 
 export class WorkflowError extends LocalizedError {
   override readonly name = 'WorkflowError';

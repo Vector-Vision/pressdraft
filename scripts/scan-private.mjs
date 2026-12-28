@@ -13,7 +13,7 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer
 process.chdir(git('rev-parse', '--show-toplevel').trim());
 
 /* Public documentation the guides link to may be named; any other real host is reported. */
-const ALLOWED_HOSTS = /^(?:(?:[\w-]+\.)*example\.(?:invalid|com|net|org)|registry\.npmjs\.org|json-schema\.org|code\.claude\.com|learn\.chatgpt\.com|nodejs\.org|localhost|127\.0\.0\.1)$/i;
+const ALLOWED_HOSTS = /^(?:(?:[\w-]+\.)*example\.(?:invalid|com|net|org)|registry\.npmjs\.org|json-schema\.org|code\.claude\.com|support\.claude\.com|learn\.chatgpt\.com|nodejs\.org|localhost|127\.0\.0\.1)$/i;
 /** Where npm says who maintains a package and how to support it. */
 const LOCK_FILE_HOSTS = /^(?:github|opencollective)\.com$/i;
 const ALLOWED_IPS = /^(?:127\.0\.0\.1|0\.0\.0\.0)$/;

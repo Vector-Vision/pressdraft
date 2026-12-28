@@ -16,6 +16,24 @@ export interface StoredMedia {
 type Json = Record<string, unknown>;
 
 /**
+ * A write to WordPress that was sent, but whose answer is not recorded yet: the process may have ended in between,
+ * e.g. when a client ends the server after an answer. The next plan looks for what it made instead of making it
+ * again: a post by its slug, an image by its file name.
+ */
+export interface PendingWrite {
+  kind: 'post' | 'media';
+  /** When it was sent, ISO 8601 in UTC. */
+  at: string;
+  /** The slug of the post. */
+  slug?: string;
+  /** The image: its path in the article and its file name on the site. */
+  path?: string;
+  filename?: string;
+  /** WordPress answered, with an error: it is not writing any more, but it may have made the post or image first. */
+  settled?: boolean;
+}
+
+/**
  * File names and the two field names that differ. The second one is the older Czech format. It stays in use for
  * articles that have it, or whose text is in `clanek.md`, so that older tools can keep working with them.
  */
@@ -72,6 +90,8 @@ export class ArticleState {
       }
       media.set(file, { sha256: item['sha256'].toUpperCase(), id: item['id'], url: item['url'] });
     }
+    const pending = entry['pending'] ?? [];
+    if (!Array.isArray(pending) || !pending.every(isPending)) return invalid(message('state.pending', { target }));
     root[target] = entry;
     return new ArticleState(folder, format, root, entry, media);
   }
@@ -117,6 +137,37 @@ export class ArticleState {
     else this.entry['stored_differently'] = Object.fromEntries(pairs);
   }
 
+  /** Writes that were sent and whose answer is not recorded. */
+  get pending(): PendingWrite[] {
+    return [...((this.entry['pending'] as PendingWrite[] | undefined) ?? [])];
+  }
+
+  /** The pending creation of the post, if any. */
+  get pendingPost(): PendingWrite | undefined {
+    return this.pending.find((item) => item.kind === 'post');
+  }
+
+  /** The pending upload of an image, by its path in the article. */
+  pendingMedia(file: string): PendingWrite | undefined {
+    return this.pending.find((item) => item.kind === 'media' && item.path === file);
+  }
+
+  /** Records a write before it is sent; it replaces an older one of the same post or image. */
+  addPending(write: Omit<PendingWrite, 'at'>): void {
+    this.entry['pending'] = [...this.pending.filter((item) => !samePending(item, write)), { ...write, at: new Date().toISOString() }];
+  }
+
+  /** WordPress answered the write with an error of the server. */
+  settlePending(write: Pick<PendingWrite, 'kind' | 'path'>): void {
+    this.entry['pending'] = this.pending.map((item) => (samePending(item, write) ? { ...item, settled: true } : item));
+  }
+
+  removePending(write: Pick<PendingWrite, 'kind' | 'path'>): void {
+    const left = this.pending.filter((item) => !samePending(item, write));
+    if (left.length === 0) delete this.entry['pending'];
+    else this.entry['pending'] = left;
+  }
+
   recordUpload(): void {
     this.entry[this.format.uploaded] = `${new Date().toISOString().slice(0, 19)}Z`;
   }
@@ -129,6 +180,16 @@ export class ArticleState {
     await writeFile(temporary, `${JSON.stringify(this.root, null, 2)}\n`, 'utf8');
     await rename(temporary, file);
   }
+}
+
+const samePending = (a: Pick<PendingWrite, 'kind' | 'path'>, b: Pick<PendingWrite, 'kind' | 'path'>): boolean =>
+  a.kind === b.kind && (a.kind === 'post' || a.path === b.path);
+
+function isPending(value: unknown): value is PendingWrite {
+  if (!isObject(value) || typeof value['at'] !== 'string' || Number.isNaN(Date.parse(value['at']))) return false;
+  if (value['settled'] !== undefined && typeof value['settled'] !== 'boolean') return false;
+  if (value['kind'] === 'post') return typeof value['slug'] === 'string';
+  return value['kind'] === 'media' && typeof value['path'] === 'string' && typeof value['filename'] === 'string';
 }
 
 function isObject(value: unknown): value is Json {

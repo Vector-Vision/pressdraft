@@ -15,3 +15,6 @@ prace/
 podklady/
 publikace.json
 /pressdraft.config.json
+
+# The package for Claude Desktop and NEXI Studio, built by npm run mcpb
+dist-mcpb/

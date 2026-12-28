@@ -22,7 +22,21 @@ export interface SecretStore {
   write(site: string, login: StoredLogin): Promise<void>;
   /** Whether there was an item to delete. */
   delete(site: string): Promise<boolean>;
+  /**
+   * A second item per site for an approval in progress: what the helper process that waits for it writes, and the
+   * password it received until the account is checked. Its text is the helper's; nothing else reads it.
+   */
+  readonly approvals?: ApprovalItems;
 }
+
+export interface ApprovalItems {
+  read(site: string): Promise<string | undefined>;
+  write(site: string, text: string): Promise<void>;
+  delete(site: string): Promise<boolean>;
+}
+
+/** The kind of an item: the login of a site, or an approval in progress for it. */
+export type ItemKind = 'login' | 'approval';
 
 /** What a command printed; the secret goes in through stdin, never as an argument. */
 export interface CommandResult {
@@ -34,7 +48,8 @@ export interface CommandResult {
 export type CommandRunner = (command: string, args: readonly string[], stdin: string) => Promise<CommandResult>;
 
 /** The name of the item of a site, e.g. `pressdraft:https://blog.example.org`. */
-export const itemName = (site: string): string => `pressdraft:${siteAddress(site)}`;
+export const itemName = (site: string, kind: ItemKind = 'login'): string =>
+  `pressdraft:${kind === 'approval' ? 'approval:' : ''}${siteAddress(site)}`;
 
 const TIMEOUT_MS = 30_000;
 
@@ -91,6 +106,7 @@ export function cachedStore(store: SecretStore): SecretStore {
       cache.delete(itemName(site));
       return store.delete(site);
     },
+    ...(store.approvals && { approvals: store.approvals }),
   };
 }
 
@@ -196,22 +212,42 @@ switch ($request.op) {
 
 class WindowsStore implements SecretStore {
   readonly label = message('store.windows');
+  readonly approvals: ApprovalItems;
   constructor(
     private readonly run: CommandRunner,
     private readonly powershell: string,
-  ) {}
+  ) {
+    this.approvals = {
+      read: (site) => this.#read(site, 'approval'),
+      write: (site, text) => this.#write(site, 'approval', 'pressdraft', text),
+      delete: (site) => this.#delete(site, 'approval'),
+    };
+  }
 
   async read(site: string): Promise<StoredLogin | undefined> {
-    const answer = await this.#call({ op: 'read', target: itemName(site) });
-    return answer['found'] === true && typeof answer['secret'] === 'string' ? loginOf(answer['secret']) : undefined;
+    const secret = await this.#read(site, 'login');
+    return secret === undefined ? undefined : loginOf(secret);
   }
 
-  async write(site: string, login: StoredLogin): Promise<void> {
-    await this.#call({ op: 'write', target: itemName(site), user: login.user, secret: secretOf(login) });
+  write(site: string, login: StoredLogin): Promise<void> {
+    return this.#write(site, 'login', login.user, secretOf(login));
   }
 
-  async delete(site: string): Promise<boolean> {
-    return (await this.#call({ op: 'delete', target: itemName(site) }))['found'] === true;
+  delete(site: string): Promise<boolean> {
+    return this.#delete(site, 'login');
+  }
+
+  async #read(site: string, kind: ItemKind): Promise<string | undefined> {
+    const answer = await this.#call({ op: 'read', target: itemName(site, kind) });
+    return answer['found'] === true && typeof answer['secret'] === 'string' ? answer['secret'] : undefined;
+  }
+
+  async #write(site: string, kind: ItemKind, user: string, secret: string): Promise<void> {
+    await this.#call({ op: 'write', target: itemName(site, kind), user, secret });
+  }
+
+  async #delete(site: string, kind: ItemKind): Promise<boolean> {
+    return (await this.#call({ op: 'delete', target: itemName(site, kind) }))['found'] === true;
   }
 
   async #call(request: Record<string, string>): Promise<Record<string, unknown>> {
@@ -241,29 +277,50 @@ class WindowsStore implements SecretStore {
  */
 class MacStore implements SecretStore {
   readonly label = message('store.macos');
+  readonly approvals: ApprovalItems;
   static readonly TOOL = '/usr/bin/security';
   static readonly NOT_FOUND = 44;
 
-  constructor(private readonly run: CommandRunner) {}
+  constructor(private readonly run: CommandRunner) {
+    this.approvals = {
+      read: (site) => this.#read(site, 'approval'),
+      write: (site, text) => this.#write(site, 'approval', text),
+      delete: (site) => this.#delete(site, 'approval'),
+    };
+  }
 
   async read(site: string): Promise<StoredLogin | undefined> {
-    const result = await this.#run(['find-generic-password', '-s', itemName(site), '-a', siteAddress(site), '-w'], '');
+    const secret = await this.#read(site, 'login');
+    return secret === undefined ? undefined : loginOf(secret);
+  }
+
+  write(site: string, login: StoredLogin): Promise<void> {
+    return this.#write(site, 'login', secretOf(login));
+  }
+
+  delete(site: string): Promise<boolean> {
+    return this.#delete(site, 'login');
+  }
+
+  async #read(site: string, kind: ItemKind): Promise<string | undefined> {
+    const result = await this.#run(['find-generic-password', '-s', itemName(site, kind), '-a', siteAddress(site), '-w'], '');
     if (result.code === MacStore.NOT_FOUND) return undefined;
     if (result.code !== 0) throw storeError(this.label, result);
     const text = result.stdout.replace(/\r?\n$/, '');
     // Data that is not plain text comes out as hexadecimal.
-    return loginOf(/^[0-9a-f]+$/i.test(text) && text.length % 2 === 0 ? Buffer.from(text, 'hex').toString('utf8') : text);
+    return /^[0-9a-f]+$/i.test(text) && text.length % 2 === 0 ? Buffer.from(text, 'hex').toString('utf8') : text;
   }
 
-  async write(site: string, login: StoredLogin): Promise<void> {
-    const hex = Buffer.from(secretOf(login), 'utf8').toString('hex');
-    const command = `add-generic-password -U -s ${itemName(site)} -a ${siteAddress(site)} -l ${itemName(site)} -X ${hex}\n`;
+  async #write(site: string, kind: ItemKind, secret: string): Promise<void> {
+    const hex = Buffer.from(secret, 'utf8').toString('hex');
+    const name = itemName(site, kind);
+    const command = `add-generic-password -U -s ${name} -a ${siteAddress(site)} -l ${name} -X ${hex}\n`;
     const result = await this.#run(['-i'], command);
     if (result.code !== 0 || /error/i.test(result.stderr)) throw storeError(this.label, result);
   }
 
-  async delete(site: string): Promise<boolean> {
-    const result = await this.#run(['delete-generic-password', '-s', itemName(site), '-a', siteAddress(site)], '');
+  async #delete(site: string, kind: ItemKind): Promise<boolean> {
+    const result = await this.#run(['delete-generic-password', '-s', itemName(site, kind), '-a', siteAddress(site)], '');
     if (result.code === MacStore.NOT_FOUND) return false;
     if (result.code !== 0) throw storeError(this.label, result);
     return true;
@@ -281,35 +338,58 @@ class MacStore implements SecretStore {
 
 // --- Linux: the Secret Service (GNOME Keyring, KWallet) through secret-tool from libsecret ---
 
-/** `secret-tool store` reads the secret from stdin. The attributes name the program and the site. */
+/**
+ * `secret-tool store` reads the secret from stdin. The attributes name the program and the site; an approval in
+ * progress has an application of its own, so that a lookup of the login never finds it.
+ */
 class LinuxStore implements SecretStore {
   readonly label = message('store.linux');
+  readonly approvals: ApprovalItems;
 
-  constructor(private readonly run: CommandRunner) {}
+  constructor(private readonly run: CommandRunner) {
+    this.approvals = {
+      read: (site) => this.#read(site, 'approval'),
+      write: (site, text) => this.#write(site, 'approval', text),
+      delete: (site) => this.#delete(site, 'approval'),
+    };
+  }
 
   async read(site: string): Promise<StoredLogin | undefined> {
-    const result = await this.#run(['lookup', ...this.#attributes(site)], '');
+    const secret = await this.#read(site, 'login');
+    return secret === undefined ? undefined : loginOf(secret);
+  }
+
+  write(site: string, login: StoredLogin): Promise<void> {
+    return this.#write(site, 'login', secretOf(login));
+  }
+
+  delete(site: string): Promise<boolean> {
+    return this.#delete(site, 'login');
+  }
+
+  async #read(site: string, kind: ItemKind): Promise<string | undefined> {
+    const result = await this.#run(['lookup', ...this.#attributes(site, kind)], '');
     if (result.code !== 0) {
       if (result.stdout === '' && result.stderr.trim() === '') return undefined; // nothing found
       throw storeError(this.label, result);
     }
-    return loginOf(result.stdout.replace(/\r?\n$/, ''));
+    return result.stdout.replace(/\r?\n$/, '');
   }
 
-  async write(site: string, login: StoredLogin): Promise<void> {
-    const result = await this.#run(['store', `--label=${itemName(site)}`, ...this.#attributes(site)], secretOf(login));
+  async #write(site: string, kind: ItemKind, secret: string): Promise<void> {
+    const result = await this.#run(['store', `--label=${itemName(site, kind)}`, ...this.#attributes(site, kind)], secret);
     if (result.code !== 0) throw storeError(this.label, result);
   }
 
-  async delete(site: string): Promise<boolean> {
-    const found = (await this.read(site)) !== undefined;
-    const result = await this.#run(['clear', ...this.#attributes(site)], '');
+  async #delete(site: string, kind: ItemKind): Promise<boolean> {
+    const found = (await this.#read(site, kind)) !== undefined;
+    const result = await this.#run(['clear', ...this.#attributes(site, kind)], '');
     if (result.code !== 0 && result.stderr.trim() !== '') throw storeError(this.label, result);
     return found;
   }
 
-  #attributes(site: string): string[] {
-    return ['application', 'pressdraft', 'site', siteAddress(site)];
+  #attributes(site: string, kind: ItemKind): string[] {
+    return ['application', kind === 'approval' ? 'pressdraft-approval' : 'pressdraft', 'site', siteAddress(site)];
   }
 
   async #run(args: string[], stdin: string): Promise<CommandResult> {

@@ -106,6 +106,23 @@ describe('the password store of the system', () => {
     await assert.rejects((systemStore('linux', run) as SecretStore).read(SITE), /Secret Service.*D-Bus/);
   });
 
+  it('keeps an approval in progress in an item of its own, which a lookup of the login never finds', async () => {
+    const text = JSON.stringify({ v: 1, state: 'received', user: 'u', password: 'EFGH' });
+    const windows = recorder([windowsAnswer({ found: true }), windowsAnswer({ found: true, secret: text })]);
+    const onWindows = (systemStore('win32', windows.run, { SystemRoot: 'W' }) as SecretStore).approvals;
+    await onWindows?.write(SITE, text);
+    assert.equal(await onWindows?.read(SITE), text);
+    assert.equal(decode(windows.calls[0]?.stdin ?? '')['target'], 'pressdraft:approval:https://blog.example.invalid');
+    const mac = recorder([{}]);
+    await (systemStore('darwin', mac.run) as SecretStore).approvals?.write(SITE, text);
+    assert.match(mac.calls[0]?.stdin ?? '', /^add-generic-password -U -s pressdraft:approval:https:\/\/blog\.example\.invalid -a https:\/\/blog\.example\.invalid /);
+    const linux = recorder([{}]);
+    await (systemStore('linux', linux.run) as SecretStore).approvals?.write(SITE, text);
+    assert.deepEqual(linux.calls[0]?.args.slice(2), ['application', 'pressdraft-approval', 'site', 'https://blog.example.invalid']);
+    for (const calls of [windows.calls, mac.calls, linux.calls]) assert.ok(calls.every(({ args }) => !args.join(' ').includes('EFGH')));
+    assert.ok(cachedStore(systemStore('win32', windows.run, { SystemRoot: 'W' }) as SecretStore).approvals);
+  });
+
   it('a damaged item counts as none', async () => {
     const { run } = recorder([{ stdout: 'not json' }]);
     assert.equal(await (systemStore('linux', run) as SecretStore).read(SITE), undefined);

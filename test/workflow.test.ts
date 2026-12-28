@@ -12,6 +12,7 @@ import {
   planUpload,
   splitBlocks,
   uploadDraft,
+  WpClient,
 } from '../src/index.js';
 import type { PlanOptions, Target, UploadResult } from '../src/index.js';
 import { comparable } from '../src/workflow/blocks.js';
@@ -563,7 +564,7 @@ describe('categories, tags and the author', () => {
 });
 
 describe('the featured image', () => {
-  const addMedia = (id: number): void => void wordpress.media.set(id, { id, source_url: `${SITE}/uploads/${id}.png`, alt_text: '' });
+  const addMedia = (id: number): void => void wordpress.media.set(id, { id, source_url: `${SITE}/uploads/${id}.png`, alt_text: '', title: String(id), date_gmt: '2030-01-01T00:00:00' });
 
   it('comes from the category, or from the fallback', async () => {
     addMedia(51);
@@ -694,5 +695,43 @@ describe('blocks', () => {
     const { items, omitted } = compareBlocks(many('a'), many('b'));
     assert.deepEqual([items.length, omitted], [15, 5]);
     assert.ok(items.every((item, i) => item.kind === 'changed' && item.block === i + 1));
+  });
+});
+
+describe('a write whose answer is not recorded', () => {
+  it('refused by WordPress (4xx): nothing was made, nothing stays pending', async () => {
+    wordpress.intercept = (method, route) => (method === 'POST' && route === '/wp/v2/posts' ? error(400, 'rest_invalid_param') : undefined);
+    await assert.rejects(publish(), { code: 'http' });
+    assert.equal((await readState())['test']?.['pending'], undefined);
+    wordpress.intercept = undefined;
+    assert.equal((await publish()).result, 'created');
+    assert.equal(wordpress.posts.size, 1);
+  });
+
+  it('answered with an error of the server after the draft was made: the next upload takes it over at once', async () => {
+    wordpress.intercept = (method, route) => {
+      if (method !== 'POST' || route !== '/wp/v2/posts') return undefined;
+      wordpress.intercept = undefined;
+      void wordpress.client.post('/wp/v2/posts', { title: 'Readings & you', slug: 'readings', status: 'draft' }); // a hook fails after the insert
+      return error(500, 'hook_failed');
+    };
+    await assert.rejects(publish(), { code: 'http' });
+    const pending = (await readState())['test']?.['pending'] as { settled?: boolean }[];
+    assert.equal(pending[0]?.settled, true);
+    const plan = await planUpload(target, folder);
+    assert.equal(plan.takenOver, true);
+    assert.equal(plan.postId, wordpress.post.id);
+    await uploadDraft(target, folder, plan.code);
+    assert.equal(wordpress.posts.size, 1);
+    assert.equal((await readState())['test']?.['wp_id'], wordpress.post.id);
+  });
+
+  it('two drafts with the slug are not guessed between: the user keeps one', async () => {
+    wordpress.hangAfter = (method, route) => method === 'POST' && route === '/wp/v2/posts';
+    const quick = { ...target, client: new WpClient({ url: SITE, restPath: '?rest_route=', fetch: wordpress.fetch, timeoutMs: 100 }) };
+    await assert.rejects(uploadDraft(quick, folder, (await planUpload(quick, folder)).code), { code: 'timeout' });
+    wordpress.hangAfter = undefined;
+    await wordpress.client.post('/wp/v2/posts', { title: 'Copy', slug: 'readings', status: 'draft' });
+    await refused(() => planUpload(target, folder), 'upload-interrupted', /several .*: \d+, \d+/);
   });
 });

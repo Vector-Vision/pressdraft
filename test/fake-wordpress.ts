@@ -15,6 +15,15 @@ export interface FakePost {
   modified: string;
 }
 
+export interface FakeMedia {
+  id: number;
+  source_url: string;
+  alt_text: string;
+  /** WordPress names an upload after its file, without the extension. */
+  title: string;
+  date_gmt: string;
+}
+
 interface Revision {
   author: number;
   modified_gmt: string;
@@ -27,7 +36,7 @@ export const SITE = 'https://blog.example.invalid';
 /** The part of WordPress the article workflow uses, in memory. `writes` lists every request that is not a GET. */
 export class FakeWordPress {
   readonly posts = new Map<number, FakePost>();
-  readonly media = new Map<number, { id: number; source_url: string; alt_text: string }>();
+  readonly media = new Map<number, FakeMedia>();
   readonly revisions = new Map<number, Revision[]>();
   readonly writes: { method: string; route: string; body: Body }[] = [];
   categories = [
@@ -67,13 +76,22 @@ export class FakeWordPress {
   /** Requests for which this returns true get no answer, until the client gives up (its timeout). */
   hang: ((method: string, route: string) => boolean) | undefined;
 
+  /**
+   * Requests for which this returns true are carried out, but their answer never comes: as when the process that sent
+   * them ends in the middle.
+   */
+  hangAfter: ((method: string, route: string) => boolean) | undefined;
+
   /** Requests made, including those that got no answer. */
   requests = 0;
 
   readonly fetch = ((input: unknown, init: RequestInit) => {
     this.requests += 1;
     const url = new URL(String(input));
-    if (this.hang?.(init.method ?? 'GET', url.searchParams.get('rest_route') ?? '')) {
+    const route = url.searchParams.get('rest_route') ?? '';
+    const carried = this.hangAfter?.(init.method ?? 'GET', route) === true;
+    if (carried) this.answer(url, init);
+    if (carried || this.hang?.(init.method ?? 'GET', route)) {
       return new Promise((_resolve, reject) => {
         // The timer of AbortSignal.timeout does not keep Node running; in the server the MCP connection does.
         const alive = setInterval(() => undefined, 1000);
@@ -173,7 +191,7 @@ export class FakeWordPress {
         if (!this.coauthors) return error(404, 'rest_no_route');
         return json(this.coauthors.filter((term) => term.slug === query.get('slug')));
       case 'media':
-        return this.answerMedia(write, rawId === undefined ? undefined : id, body, new Headers(init.headers));
+        return this.answerMedia(write, rawId === undefined ? undefined : id, body, new Headers(init.headers), query.get('search'));
       case 'posts':
         if (sub === 'revisions') return json((this.revisions.get(id) ?? []).slice(0, 1));
         return this.answerPosts(write, rawId === undefined ? undefined : id, body, query.get('slug'));
@@ -182,17 +200,23 @@ export class FakeWordPress {
     }
   }
 
-  private answerMedia(write: boolean, id: number | undefined, body: Body, headers: Headers): Response {
+  private answerMedia(write: boolean, id: number | undefined, body: Body, headers: Headers, search: string | null): Response {
+    const shown = (item: FakeMedia): object => ({ ...item, title: { raw: item.title, rendered: item.title } });
+    if (id === undefined && !write) {
+      return json([...this.media.values()].filter((item) => item.title.toLowerCase().includes((search ?? '').toLowerCase())).map(shown));
+    }
     if (id === undefined) {
       const filename = /filename="(.*)"/.exec(headers.get('Content-Disposition') ?? '')?.[1] ?? '';
-      const item = { id: this.nextId++, source_url: `${SITE}/uploads/${filename}`, alt_text: '' };
+      const taken = [...this.media.values()].some((item) => item.source_url.endsWith(`/${filename}`));
+      const stored = taken ? filename.replace(/(\.[^.]*)$/, '-1$1') : filename;
+      const item = { id: this.nextId++, source_url: `${SITE}/uploads/${stored}`, alt_text: '', title: stored.replace(/\.[^.]*$/, ''), date_gmt: this.tick() };
       this.media.set(item.id, item);
-      return json(item, 201);
+      return json(shown(item), 201);
     }
     const item = this.media.get(id);
     if (!item) return error(404, 'rest_post_invalid_id');
     if (write) item.alt_text = String(body['alt_text'] ?? '');
-    return json(item);
+    return json(shown(item));
   }
 
   private answerPosts(write: boolean, id: number | undefined, body: Body, slug: string | null): Response {

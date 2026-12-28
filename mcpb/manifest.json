@@ -1,0 +1,61 @@
+{
+  "manifest_version": "0.3",
+  "name": "pressdraft",
+  "display_name": "pressdraft",
+  "version": "0.6.0",
+  "description": "Write articles in Markdown and store them as WordPress drafts. Every write needs a plan you approved; nothing is ever published.",
+  "long_description": "Turns source material into an article, anonymizes text and images, and stores it as a draft in WordPress after you approved a plan. Nothing is ever published; you publish in WordPress. The connection to the site is approved in WordPress, and the application password is kept in the password store of the system, never in a file.",
+  "author": {
+    "name": "Radek Vlach"
+  },
+  "license": "MIT",
+  "keywords": ["wordpress", "gutenberg", "markdown", "drafts", "publishing", "blog"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/pressdraft-mcp.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/pressdraft-mcp.mjs", "--project", "${user_config.project}"],
+      "env": {
+        "PRESSDRAFT_PACKAGE": "mcpb",
+        "PRESSDRAFT_OPTION_MAIN_SITE": "${user_config.site}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "guide", "description": "How to get from source material to a draft, and the rules of this site." },
+    { "name": "setup", "description": "Connects a WordPress site; the password comes by an approval in WordPress." },
+    { "name": "check_connection", "description": "Signs in and shows the account and its rights." },
+    { "name": "list_terms", "description": "Categories and tags of the site." },
+    { "name": "list_articles", "description": "Articles and source material in the folder for articles." },
+    { "name": "read_file", "description": "Reads a file or lists a folder inside the folder for articles." },
+    { "name": "write_article", "description": "Writes an article inside the folder for articles and checks it." },
+    { "name": "check_article", "description": "Checks an article without contacting the site." },
+    { "name": "redact_image", "description": "Makes the anonymized copy of an image." },
+    { "name": "plan_upload", "description": "Shows what an upload would change. Writes nothing." },
+    { "name": "upload_draft", "description": "Stores the article as a draft, after you approved the plan." },
+    { "name": "edit_block", "description": "Changes one block of a post, after you approved the change." },
+    { "name": "forget_password", "description": "Deletes the stored password of a site from the password store." }
+  ],
+  "user_config": {
+    "project": {
+      "type": "directory",
+      "title": "Folder for articles",
+      "description": "Where the articles, the source material and the settings of the site are kept. Created if it does not exist.",
+      "required": true,
+      "default": "${DOCUMENTS}/pressdraft"
+    },
+    "site": {
+      "type": "string",
+      "title": "Address of the WordPress site",
+      "description": "Exactly as in the browser (for example https://blog.example.org). May be left empty: then give it in the conversation.",
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": ["win32", "darwin", "linux"],
+    "runtimes": {
+      "node": ">=22.0.0"
+    }
+  }
+}

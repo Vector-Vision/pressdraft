@@ -18,6 +18,7 @@ import { assertDraftStatus, describeEdit, isPublished, readPost } from './post.j
 import type { Post, PostData, WordpressEdit } from './post.js';
 import type { ArticleRules } from './rules.js';
 import { ArticleState } from './state.js';
+import type { PendingWrite } from './state.js';
 
 /** A WordPress site and how articles are written to it. */
 export interface Target {
@@ -90,6 +91,8 @@ export interface UploadPlan {
   warnings: Message[];
   /** Identifies exactly what the upload would write; empty when nothing may be uploaded. */
   code: string;
+  /** WordPress has a post or images an interrupted upload made; the upload records them instead of making them again. */
+  takenOver: boolean;
 }
 
 /** What the upload needs besides the plan. */
@@ -104,7 +107,17 @@ export interface PlanWork {
   featuredUpload: string | undefined;
   tagIds: number[];
   newTags: string[];
+  /** The post was made by an interrupted upload and is taken over. */
+  adopted: boolean;
+  /** Images an interrupted upload made, by their path in the article; they are taken over. */
+  takenMedia: Map<string, { id: number; url: string }>;
 }
+
+/**
+ * How long WordPress may still be finishing a write whose answer never came, e.g. because the server was ended in
+ * the middle. Until then a plan that does not find what it made refuses to make it again.
+ */
+export const INTERRUPTED_WAIT_MS = 5 * 60_000;
 
 /** Tells what an upload of the article would do. Writes nothing, neither to WordPress nor to the disk. */
 export async function planUpload(target: Target, folder: string, options: PlanOptions = {}): Promise<UploadPlan> {
@@ -128,7 +141,11 @@ export async function preparePlan(
     items.push({ action, subject, ...(detail && { detail }) });
   };
 
-  const post = state.postId === undefined ? undefined : await readPost(client, state.postId);
+  let post = state.postId === undefined ? undefined : await readPost(client, state.postId);
+  // An upload interrupted after WordPress made the post: that draft is taken over, never made again.
+  const interrupted = post ? undefined : state.pendingPost;
+  const adopted = interrupted !== undefined && (post = await findInterruptedPost(client, interrupted)) !== undefined;
+  if (adopted && post && interrupted) add('use', message('item.post', { id: post.id, status: post.status }), message('detail.interrupted', { at: shortTime(interrupted.at) }));
   if (!post || !isPublished(post.status)) assertDraftStatus(article.status);
   if (!post) await assertSlugFree(client, article.slug);
 
@@ -163,6 +180,7 @@ export async function preparePlan(
 
   // --- images: only new and changed files are uploaded ---
   const uploads: ArticleImage[] = [];
+  const takenMedia = new Map<string, { id: number; url: string }>();
   const resolveImage = async (image: ArticleImage): Promise<MediaItem | undefined> => {
     const known = state.media.get(image.path);
     const stored = [known, ...state.media.values()].find((item) => item?.sha256 === image.sha256);
@@ -170,6 +188,13 @@ export async function preparePlan(
     if (current) {
       add('unchanged', message('item.image', { file: image.path }), message('detail.id', { id: current.id }));
       return { ...current, animated: image.animated };
+    }
+    const pending = state.pendingMedia(image.path);
+    const taken = takenMedia.get(image.path) ?? (pending && (await findInterruptedMedia(client, image, pending, state)));
+    if (taken && pending) {
+      if (!takenMedia.has(image.path)) add('unchanged', message('item.image', { file: image.path }), message('detail.interrupted', { at: shortTime(pending.at) }));
+      takenMedia.set(image.path, taken);
+      return { ...taken, animated: image.animated };
     }
     if (!uploads.some((upload) => upload.path === image.path)) {
       uploads.push(image);
@@ -233,7 +258,8 @@ export async function preparePlan(
     // E.g. `pending`. The status of a draft is not sent, so that it cannot undo a publication.
     if (!published && post.status !== 'draft') data.status = 'draft';
     changes = findChanges(post, data, state.storedBlocks, newTags.length > 0, featuredUpload !== undefined);
-    if (post.modified !== state.modified || state.wordpressEdit !== undefined) edit = await describeEdit(client, post);
+    // A post taken over from an interrupted upload was last written by this tool, not edited in WordPress.
+    if (!adopted && (post.modified !== state.modified || state.wordpressEdit !== undefined)) edit = await describeEdit(client, post);
     if (published) result = 'published';
     else if (changes.length === 0) result = 'unchanged';
     else if (edit && !options.overwrite) result = 'edited-in-wordpress';
@@ -286,9 +312,62 @@ export async function preparePlan(
       items,
       warnings,
       code,
+      takenOver: adopted || takenMedia.size > 0,
     },
-    work: { article, state, post, data, media, uploads, featuredUpload, tagIds: [...tagIds], newTags },
+    work: { article, state, post, data, media, uploads, featuredUpload, tagIds: [...tagIds], newTags, adopted, takenMedia },
   };
+}
+
+/** Time of a pending write for the user: UTC without fractions. */
+const shortTime = (at: string): string => `${at.slice(0, 19).replace('T', ' ')} UTC`;
+
+/** Refuses while WordPress may still be finishing an interrupted write; says when to try again. */
+function assertSettled(pending: PendingWrite, what: Message): void {
+  const until = Date.parse(pending.at) + INTERRUPTED_WAIT_MS;
+  if (pending.settled !== true && Date.now() < until) {
+    throw new WorkflowError('upload-running', message('upload.running', { at: shortTime(pending.at), what, after: shortTime(new Date(until).toISOString()) }));
+  }
+}
+
+/** The draft an interrupted upload made, found by its slug; none when it made none. */
+async function findInterruptedPost(client: WpClient, pending: PendingWrite): Promise<Post | undefined> {
+  const slug = pending.slug ?? '';
+  const what = message('upload.what-post', { slug });
+  const { data } = await client.get<{ id: number }[]>('/wp/v2/posts', { slug, status: ['draft', 'pending'], context: 'edit', _fields: 'id' });
+  const ids = data.map((item) => item.id);
+  if (ids.length > 1) throw new WorkflowError('upload-interrupted', message('upload.found-several', { at: shortTime(pending.at), what, ids: ids.join(', ') }));
+  const [id] = ids;
+  if (id !== undefined) return readPost(client, id);
+  assertSettled(pending, what);
+  return undefined;
+}
+
+/**
+ * The image an interrupted upload made: an image of the media library named after the file (WordPress may add -1),
+ * uploaded since shortly before the upload, of the same size where WordPress tells it, and not used by the article
+ * for another file.
+ */
+async function findInterruptedMedia(client: WpClient, image: ArticleImage, pending: PendingWrite, state: ArticleState): Promise<{ id: number; url: string } | undefined> {
+  const stem = (pending.filename ?? image.filename).replace(/\.[^.]*$/, '');
+  const what = message('upload.what-media', { file: image.path });
+  const { data } = await client.get<{ id: number; source_url: string; date_gmt?: string; title?: { raw?: string; rendered?: string }; media_details?: { filesize?: number } }[]>(
+    '/wp/v2/media',
+    { search: stem, media_type: 'image', context: 'edit', per_page: 20, _fields: 'id,source_url,date_gmt,title,media_details' },
+  );
+  const since = Date.parse(pending.at) - 60 * 60_000; // the clocks of the site and of this computer may differ
+  const name = new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:-\\d+)?$`, 'i');
+  const used = new Set([...state.media.values()].map((item) => item.id));
+  const found = data.filter((item) => {
+    const title = decodeEntities(item.title?.raw ?? item.title?.rendered ?? '');
+    const date = item.date_gmt ? Date.parse(`${item.date_gmt.slice(0, 19)}Z`) : Number.NaN;
+    const size = item.media_details?.filesize;
+    return name.test(title) && !(date < since) && (size === undefined || size === image.data.length) && !used.has(item.id);
+  });
+  if (found.length > 1) throw new WorkflowError('upload-interrupted', message('upload.found-several', { at: shortTime(pending.at), what, ids: found.map((item) => item.id).join(', ') }));
+  const [item] = found;
+  if (item) return { id: item.id, url: item.source_url };
+  assertSettled(pending, what);
+  return undefined;
 }
 
 export const describeEditor = ({ at, by }: WordpressEdit): Message =>

@@ -1,4 +1,5 @@
 import { message } from '../messages/message.js';
+import { WpError } from '../wp/errors.js';
 import { uploadMedia } from '../wp/upload.js';
 import { convertArticle } from './article.js';
 import { compareBlocks, findStoredBlocks } from './blocks.js';
@@ -44,10 +45,13 @@ export async function uploadDraft(
   assertPlanCode(code, plan.code);
 
   const { state, post, data } = work;
+  // What an interrupted upload made is recorded first, as if its answer had come.
+  await recordTakenMedia(target, work);
   if (post && plan.result === 'unchanged') {
     const acceptedWordpressEdit = plan.wordpressEdit !== undefined;
-    if (acceptedWordpressEdit) {
+    if (acceptedWordpressEdit || work.adopted) {
       state.recordPost(post);
+      state.removePending({ kind: 'post' });
       state.wordpressEdit = undefined;
       await state.save();
     }
@@ -75,8 +79,20 @@ export async function uploadDraft(
   // Uploading images can take minutes; do not overwrite what somebody wrote in the meantime.
   if (post) await assertUnmodified(target.client, post);
   const { content = '' } = data;
-  const written = await writePost(target.client, post?.id, data);
+  // Recorded before it is sent: if the answer never comes, the next plan looks for the draft by its slug.
+  if (!post) {
+    state.addPending({ kind: 'post', slug: data.slug ?? '' });
+    await state.save();
+  }
+  let written: Awaited<ReturnType<typeof writePost>>;
+  try {
+    written = await writePost(target.client, post?.id, data);
+  } catch (error) {
+    if (!post) await settle(state, { kind: 'post' }, error);
+    throw error;
+  }
   state.recordPost(written.post);
+  state.removePending({ kind: 'post' });
   state.recordUpload();
   const stored = compareStored(content, written.content);
   state.storedBlocks = stored.blocks;
@@ -102,13 +118,54 @@ export function compareStored(sent: string, stored: string): { blocks: StoredBlo
   }
 }
 
+/**
+ * What a failed write leaves: WordPress refused it (4xx) and made nothing; it answered with an error of the server
+ * and may have made it first; or no answer came and it may still be writing.
+ */
+function afterFailure(error: unknown): 'nothing' | 'answered' | 'unknown' {
+  if (!(error instanceof WpError) || error.status === undefined) return 'unknown';
+  return error.status >= 400 && error.status < 500 && error.mediaId === undefined ? 'nothing' : 'answered';
+}
+
+async function settle(state: PlanWork['state'], write: { kind: 'post' | 'media'; path?: string }, error: unknown): Promise<void> {
+  const left = afterFailure(error);
+  if (left === 'unknown') return;
+  if (left === 'nothing') state.removePending(write);
+  else state.settlePending(write);
+  await state.save();
+}
+
+/** Images an interrupted upload made: recorded with their texts, which that upload may not have set. */
+async function recordTakenMedia(target: Target, work: PlanWork): Promise<void> {
+  if (work.takenMedia.size === 0) return;
+  const images = [...work.article.images, ...(work.article.featuredImage.kind === 'file' ? [work.article.featuredImage.image] : [])];
+  for (const [file, media] of work.takenMedia) {
+    const image = images.find((item) => item.path === file);
+    if (!image) continue;
+    if (image.alt || image.caption) {
+      await target.client.post(`/wp/v2/media/${media.id}`, { ...(image.alt ? { alt_text: image.alt } : {}), ...(image.caption ? { caption: image.caption } : {}) });
+    }
+    work.state.media.set(file, { sha256: image.sha256, ...media });
+    work.state.removePending({ kind: 'media', path: file });
+    await work.state.save();
+  }
+}
+
 async function uploadImages(target: Target, work: PlanWork): Promise<number[]> {
   const ids: number[] = [];
   for (const image of work.uploads) {
+    // Recorded before it is sent: if the answer never comes, the next plan looks for the image by its name.
+    work.state.addPending({ kind: 'media', path: image.path, filename: image.filename });
+    await work.state.save();
     const { id, url } = await uploadMedia(target.client, image, async (uploaded) => {
       // Saved at once: after a later failure the file is not uploaded again.
       work.state.media.set(image.path, { sha256: image.sha256, ...uploaded });
+      work.state.removePending({ kind: 'media', path: image.path });
       await work.state.save();
+    }).catch(async (error: unknown) => {
+      // An error of the texts comes after the image was recorded; its write is not pending any more.
+      if (!(error instanceof WpError && error.mediaId !== undefined)) await settle(work.state, { kind: 'media', path: image.path }, error);
+      throw error;
     });
     ids.push(id);
     if (work.media[image.path]) work.media[image.path] = { id, url, animated: image.animated };

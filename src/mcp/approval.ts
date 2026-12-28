@@ -20,6 +20,8 @@ export interface ApprovalOptions {
   language: Language;
   /** How long the receiver waits; 30 minutes by default. */
   lifetimeMs?: number;
+  /** Keeps the process alive while it waits: in the helper process it is the only work. */
+  keepAlive?: boolean;
 }
 
 /** How long an approval stays open: the page of a slow site and signing in may take minutes. */
@@ -41,6 +43,7 @@ export class ApprovalReceiver {
   #state: ApprovalState = 'pending';
   #login: StoredLogin | undefined;
   #failures = 0;
+  #closedOnRequest = false;
   #timer: NodeJS.Timeout | undefined;
   readonly #waiting = new Set<() => void>();
 
@@ -61,13 +64,30 @@ export class ApprovalReceiver {
     });
     receiver.#port = (receiver.#server.address() as AddressInfo).port;
     receiver.#timer = setTimeout(() => receiver.#finish('expired'), options.lifetimeMs ?? APPROVAL_LIFETIME_MS);
-    receiver.#timer.unref();
-    receiver.#server.unref();
+    if (options.keepAlive !== true) {
+      receiver.#timer.unref();
+      receiver.#server.unref();
+    }
     return receiver;
+  }
+
+  /** The random port on 127.0.0.1. */
+  get port(): number {
+    return this.#port;
+  }
+
+  /** The random token in every address; the helper keeps it in the approval item for the server. */
+  get token(): string {
+    return this.#token;
   }
 
   get state(): ApprovalState {
     return this.#state;
+  }
+
+  /** The server asked the helper to stop waiting (/close); it deals with the approval item itself. */
+  get closedOnRequest(): boolean {
+    return this.#closedOnRequest;
   }
 
   get site(): string {
@@ -171,6 +191,20 @@ export class ApprovalReceiver {
       return;
     }
     if (request.method === 'POST' && url.pathname === '/form') return this.#fromForm(request, response);
+    // For the server, when the receiver runs in a helper process: is it still waiting; stop waiting.
+    if (url.pathname === '/status' || url.pathname === '/close') {
+      if (!this.#isToken(url.searchParams.get('state'))) return this.#fail(response, 403, this.#text('token'));
+      if (url.pathname === '/close' && request.method === 'POST') {
+        response.writeHead(204, { Connection: 'close' }).end();
+        this.#closedOnRequest = true;
+        this.#finish('expired');
+        return;
+      }
+      if (request.method === 'GET') {
+        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Connection: 'close' }).end(JSON.stringify({ state: this.#state }));
+        return;
+      }
+    }
     response.writeHead(404).end();
   }
 
