@@ -3270,8 +3270,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path18) {
-      let input2 = path18;
+    function removeDotSegments(path19) {
+      let input2 = path19;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3345,11 +3345,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path18) {
-      if (path18 === "" || path18[0] === "/") {
-        return removeDotSegments(path18);
+    function removeDotSegmentsRelative(path19) {
+      if (path19 === "" || path19[0] === "/") {
+        return removeDotSegments(path19);
       }
-      const segments = path18.split("/");
+      const segments = path19.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -3712,8 +3712,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path18 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path18 && path18 !== "/" ? path18 : void 0;
+        const path19 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path19 && path19 !== "/" ? path19 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -4268,8 +4268,8 @@ var require_fast_uri = __commonJS({
       } catch {
         return void 0;
       }
-      const { normalized, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme } = normalizeStringWithStatus(value, opts);
-      return malformedAuthorityOrPort || malformedPercentEncoding || malformedSchemeSpecific || malformedHost || malformedScheme ? void 0 : normalized;
+      const { normalized: normalized2, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme } = normalizeStringWithStatus(value, opts);
+      return malformedAuthorityOrPort || malformedPercentEncoding || malformedSchemeSpecific || malformedHost || malformedScheme ? void 0 : normalized2;
     }
     var fastUri = {
       SCHEMES,
@@ -8846,9 +8846,9 @@ var require_decoder = __commonJS({
         return a < 0 ? 0 : a > 255 ? 255 : a;
       }
       constructor.prototype = {
-        load: function load(path18) {
+        load: function load(path19) {
           var xhr = new XMLHttpRequest();
-          xhr.open("GET", path18, true);
+          xhr.open("GET", path19, true);
           xhr.responseType = "arraybuffer";
           xhr.onload = (function() {
             var data = new Uint8Array(xhr.response || xhr.mozResponseArrayBuffer);
@@ -11505,7 +11505,7 @@ var require_png = __commonJS({
 // src/mcp/main.ts
 import { existsSync as existsSync2 } from "node:fs";
 import { mkdir as mkdir5 } from "node:fs/promises";
-import path17 from "node:path";
+import path18 from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -11749,10 +11749,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path18) {
-  if (!path18)
+function getElementAtPath(obj, path19) {
+  if (!path19)
     return obj;
-  return path18.reduce((acc, key) => acc?.[key], obj);
+  return path19.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -12092,11 +12092,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path18, issues) {
+function prefixIssues(path19, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path18);
+    iss.path.unshift(path19);
     return iss;
   });
 }
@@ -12554,16 +12554,16 @@ function flattenError(error2, mapper = (issue2) => issue2.message) {
 }
 function formatError(error2, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error3, path18 = []) => {
+  const processError = (error3, path19 = []) => {
     for (const issue2 of error3.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path18, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path19, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path18, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path19, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path18, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path19, ...issue2.path]);
       } else {
-        const fullpath = [...path18, ...issue2.path];
+        const fullpath = [...path19, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -14001,8 +14001,8 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
   const _normalized = cached(() => normalizeDef(def));
   const memo2 = globalConfig.memoizer;
   const generateFastpass = (shape) => {
-    const normalized = _normalized.value;
-    const syms = normalized.symbolKeys;
+    const normalized2 = _normalized.value;
+    const syms = normalized2.symbolKeys;
     const doc = new Doc(["payload", "ctx"], { shape, inst, memo: memo2, syms });
     const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
     const prefixStr = (id2, k) => `
@@ -14020,11 +14020,11 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     doc.write(`const input = payload.value;`);
     const ids = /* @__PURE__ */ Object.create(null);
     let counter = 0;
-    for (const key of normalized.allKeys) {
+    for (const key of normalized2.allKeys) {
       ids[key] = `key_${counter++}`;
     }
     doc.write(memo2 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
-    for (const key of normalized.allKeys) {
+    for (const key of normalized2.allKeys) {
       if (key === "__proto__")
         continue;
       const id2 = ids[key];
@@ -19765,6 +19765,7 @@ var cs = {
   "plan.code-differs": "Kód plánu nesouhlasí (zadaný {given}, aktuální {current}): článek nebo WordPress se změnil. Nic nebylo zapsáno. Vytvořte nový plán a nechte ho schválit.",
   "plan.edited": "V příspěvku {id} je korektura ve WordPressu ({at}). To není chyba a tato verze platí; nic nebylo nahráno. Chcete-li pokračovat v článku, nejdřív do něj korekturu převezměte; rozdíly ukazuje plán.",
   "plan.published": "Příspěvek {id} je zveřejněný ({status}) a nepřepisuje se; nic nebylo nahráno. Upravujte jednotlivé bloky.",
+  "plan.media-texts-kept": "Obrázek {file} (médium {id}) už má ve WordPressu text ({texts}), který se liší od článku. Vznikl v knihovně médií a zůstane; pokud má platit článek, změňte ho tam.",
   "plan.featured-missing": "Náhledový obrázek, médium {id}, na webu není; náhled se nenastaví.",
   "plan.author-skipped": "Tento účet nesmí nastavit autorem jiného uživatele (role Redaktor). Koncept bude od přihlášeného uživatele; autora {name} nastavte ve WordPressu.",
   "plan.author-skipped-update": "Tento účet nesmí nastavit autorem jiného uživatele (role Redaktor). Koncept si ponechá autora {now}; autora {name} nastavte ve WordPressu.",
@@ -19933,6 +19934,8 @@ var cs = {
   "project.not-absolute": "není to absolutní cesta.",
   "project.mismatch": "Projekt je {folder}; tento server pracuje jen v této složce, ne v {given}. Nic se neudělalo.",
   "project.invalid": "Složka {folder} nemůže být projekt: {reason} Nic se neudělalo.",
+  "project.package-missing": "Složka pro články pressdraftu není v nastavení aplikace vyplněná. Nic se neudělalo.",
+  "project.package-variable": "Složka pro články {folder} obsahuje neznámou proměnnou. Nic se neudělalo.",
   "project.unknown": "pressdraft nezná složku projektu: klient ji nepředal. Nic se neudělalo.",
   "mcp.credentials": "Chybí přihlašovací údaje k cíli „{target}“ ({url}). Nic se nezapsalo.\n  1. Ve WordPressu použijte účet, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autor se pak nastavuje ve WordPressu. Ne administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, třeba „pressdraft“, a přidejte ho. Přihlašovací heslo nefunguje.\n  3. Spusťte /plugin configure pressdraft@pressdraft. Pole hlavního webu patří k cíli s touto adresou; testovací pole k cíli na testovací adrese, nebo, když je prázdná, k testovacímu webu na tomto počítači. U jiného webu nastavte proměnné prostředí {user}, {password} a {site}.\n  4. Restartujte Claude Code a spusťte nastavení znovu.",
   "next.several": "Udělejte všechno z toho:\n{steps}",
@@ -19996,6 +19999,7 @@ var cs = {
   "next.error-profile": "Projekt není nastavený. Nabídněte uživateli nástroj setup.",
   "next.error-site-other": "Heslo se neodeslalo. Uložené heslo patří k adrese, pro kterou bylo schváleno. Zeptejte se uživatele, jestli je adresa v profilu správná; pokud se web přestěhoval, zavolejte setup s novou adresou (url), který požádá o nové schválení. Ani jednu adresu neměňte sami.",
   "next.error-credentials-other": "Zavolejte setup s tímto cílem a adresou webu (url): požádá o heslo schválením ve WordPressu a uloží ho. Pokud nastavení řekne, proč to nejde, řekněte to uživateli. Heslo nikdy nechtějte v konverzaci.",
+  "next.error-project-package": "Řekni uživateli, že pressdraft nemůže použít svou složku pro články, a proč. Nevolej nástroje s jinou složkou: složka je nastavení aplikace. V Claude Desktop ji uživatel změní v nastavení rozšíření pressdraft; v NEXI Studiu balíček importuje znovu (MCP servery, Importovat .mcpb…, se zaškrtnutým „nahradit novou verzí“) a složku vybere tlačítkem Vybrat…. Použije ji nová konverzace.",
   "next.error-project": "Řekněte uživateli, která složka byla odmítnuta a proč. Zavolejte nástroj znovu s project nastaveným na složku projektu uživatele, pokud ji znáte; jinak se na ni zeptejte.",
   "next.error-project-unknown": "Zavolejte nástroj znovu s project nastaveným na absolutní cestu ke složce, ve které konverzace pracuje. Uživatele se ptejte, jen pokud tu složku neznáte.",
   "next.busy": "Zavolejte {tool} znovu s argumenty, které měl, a získejte jeho výsledek; pak zavolejte znovu {asked}.",
@@ -20192,6 +20196,7 @@ var en = {
   "plan.code-differs": "The plan code does not match (given {given}, current {current}): the article or WordPress has changed. Nothing was written. Make a new plan and have it approved.",
   "plan.edited": "Post {id} was edited in WordPress ({at}). This is fine and that version counts; nothing was uploaded. To go on with the article, take the edit over into it first; the plan shows the differences.",
   "plan.published": "Post {id} is published ({status}) and is not overwritten; nothing was uploaded. Edit single blocks instead.",
+  "plan.media-texts-kept": "The image {file} (media {id}) already has a text in WordPress ({texts}) that differs from the article. It was written in the media library and is kept; change it there if the article should win.",
   "plan.featured-missing": "The featured image, media {id}, does not exist on the site; the featured image will not be set.",
   "plan.author-skipped": "This account may not make another user the author (role Author). The draft will be by the signed-in user; set the author {name} in WordPress.",
   "plan.author-skipped-update": "This account may not make another user the author (role Author). The draft keeps its author {now}; set the author {name} in WordPress.",
@@ -20366,6 +20371,8 @@ var en = {
   "project.not-absolute": "it is not an absolute path.",
   "project.mismatch": "The project is {folder}; this server works in that folder only, not in {given}. Nothing was done.",
   "project.invalid": "The folder {folder} cannot be the project: {reason} Nothing was done.",
+  "project.package-missing": "The folder for articles of pressdraft is not set in the settings of the app. Nothing was done.",
+  "project.package-variable": "The folder for articles {folder} contains a variable that is not known. Nothing was done.",
   "project.unknown": "pressdraft does not know the folder of the project: the client did not name it. Nothing was done.",
   "mcp.credentials": 'The credentials of the target "{target}" ({url}) are missing. Nothing was written.\n  1. In WordPress, use the account that will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then the author is set in WordPress. Not an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it. The login password does not work.\n  3. Run /plugin configure pressdraft@pressdraft. The fields of the main site belong to the target with that address; the test fields to the target at the test address, or, with that empty, to a test site on this computer. For any other site, set the environment variables {user}, {password} and {site}.\n  4. Restart Claude Code and run the setup again.',
   "next.several": "Do all of this:\n{steps}",
@@ -20429,6 +20436,7 @@ var en = {
   "next.error-profile": "The project is not set up. Offer the user the tool setup.",
   "next.error-site-other": "The password was not sent. A stored password belongs to the address it was approved for. Ask the user whether the address in the profile is right; if the site moved, call setup with the new address (url), which asks for a new approval. Do not change either address on your own.",
   "next.error-credentials-other": "Call setup with this target and the address of the site (url): it asks for the password by an approval in WordPress and stores it. If the setup says why that is not possible, tell the user. Never ask for the password in the conversation.",
+  "next.error-project-package": 'Tell the user that pressdraft cannot use its folder for articles, and why. Do not call the tools with another folder: the folder is a setting of the app. In Claude Desktop the user changes it in the settings of the extension pressdraft; in NEXI Studio the user imports the package again (MCP servery, Importovat .mcpb…, with "nahradit novou verzí") and chooses the folder with Vybrat…. A new conversation then uses it.',
   "next.error-project": "Tell the user which folder was refused and why. Call the tool again with project set to the folder of the user's project, if you know it; otherwise ask the user for it.",
   "next.error-project-unknown": "Call the tool again with project set to the absolute path of the folder the conversation works in. Ask the user only if you do not know that folder.",
   "next.busy": "Call {tool} again with the arguments it had, to get its result; then call {asked} again.",
@@ -21013,9 +21021,29 @@ function isAlive(pid) {
   }
 }
 
+// src/mcp/package-folder.ts
+import { homedir } from "node:os";
+import path2 from "node:path";
+var FOLDERS = {
+  HOME: (home) => home,
+  DOCUMENTS: (home) => path2.join(home, "Documents"),
+  DESKTOP: (home) => path2.join(home, "Desktop"),
+  DOWNLOADS: (home) => path2.join(home, "Downloads"),
+  "/": () => path2.sep,
+  pathSeparator: () => path2.sep
+};
+function packageFolder(given, home = homedir()) {
+  const value = given?.trim() ?? "";
+  if (value === "") return { problem: message("project.package-missing") };
+  const expanded = value.replace(/\$\{([^}]*)\}/g, (whole, name) => FOLDERS[name]?.(home) ?? whole);
+  if (expanded.includes("${")) return { problem: message("project.package-variable", { folder: value }) };
+  if (!path2.isAbsolute(expanded)) return { problem: message("project.invalid", { folder: value, reason: message("project.not-absolute") }) };
+  return { folder: path2.resolve(expanded) };
+}
+
 // src/mcp/secret-store.ts
 import { spawn as spawn3 } from "node:child_process";
-import path2 from "node:path";
+import path3 from "node:path";
 var itemName = (site, kind = "login") => `pressdraft:${kind === "approval" ? "approval:" : ""}${siteAddress(site)}`;
 var TIMEOUT_MS = 3e4;
 var runCommand = (command, args, stdin) => new Promise((resolve, reject) => {
@@ -21035,7 +21063,7 @@ var runCommand = (command, args, stdin) => new Promise((resolve, reject) => {
 function systemStore(platform = process.platform, run2 = runCommand, env2 = process.env) {
   if (platform === "win32") {
     const root = env2["SystemRoot"] ?? env2["windir"];
-    return root ? new WindowsStore(run2, path2.win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")) : void 0;
+    return root ? new WindowsStore(run2, path3.win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")) : void 0;
   }
   if (platform === "darwin") return new MacStore(run2);
   if (platform === "linux") return new LinuxStore(run2);
@@ -23072,8 +23100,8 @@ var Server = class extends Protocol {
 
 // src/mcp/project.ts
 import { realpath, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import path3 from "node:path";
+import { homedir as homedir2 } from "node:os";
+import path4 from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/workflow/errors.ts
@@ -23116,16 +23144,16 @@ async function checkProject(given, source, hints) {
   const refuse2 = (folder2, reason) => {
     throw new WorkflowError("project-invalid", message("project.invalid", { folder: folder2, reason }));
   };
-  if (!path3.isAbsolute(given)) refuse2(given, message("project.not-absolute"));
-  const folder = await realpath(path3.resolve(given)).catch(() => void 0);
+  if (!path4.isAbsolute(given)) refuse2(given, message("project.not-absolute"));
+  const folder = await realpath(path4.resolve(given)).catch(() => void 0);
   const isFolder = folder !== void 0 && await stat(folder).then((info) => info.isDirectory(), () => false);
   if (folder === void 0 || !isFolder) return refuse2(given, message("project.not-folder"));
-  if (path3.parse(folder).root === folder) refuse2(folder, message("project.drive-root"));
-  const home = await realpath(hints.home ?? homedir()).catch(() => hints.home ?? homedir());
+  if (path4.parse(folder).root === folder) refuse2(folder, message("project.drive-root"));
+  const home = await realpath(hints.home ?? homedir2()).catch(() => hints.home ?? homedir2());
   if (same(folder, home)) refuse2(folder, message("project.home"));
   for (const plugin of hints.plugin ?? []) {
     if (plugin === void 0) continue;
-    const root = await realpath(plugin).catch(() => path3.resolve(plugin));
+    const root = await realpath(plugin).catch(() => path4.resolve(plugin));
     if (inside(folder, root)) refuse2(folder, message("project.plugin"));
   }
   return { folder, source };
@@ -23154,11 +23182,11 @@ function rootFolders(roots) {
   });
 }
 function same(a, b) {
-  return path3.relative(a, b) === "";
+  return path4.relative(a, b) === "";
 }
 function inside(folder, root) {
-  const relative = path3.relative(root, folder);
-  return relative === "" || !relative.startsWith("..") && !path3.isAbsolute(relative);
+  const relative = path4.relative(root, folder);
+  return relative === "" || !relative.startsWith("..") && !path4.isAbsolute(relative);
 }
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -23166,7 +23194,7 @@ function isRecord(value) {
 
 // src/mcp/tools.ts
 import { mkdir as mkdir4, readFile as readFile10, stat as stat7, writeFile as writeFile5 } from "node:fs/promises";
-import path16 from "node:path";
+import path17 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/block-support.ts
@@ -23549,9 +23577,9 @@ var DocumentConverter = class _DocumentConverter {
     this.add(headingBlock(level + this.context.headingShift, text2));
     this.index++;
   }
-  image(alt, path18, caption) {
-    const item = this.context.findMedia({ path: path18, alt, caption: caption ?? "" });
-    if (!item) this.fail("image-not-uploaded", message("convert.image-not-uploaded", { path: path18 }));
+  image(alt, path19, caption) {
+    const item = this.context.findMedia({ path: path19, alt, caption: caption ?? "" });
+    if (!item) this.fail("image-not-uploaded", message("convert.image-not-uploaded", { path: path19 }));
     this.add(imageBlock(item, alt, caption));
     this.index++;
   }
@@ -23621,8 +23649,8 @@ var DocumentConverter = class _DocumentConverter {
   }
 };
 function convert(markdown, media = {}, options = {}) {
-  const anyCase = new Map(Object.entries(media).map(([path18, item]) => [path18.toLowerCase(), item]));
-  const findMedia2 = ({ path: path18 }) => Object.hasOwn(media, path18) ? media[path18] : anyCase.get(path18.toLowerCase());
+  const anyCase = new Map(Object.entries(media).map(([path19, item]) => [path19.toLowerCase(), item]));
+  const findMedia2 = ({ path: path19 }) => Object.hasOwn(media, path19) ? media[path19] : anyCase.get(path19.toLowerCase());
   return run(markdown, findMedia2, options);
 }
 function scanImages(markdown, options = {}) {
@@ -23651,7 +23679,7 @@ function isAnimatedWebp(bytes) {
 
 // src/profile/profile.ts
 import { mkdir, readFile as readFile2, rename, stat as stat2, writeFile } from "node:fs/promises";
-import path6 from "node:path";
+import path7 from "node:path";
 
 // src/wp/block-types.ts
 var UNREADABLE = /* @__PURE__ */ new Set(["unauthorized", "forbidden", "not-found", "http", "response-invalid"]);
@@ -23806,9 +23834,9 @@ var WpClient = class {
     for (const [name, value] of Object.entries(query)) {
       if (value !== void 0) parameters.set(name, Array.isArray(value) ? value.join(",") : String(value));
     }
-    const path18 = restPath === "/wp-json/" ? `/wp-json${route}` : "/";
+    const path19 = restPath === "/wp-json/" ? `/wp-json${route}` : "/";
     const search = parameters.toString();
-    return `${this.url}${path18}${search ? `?${search}` : ""}`;
+    return `${this.url}${path19}${search ? `?${search}` : ""}`;
   }
   async #send(label, method, url, headers, body, timeoutMs = this.#timeoutMs) {
     const signal = AbortSignal.timeout(timeoutMs);
@@ -23972,21 +24000,21 @@ async function listAuthors(client) {
 
 // src/workflow/anonymization.ts
 import { readdir, readFile } from "node:fs/promises";
-import path5 from "node:path";
+import path6 from "node:path";
 
 // src/workflow/files.ts
 import { realpath as realpath2 } from "node:fs/promises";
-import path4 from "node:path";
+import path5 from "node:path";
 function missingFile(error2) {
   const code = error2.code;
   if (code !== "ENOENT" && code !== "ENOTDIR") throw error2;
   return void 0;
 }
 async function fileInside(folder, file) {
-  const target2 = await realpath2(path4.join(folder, file)).catch(missingFile);
+  const target2 = await realpath2(path5.join(folder, file)).catch(missingFile);
   if (target2 === void 0) return "missing";
-  const relative = path4.relative(await realpath2(folder), target2);
-  return relative.startsWith("..") || path4.isAbsolute(relative) ? "outside" : { path: target2 };
+  const relative = path5.relative(await realpath2(folder), target2);
+  return relative.startsWith("..") || path5.isAbsolute(relative) ? "outside" : { path: target2 };
 }
 
 // src/workflow/anonymization.ts
@@ -24096,12 +24124,12 @@ function isException(value, exceptions) {
 async function scanScripts(folder, rules) {
   const findings = [];
   for (const name of SCRIPT_FOLDERS) {
-    const entries = await readdir(path5.join(folder, name), { recursive: true, withFileTypes: true }).catch(missingFile) ?? [];
+    const entries = await readdir(path6.join(folder, name), { recursive: true, withFileTypes: true }).catch(missingFile) ?? [];
     for (const entry of entries) {
       if (!entry.isFile()) continue;
-      const file = path5.join(entry.parentPath, entry.name);
+      const file = path6.join(entry.parentPath, entry.name);
       const content = decodeText(await readFile(file));
-      if (content !== void 0) findings.push(...scanText(content, rules, path5.relative(folder, file).replaceAll("\\", "/")));
+      if (content !== void 0) findings.push(...scanText(content, rules, path6.relative(folder, file).replaceAll("\\", "/")));
     }
   }
   return findings;
@@ -24114,8 +24142,8 @@ function decodeText(data) {
 // src/profile/validate.ts
 var PASSWORD_NAME = /pass|pwd|secret|token|credential|heslo/i;
 var PASSWORD_VALUE = /^(?=.*\d)(?:[A-Za-z0-9]{4} ){5}[A-Za-z0-9]{4}$/;
-function validate2(value, schema, path18 = "") {
-  const at = path18 || "/";
+function validate2(value, schema, path19 = "") {
+  const at = path19 || "/";
   if (typeof value === "string" && PASSWORD_VALUE.test(value)) return [message("profile.password", { path: at })];
   if (!hasType(value, schema.type)) return [message("profile.type", { path: at, expected: schema.type })];
   if (typeof value === "string") {
@@ -24127,17 +24155,17 @@ function validate2(value, schema, path18 = "") {
   }
   if (Array.isArray(value)) {
     const { items } = schema;
-    return items ? value.flatMap((item, index) => validate2(item, items, `${path18}[${index}]`)) : [];
+    return items ? value.flatMap((item, index) => validate2(item, items, `${path19}[${index}]`)) : [];
   }
-  return isObject2(value) ? validateObject(value, schema, path18) : [];
+  return isObject2(value) ? validateObject(value, schema, path19) : [];
 }
-function validateObject(object4, schema, path18) {
-  const child = (name) => path18 ? `${path18}.${name}` : name;
+function validateObject(object4, schema, path19) {
+  const child = (name) => path19 ? `${path19}.${name}` : name;
   const problems = [];
   for (const name of schema.required ?? []) {
     if (!Object.hasOwn(object4, name)) problems.push(message("profile.required", { path: child(name) }));
   }
-  if (Object.keys(object4).length < (schema.minProperties ?? 0)) problems.push(message("profile.form", { path: path18 || "/" }));
+  if (Object.keys(object4).length < (schema.minProperties ?? 0)) problems.push(message("profile.form", { path: path19 || "/" }));
   const patterns = Object.entries(schema.patternProperties ?? {});
   for (const [name, value] of Object.entries(object4)) {
     const properties = schema.properties ?? {};
@@ -24286,12 +24314,12 @@ var PROFILE_SCHEMA = {
 // src/profile/profile.ts
 var PROFILE_FILE = "pressdraft.config.json";
 async function loadProfile(location) {
-  const given = path6.resolve(location);
+  const given = path7.resolve(location);
   const isFolder = (await stat2(given).catch(missingFile))?.isDirectory() ?? false;
-  const file = isFolder ? path6.join(given, PROFILE_FILE) : given;
+  const file = isFolder ? path7.join(given, PROFILE_FILE) : given;
   const text2 = await readFile2(file, "utf8").catch(missingFile);
   if (text2 === void 0) {
-    throw new WorkflowError("profile-missing", message("profile.not-found", { file: path6.basename(file), folder: path6.dirname(file) }));
+    throw new WorkflowError("profile-missing", message("profile.not-found", { file: path7.basename(file), folder: path7.dirname(file) }));
   }
   let json;
   try {
@@ -24307,7 +24335,7 @@ async function loadProfile(location) {
 async function saveProfile({ file, profile, legacy }) {
   if (legacy) throw new WorkflowError("profile-invalid", message("profile.legacy-save", { file, profile: PROFILE_FILE }));
   assertProfile(profile, file);
-  await mkdir(path6.dirname(file), { recursive: true });
+  await mkdir(path7.dirname(file), { recursive: true });
   const temporary = `${file}.tmp`;
   await writeFile(temporary, `${JSON.stringify(profile, null, 2)}
 `, "utf8");
@@ -24349,7 +24377,7 @@ async function openTarget(loaded, name, options = {}) {
 }
 async function checkOptions({ file, profile }, name) {
   const [, site] = chooseTarget(profile, name);
-  const folder = path6.dirname(file);
+  const folder = path7.dirname(file);
   const { scriptLibrary, callouts: callouts2 } = profile;
   const anonymization2 = profile.anonymization && await readRules(folder, profile.anonymization);
   return {
@@ -24361,7 +24389,7 @@ async function checkOptions({ file, profile }, name) {
     },
     rules: {
       ...profile.checks,
-      ...scriptLibrary && { scriptLibrary: { ...scriptLibrary, folder: path6.resolve(folder, scriptLibrary.folder) } },
+      ...scriptLibrary && { scriptLibrary: { ...scriptLibrary, folder: path7.resolve(folder, scriptLibrary.folder) } },
       ...anonymization2 && { anonymization: anonymization2 }
     },
     ...site.cache && { known: site.cache }
@@ -24396,7 +24424,7 @@ function siteClient(name, site, { env: env2, requireSite = false, ...options }) 
   return new WpClient({ url: site.url, credentials, ...site.restPath && { restPath: site.restPath }, ...options });
 }
 async function readRules(folder, file) {
-  const text2 = await readFile2(path6.resolve(folder, file), "utf8").catch(missingFile);
+  const text2 = await readFile2(path7.resolve(folder, file), "utf8").catch(missingFile);
   let json;
   try {
     json = text2 === void 0 ? void 0 : JSON.parse(text2.replace(/^\uFEFF/, ""));
@@ -24410,7 +24438,7 @@ async function readRules(folder, file) {
 // src/setup/setup.ts
 import { existsSync } from "node:fs";
 import { appendFile, mkdir as mkdir2, readFile as readFile7, stat as stat5, writeFile as writeFile3 } from "node:fs/promises";
-import path12 from "node:path";
+import path13 from "node:path";
 
 // src/wp/connection.ts
 async function currentUser(client) {
@@ -24455,12 +24483,12 @@ async function wordpressVersion(client) {
 
 // src/workflow/articles.ts
 import { readdir as readdir2, readFile as readFile6, stat as stat4 } from "node:fs/promises";
-import path10 from "node:path";
+import path11 from "node:path";
 
 // src/workflow/article.ts
 import { createHash as createHash2 } from "node:crypto";
 import { readFile as readFile4 } from "node:fs/promises";
-import path8 from "node:path";
+import path9 from "node:path";
 
 // src/wp/upload.ts
 var TYPES = {
@@ -24707,7 +24735,7 @@ function parseScalar(value) {
 
 // src/workflow/rules.ts
 import { readFile as readFile3 } from "node:fs/promises";
-import path7 from "node:path";
+import path8 from "node:path";
 var DEFAULT_TITLE_LENGTH = 70;
 var FENCE = /^```/;
 function findSection(body, title) {
@@ -24734,7 +24762,7 @@ function checkSections(body, sections = []) {
 }
 async function readOpenTasks(folder, checklist) {
   if (!checklist) return [];
-  const text2 = await readFile3(path7.join(folder, checklist), "utf8").catch(missingFile) ?? "";
+  const text2 = await readFile3(path8.join(folder, checklist), "utf8").catch(missingFile) ?? "";
   return [...text2.matchAll(/^[ \t]*[-*] \[ \][ \t]+(.+?)[ \t]*\r?$/gm)].map((match) => match[1] ?? "");
 }
 async function checkScript(body, library, value) {
@@ -24872,7 +24900,7 @@ function convertArticle(article2, media, options = {}) {
 async function readArticleFile(folder) {
   const found = [];
   for (const name of ARTICLE_FILES) {
-    const text2 = await readFile4(path8.join(folder, name), "utf8").catch(missingFile);
+    const text2 = await readFile4(path9.join(folder, name), "utf8").catch(missingFile);
     if (text2 !== void 0) found.push({ file: name, text: text2 });
   }
   if (found.length > 1) {
@@ -24887,7 +24915,7 @@ async function loadImage(folder, file) {
   const target2 = await fileInside(folder, file);
   if (target2 === "missing") return message("article.image-missing", { file });
   if (target2 === "outside") return message("article.image-outside", { file });
-  const filename = path8.basename(file);
+  const filename = path9.basename(file);
   try {
     mediaType(filename);
   } catch (error2) {
@@ -24901,7 +24929,7 @@ async function loadImage(folder, file) {
 
 // src/workflow/state.ts
 import { readFile as readFile5, rename as rename2, stat as stat3, writeFile as writeFile2 } from "node:fs/promises";
-import path9 from "node:path";
+import path10 from "node:path";
 var FORMATS = [
   { file: "pressdraft.json", article: "article.md", uploaded: "uploaded", wordpressEdit: "wordpress_edit" },
   { file: "publikace.json", article: "clanek.md", uploaded: "nahrano", wordpressEdit: "korektura" }
@@ -24923,7 +24951,7 @@ var ArticleState = class _ArticleState {
     if (!/^[A-Za-z0-9][\w-]*$/.test(target2)) throw new WorkflowError("state-invalid", message("state.target-invalid", { target: target2 }));
     const found = [];
     for (const format2 of FORMATS) {
-      const text2 = await readFile5(path9.join(folder, format2.file), "utf8").catch(missingFile);
+      const text2 = await readFile5(path10.join(folder, format2.file), "utf8").catch(missingFile);
       if (text2 !== void 0) found.push({ format: format2, text: text2 });
     }
     if (found.length > 1) {
@@ -24931,7 +24959,7 @@ var ArticleState = class _ArticleState {
       throw new WorkflowError("state-invalid", message("state.two-files", { files }));
     }
     let format = found[0]?.format ?? FORMATS[0];
-    if (!found[0] && await stat3(path9.join(folder, FORMATS[1].article)).catch(missingFile)) format = FORMATS[1];
+    if (!found[0] && await stat3(path10.join(folder, FORMATS[1].article)).catch(missingFile)) format = FORMATS[1];
     const invalid = (problem) => {
       throw new WorkflowError("state-invalid", message("state.damaged", { file: format.file, problem }));
     };
@@ -25023,7 +25051,7 @@ var ArticleState = class _ArticleState {
   /** Writes the file through a temporary one, so that an interruption cannot damage it. */
   async save() {
     this.entry["media"] = Object.fromEntries(this.media);
-    const file = path9.join(this.folder, this.format.file);
+    const file = path10.join(this.folder, this.format.file);
     const temporary = `${file}.tmp`;
     await writeFile2(temporary, `${JSON.stringify(this.root, null, 2)}
 `, "utf8");
@@ -25031,10 +25059,11 @@ var ArticleState = class _ArticleState {
   }
 };
 var samePending = (a, b) => a.kind === b.kind && (a.kind === "post" || a.path === b.path);
+var isSent = (value) => isObject3(value) && typeof value["hash"] === "string" && Array.isArray(value["fields"]) && value["fields"].every((field) => typeof field === "string");
 function isPending(value) {
   if (!isObject3(value) || typeof value["at"] !== "string" || Number.isNaN(Date.parse(value["at"]))) return false;
   if (value["settled"] !== void 0 && typeof value["settled"] !== "boolean") return false;
-  if (value["kind"] === "post") return typeof value["slug"] === "string";
+  if (value["kind"] === "post") return typeof value["slug"] === "string" && (value["sent"] === void 0 || isSent(value["sent"]));
   return value["kind"] === "media" && typeof value["path"] === "string" && typeof value["filename"] === "string";
 }
 function isObject3(value) {
@@ -25060,7 +25089,7 @@ async function listArticles(project2, { folders, targets = [], checklist } = {})
     const entries = await readdir2(root, { withFileTypes: true });
     for (const entry of entries.sort((a, b) => a.name < b.name ? -1 : 1)) {
       if (entry.name.startsWith(".")) continue;
-      if (entry.isDirectory()) list.push({ stage, name: entry.name, ...await describe2(path10.join(root, entry.name), targets, checklist) });
+      if (entry.isDirectory()) list.push({ stage, name: entry.name, ...await describe2(path11.join(root, entry.name), targets, checklist) });
       else if (stage === "inbox" && entry.isFile() && entry.name !== INBOX_NOTE) list.push({ stage, name: entry.name });
     }
   }
@@ -25070,7 +25099,7 @@ async function describe2(folder, targets, checklist) {
   const file = await articleFile(folder);
   if (!file) {
     const entries = await readdir2(folder, { recursive: true, withFileTypes: true });
-    const files = entries.filter((entry) => entry.isFile()).map((entry) => path10.relative(folder, path10.join(entry.parentPath, entry.name)));
+    const files = entries.filter((entry) => entry.isFile()).map((entry) => path11.relative(folder, path11.join(entry.parentPath, entry.name)));
     return { files: files.map((name) => name.replaceAll("\\", "/")).sort().slice(0, MAX_FILES) };
   }
   try {
@@ -25110,18 +25139,46 @@ async function stageFolder(project2, stage, folders = {}) {
 }
 async function articleFile(folder) {
   for (const name of ARTICLE_FILES) {
-    const file = path10.join(folder, name);
+    const file = path11.join(folder, name);
     if ((await stat4(file).catch(missingFile))?.isFile()) return file;
   }
   return void 0;
 }
 
 // src/workflow/plan.ts
-import { createHash as createHash3 } from "node:crypto";
-import path11 from "node:path";
+import { createHash as createHash4 } from "node:crypto";
+import path12 from "node:path";
 
 // src/workflow/post.ts
+import { createHash as createHash3 } from "node:crypto";
 var FIELDS = "id,status,link,slug,modified_gmt,title,excerpt,content,categories,tags,featured_media,author,coauthors";
+var FINGERPRINT_FIELDS = ["title", "excerpt", "content", "categories", "tags", "featured_media", "author"];
+function normalized(field, value) {
+  if (field === "content") return comparable(String(value ?? "")).trim();
+  if (field === "title" || field === "excerpt") return decodeEntities(String(value ?? "")).trim();
+  if (field === "categories" || field === "tags") return [...new Set(value ?? [])].sort((a, b) => a - b);
+  return value ?? 0;
+}
+var hashOf = (fields, value) => createHash3("sha256").update(JSON.stringify(fields.map((field) => [field, normalized(field, value(field))]))).digest("hex");
+function sentFingerprint(data) {
+  const fields = FINGERPRINT_FIELDS.filter((field) => data[field] !== void 0);
+  return { fields, hash: hashOf(fields, (field) => data[field]) };
+}
+function holdsSent(post, sent) {
+  if (!sent) return false;
+  const fields = FINGERPRINT_FIELDS.filter((field) => sent.fields.includes(field));
+  if (fields.length !== sent.fields.length) return false;
+  const value = {
+    title: post.title,
+    excerpt: post.excerpt,
+    content: post.content,
+    categories: post.categories,
+    tags: post.tags,
+    featured_media: post.featuredMedia,
+    author: post.author
+  };
+  return hashOf(fields, (field) => value[field]) === sent.hash;
+}
 var isPublished = (status) => ["publish", "future", "private"].includes(status);
 async function readPost(client, id2) {
   let raw;
@@ -25256,9 +25313,13 @@ async function preparePlan(target2, folder, options) {
     const pending = state.pendingMedia(image.path);
     const taken = takenMedia.get(image.path) ?? (pending && await findInterruptedMedia(client, image, pending, state));
     if (taken && pending) {
-      if (!takenMedia.has(image.path)) add("unchanged", message("item.image", { file: image.path }), message("detail.interrupted", { at: shortTime(pending.at) }));
+      if (!takenMedia.has(image.path)) {
+        add("unchanged", message("item.image", { file: image.path }), message("detail.interrupted", { at: shortTime(pending.at) }));
+        const kept = [...image.alt && taken.alt && taken.alt !== image.alt ? ["alt"] : [], ...image.caption && taken.caption && taken.caption !== image.caption ? ["caption"] : []];
+        if (kept.length > 0) warnings.push(message("plan.media-texts-kept", { file: image.path, id: taken.id, texts: kept.join(", ") }));
+      }
       takenMedia.set(image.path, taken);
-      return { ...taken, animated: image.animated };
+      return { id: taken.id, url: taken.url, animated: image.animated };
     }
     if (!uploads.some((upload) => upload.path === image.path)) {
       uploads.push(image);
@@ -25312,7 +25373,8 @@ async function preparePlan(target2, folder, options) {
     const published = isPublished(post.status);
     if (!published && post.status !== "draft") data.status = "draft";
     changes = findChanges(post, data, state.storedBlocks, newTags.length > 0, featuredUpload !== void 0);
-    if (!adopted && (post.modified !== state.modified || state.wordpressEdit !== void 0)) edit = await describeEdit(client, post);
+    const edited = adopted ? !holdsSent(post, interrupted?.sent) : post.modified !== state.modified || state.wordpressEdit !== void 0;
+    if (edited) edit = await describeEdit(client, post);
     if (published) result = "published";
     else if (changes.length === 0) result = "unchanged";
     else if (edit && !options.overwrite) result = "edited-in-wordpress";
@@ -25335,14 +25397,14 @@ async function preparePlan(target2, folder, options) {
   }
   const code = result === "published" || result === "edited-in-wordpress" ? "" : planCode({
     // The folder of the article belongs to the code: a plan of another project must not fit.
-    folder: path11.resolve(folder),
+    folder: path12.resolve(folder),
     target: target2.name,
     url: client.url,
     post: post?.id ?? null,
     modified: post?.modified ?? null,
     data,
     newTags,
-    uploads: uploads.map(({ path: path18, sha256, alt, caption }) => [path18, sha256, alt, caption]),
+    uploads: uploads.map(({ path: path19, sha256, alt, caption }) => [path19, sha256, alt, caption]),
     featuredUpload: featuredUpload ?? null
   });
   return {
@@ -25386,10 +25448,13 @@ async function findInterruptedPost(client, pending) {
 async function findInterruptedMedia(client, image, pending, state) {
   const stem = (pending.filename ?? image.filename).replace(/\.[^.]*$/, "");
   const what = message("upload.what-media", { file: image.path });
-  const { data } = await client.get(
-    "/wp/v2/media",
-    { search: stem, media_type: "image", context: "edit", per_page: 20, _fields: "id,source_url,date_gmt,title,media_details" }
-  );
+  const { data } = await client.get("/wp/v2/media", {
+    search: stem,
+    media_type: "image",
+    context: "edit",
+    per_page: 20,
+    _fields: "id,source_url,date_gmt,title,media_details,alt_text,caption"
+  });
   const since = Date.parse(pending.at) - 60 * 6e4;
   const name = new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:-\\d+)?$`, "i");
   const used = new Set([...state.media.values()].map((item2) => item2.id));
@@ -25401,13 +25466,13 @@ async function findInterruptedMedia(client, image, pending, state) {
   });
   if (found.length > 1) throw new WorkflowError("upload-interrupted", message("upload.found-several", { at: shortTime(pending.at), what, ids: found.map((item2) => item2.id).join(", ") }));
   const [item] = found;
-  if (item) return { id: item.id, url: item.source_url };
+  if (item) return { id: item.id, url: item.source_url, alt: (item.alt_text ?? "").trim(), caption: (item.caption?.raw ?? "").trim() };
   assertSettled(pending, what);
   return void 0;
 }
 var describeEditor = ({ at, by }) => by ? message("detail.edit", { at, by }) : message("detail.edit-time", { at });
 function planCode(content) {
-  return createHash3("sha256").update(JSON.stringify(content)).digest("hex").slice(0, 16).toUpperCase();
+  return createHash4("sha256").update(JSON.stringify(content)).digest("hex").slice(0, 16).toUpperCase();
 }
 function assertPlanCode(given, current) {
   if (!given) {
@@ -25604,7 +25669,7 @@ async function uploadDraft(target2, folder, code, options = {}) {
   if (post) await assertUnmodified(target2.client, post);
   const { content = "" } = data;
   if (!post) {
-    state.addPending({ kind: "post", slug: data.slug ?? "" });
+    state.addPending({ kind: "post", slug: data.slug ?? "", sent: sentFingerprint(data) });
     await state.save();
   }
   let written;
@@ -25655,10 +25720,9 @@ async function recordTakenMedia(target2, work) {
   for (const [file, media] of work.takenMedia) {
     const image = images.find((item) => item.path === file);
     if (!image) continue;
-    if (image.alt || image.caption) {
-      await target2.client.post(`/wp/v2/media/${media.id}`, { ...image.alt ? { alt_text: image.alt } : {}, ...image.caption ? { caption: image.caption } : {} });
-    }
-    work.state.media.set(file, { sha256: image.sha256, ...media });
+    const texts = { ...image.alt && !media.alt ? { alt_text: image.alt } : {}, ...image.caption && !media.caption ? { caption: image.caption } : {} };
+    if (Object.keys(texts).length > 0) await target2.client.post(`/wp/v2/media/${media.id}`, texts);
+    work.state.media.set(file, { sha256: image.sha256, id: media.id, url: media.url });
     work.state.removePending({ kind: "media", path: file });
     await work.state.save();
   }
@@ -25919,7 +25983,7 @@ async function setUp(options) {
 var Setup = class {
   constructor(options) {
     this.options = options;
-    this.folder = path12.resolve(options.folder);
+    this.folder = path13.resolve(options.folder);
     this.answers = options.answers ?? {};
   }
   options;
@@ -25927,7 +25991,7 @@ var Setup = class {
   answers;
   language = "en";
   async run() {
-    const file = path12.join(this.folder, PROFILE_FILE);
+    const file = path13.join(this.folder, PROFILE_FILE);
     const old = await stat5(file).catch(missingFile) && await loadProfile(file);
     this.language = await this.askLanguage(old?.profile.language);
     this.options.onLanguage?.(this.language);
@@ -26144,8 +26208,8 @@ var Setup = class {
     const { targets = {}, ...settings } = old ?? { callouts: templates.callouts };
     const styleguide = settings.styleguide ?? "styleguide.md";
     const anonymization2 = settings.anonymization ?? "anonymization.json";
-    await this.writeNew(path12.resolve(this.folder, styleguide), templates.styleguide);
-    await this.writeNew(path12.resolve(this.folder, anonymization2), templates.anonymization);
+    await this.writeNew(path13.resolve(this.folder, styleguide), templates.styleguide);
+    await this.writeNew(path13.resolve(this.folder, anonymization2), templates.anonymization);
     await this.writeFolders(settings.folders ?? {});
     await this.writeGitignore(anonymization2);
     const loaded = {
@@ -26160,7 +26224,7 @@ var Setup = class {
   /** The folders of the articles, with a note in the inbox. A folder outside the project is not created. */
   async writeFolders(folders) {
     for (const stage of ["inbox", "drafts", "published"]) {
-      const folder = path12.resolve(this.folder, folders[stage] ?? DEFAULT_FOLDERS[stage]);
+      const folder = path13.resolve(this.folder, folders[stage] ?? DEFAULT_FOLDERS[stage]);
       if (outside(this.folder, folder)) {
         this.tell(message("setup.folder-outside", { folder }));
         continue;
@@ -26169,15 +26233,15 @@ var Setup = class {
         await mkdir2(folder, { recursive: true });
         this.tell(message("setup.folder-created", { folder }));
       }
-      if (stage === "inbox") await this.writeNew(path12.join(folder, INBOX_NOTE), TEMPLATES[this.language].inbox);
+      if (stage === "inbox") await this.writeNew(path13.join(folder, INBOX_NOTE), TEMPLATES[this.language].inbox);
     }
   }
   /** Originals and the anonymization rules stay out of git. An existing .gitignore only gets the lines it lacks. */
   async writeGitignore(anonymization2) {
-    const file = path12.join(this.folder, ".gitignore");
+    const file = path13.join(this.folder, ".gitignore");
     const rules = ["**/source/"];
-    const rulesFile = path12.resolve(this.folder, anonymization2);
-    if (!outside(this.folder, rulesFile)) rules.push(`/${path12.relative(this.folder, rulesFile).split(path12.sep).join("/")}`);
+    const rulesFile = path13.resolve(this.folder, anonymization2);
+    if (!outside(this.folder, rulesFile)) rules.push(`/${path13.relative(this.folder, rulesFile).split(path13.sep).join("/")}`);
     const old = await readFile7(file, "utf8").catch(missingFile);
     const present = new Set((old ?? "").split(/\r?\n/).map((line) => line.trim()));
     const missing = rules.filter((rule) => !present.has(rule));
@@ -26199,7 +26263,7 @@ var Setup = class {
     if (outside(this.folder, file) && !existsSync(file)) {
       throw new WorkflowError("profile-invalid", message("setup.file-outside", { file }));
     }
-    await mkdir2(path12.dirname(file), { recursive: true });
+    await mkdir2(path13.dirname(file), { recursive: true });
     try {
       await writeFile3(file, content, { encoding: "utf8", flag: "wx" });
     } catch (error2) {
@@ -26219,8 +26283,8 @@ var Setup = class {
     try {
       const category = site.cache?.categories[0]?.name;
       if (category === void 0) throw new WorkflowError("category-missing", message("setup.no-category"));
-      const folder = path12.join(this.folder, profile.profile.folders?.drafts ?? DEFAULT_FOLDERS.drafts, TEST_ARTICLE);
-      await this.writeNew(path12.join(folder, "article.md"), TEMPLATES[this.language].testArticle(category));
+      const folder = path13.join(this.folder, profile.profile.folders?.drafts ?? DEFAULT_FOLDERS.drafts, TEST_ARTICLE);
+      await this.writeNew(path13.join(folder, "article.md"), TEMPLATES[this.language].testArticle(category));
       const target2 = await openTarget(profile, name, this.trusted());
       const plan = await planUpload(target2, folder);
       this.options.dialog.tell(describePlan(plan, this.language));
@@ -26236,7 +26300,7 @@ var Setup = class {
   }
 };
 async function setAuthor(folder, target2, slug) {
-  const file = path12.join(path12.resolve(folder), PROFILE_FILE);
+  const file = path13.join(path13.resolve(folder), PROFILE_FILE);
   if (!await stat5(file).catch(missingFile)) return void 0;
   const loaded = await loadProfile(file);
   const site = Object.hasOwn(loaded.profile.targets, target2) ? loaded.profile.targets[target2] : void 0;
@@ -26254,12 +26318,12 @@ function setOrDelete(site, name, value) {
   else delete site[name];
 }
 function outside(folder, file) {
-  const relative = path12.relative(folder, file);
-  return relative.split(path12.sep)[0] === ".." || path12.isAbsolute(relative);
+  const relative = path13.relative(folder, file);
+  return relative.split(path13.sep)[0] === ".." || path13.isAbsolute(relative);
 }
 
 // src/workflow/block-edit.ts
-import path13 from "node:path";
+import path14 from "node:path";
 var FILTERED = /<(?:script|iframe|style|form|input|select|svg|noscript|embed)\b/i;
 async function planBlockEdit(target2, folder, edit) {
   return (await prepareBlockEdit(target2, folder, edit)).plan;
@@ -26349,7 +26413,7 @@ ${replacement}`;
       warnings,
       approver: target2.approver,
       // The folder of the article belongs to the code: a plan of another project must not fit.
-      code: planCode({ folder: path13.resolve(folder), target: target2.name, url: target2.client.url, post: post.id, modified: post.modified, content })
+      code: planCode({ folder: path14.resolve(folder), target: target2.name, url: target2.client.url, post: post.id, modified: post.modified, content })
     },
     work: { state, post, pieces, index, content }
   };
@@ -26581,7 +26645,7 @@ function encode3(image, format) {
 
 // src/mcp/guide.ts
 import { readFile as readFile8 } from "node:fs/promises";
-import path14 from "node:path";
+import path15 from "node:path";
 
 // src/mcp/guide-text.ts
 var GUIDE_TOPICS = {
@@ -26630,7 +26694,7 @@ ${list}`;
 
 ${list}`;
   const { profile } = loaded;
-  const folder = path14.dirname(loaded.file);
+  const folder = path15.dirname(loaded.file);
   const parts = [`# This site
 
 Folders: ${JSON.stringify({ inbox: "inbox", drafts: "articles", published: "published", ...profile.folders })}`];
@@ -26655,27 +26719,27 @@ async function readSiteFile(folder, file) {
   const text2 = await readFile8(found.path, "utf8").catch(() => "(not readable)");
   return text2.length > MAX_SITE_FILE ? `${text2.slice(0, MAX_SITE_FILE)}
 
-(cut after ${MAX_SITE_FILE} characters; read the rest with read_file ${path14.posix.normalize(file)})` : text2;
+(cut after ${MAX_SITE_FILE} characters; read the rest with read_file ${path15.posix.normalize(file)})` : text2;
 }
 
 // src/mcp/project-files.ts
-import { createHash as createHash4 } from "node:crypto";
+import { createHash as createHash5 } from "node:crypto";
 import { mkdir as mkdir3, readdir as readdir3, readFile as readFile9, realpath as realpath3, rename as rename3, stat as stat6, writeFile as writeFile4 } from "node:fs/promises";
-import path15 from "node:path";
+import path16 from "node:path";
 var MAX_TEXT_BYTES = 512 * 1024;
 var MAX_WRITE_BYTES = 1024 * 1024;
 var MAX_IMAGE_BYTES = 3e7;
 var MAX_ENTRIES = 200;
 var VIEW_WIDTH = 1568;
 var VIEW_BYTES = 35e5;
-var versionOf = (bytes) => createHash4("sha256").update(bytes).digest("hex").slice(0, 16);
+var versionOf = (bytes) => createHash5("sha256").update(bytes).digest("hex").slice(0, 16);
 function refuse(given, reason) {
   throw new WorkflowError("file-invalid", message("files.invalid", { path: given, reason }));
 }
 function pathSegments(given) {
   const text2 = given.trim().replaceAll("\\", "/");
   if (text2 === "" || text2 === ".") return [];
-  if (text2.startsWith("/") || /^[A-Za-z]:/.test(text2) || path15.isAbsolute(text2)) refuse(given, message("files.absolute"));
+  if (text2.startsWith("/") || /^[A-Za-z]:/.test(text2) || path16.isAbsolute(text2)) refuse(given, message("files.absolute"));
   const parts = text2.replace(/\/+$/, "").split("/");
   for (const part of parts) {
     if (part === "..") refuse(given, message("files.parent"));
@@ -26688,18 +26752,18 @@ function pathSegments(given) {
 }
 async function inside3(project2, given) {
   const root = await realpath3(project2);
-  const target2 = path15.join(root, ...pathSegments(given));
+  const target2 = path16.join(root, ...pathSegments(given));
   let existing = target2;
   let real;
   for (; ; ) {
     real = await realpath3(existing).catch(missingFile);
     if (real !== void 0 || existing === root) break;
-    existing = path15.dirname(existing);
+    existing = path16.dirname(existing);
   }
-  const relative = path15.relative(root, real ?? root);
-  if (relative.startsWith("..") || path15.isAbsolute(relative)) refuse(given, message("files.outside"));
+  const relative = path16.relative(root, real ?? root);
+  if (relative.startsWith("..") || path16.isAbsolute(relative)) refuse(given, message("files.outside"));
   const exists = existing === target2;
-  return { path: exists && real ? real : path15.join(real ?? root, path15.relative(existing, target2)), exists };
+  return { path: exists && real ? real : path16.join(real ?? root, path16.relative(existing, target2)), exists };
 }
 async function readProjectFile(project2, given) {
   const shown = pathSegments(given).join("/") || ".";
@@ -26711,7 +26775,7 @@ async function readProjectFile(project2, given) {
     const entries = [];
     for (const entry of all.slice(0, MAX_ENTRIES)) {
       if (entry.isDirectory()) entries.push({ name: entry.name, folder: true });
-      else if (entry.isFile()) entries.push({ name: entry.name, size: (await stat6(path15.join(file, entry.name))).size });
+      else if (entry.isFile()) entries.push({ name: entry.name, size: (await stat6(path16.join(file, entry.name))).size });
     }
     return { kind: "folder", path: shown, entries, more: Math.max(0, all.length - MAX_ENTRIES) };
   }
@@ -26767,14 +26831,14 @@ async function writeArticleFile(project2, folders, checklist, request) {
   if (current !== void 0 && request.version !== versionOf(current)) {
     refuse(name, message(request.version === void 0 ? "files.version-missing" : "files.changed", { version: versionOf(current) }));
   }
-  await mkdir3(path15.dirname(target2.path), { recursive: true });
+  await mkdir3(path16.dirname(target2.path), { recursive: true });
   const temporary = `${target2.path}.tmp`;
   await writeFile4(temporary, text2, "utf8");
   await rename3(temporary, target2.path);
   const root = await realpath3(project2);
   return {
     folder,
-    articlePath: path15.relative(root, folder).replaceAll("\\", "/"),
+    articlePath: path16.relative(root, folder).replaceAll("\\", "/"),
     file: segments.join("/"),
     version: versionOf(Buffer.from(text2, "utf8")),
     created: current === void 0,
@@ -26784,7 +26848,7 @@ async function writeArticleFile(project2, folders, checklist, request) {
   };
 }
 async function firstExisting(folder, names) {
-  for (const name of names) if ((await stat6(path15.join(folder, name)).catch(missingFile))?.isFile()) return name;
+  for (const name of names) if ((await stat6(path16.join(folder, name)).catch(missingFile))?.isFile()) return name;
   return void 0;
 }
 async function moveFromInbox(project2, folders, item, folder) {
@@ -26792,12 +26856,12 @@ async function moveFromInbox(project2, folders, item, folder) {
   if (pathSegments(item).length !== 1) refuse(item, message("files.inbox-item"));
   const from = await inside3(project2, `${inbox}/${item}`);
   if (!from.exists) refuse(`${inbox}/${item}`, message("files.missing"));
-  const source = path15.join(folder, "source");
+  const source = path16.join(folder, "source");
   if ((await stat6(from.path)).isDirectory()) {
     await rename3(from.path, source);
   } else {
     await mkdir3(source, { recursive: true });
-    await rename3(from.path, path15.join(source, path15.basename(from.path)));
+    await rename3(from.path, path16.join(source, path16.basename(from.path)));
   }
   return `${inbox}/${item}`;
 }
@@ -27025,7 +27089,7 @@ var PACKAGE_TOOLS = [
 ];
 function toolsFor(context) {
   const all = [...TOOLS, ...context.packaged ? PACKAGE_TOOLS : []];
-  if (context.project === void 0) return all;
+  if (context.project === void 0 && !context.packaged) return all;
   return all.map((tool) => {
     const { project: _project, ...properties } = tool.inputSchema.properties ?? {};
     return { ...tool, inputSchema: { ...tool.inputSchema, properties } };
@@ -27072,7 +27136,7 @@ var ToolRunner = class {
     try {
       project2 = await this.project(name, args, call);
     } catch (error2) {
-      return failure2(error2, language, client);
+      return failure2(error2, language, client, true, this.context.packaged === true);
     }
     const key = jobKey(name, args, project2);
     const running = this.job;
@@ -27106,8 +27170,17 @@ var ToolRunner = class {
   }
   project(name, args, call) {
     const given = isObject2(args) && typeof args["project"] === "string" && args["project"] !== "" ? args["project"] : void 0;
-    const { project: project2, startFolder, pluginFolders = [], homeFolder, env: env2 } = this.context;
+    const { project: project2, startFolder, pluginFolders = [], homeFolder, env: env2, packaged, projectProblem } = this.context;
     void name;
+    if (packaged && project2 === void 0) throw new WorkflowError("project-not-set", projectProblem ?? message("project.package-missing"));
+    if (packaged) {
+      return chooseProject({
+        server: project2,
+        argument: given,
+        plugin: [...pluginFolders, path17.dirname(fileURLToPath2(import.meta.url))],
+        ...homeFolder !== void 0 && { home: homeFolder }
+      }).then(({ folder }) => folder);
+    }
     return chooseProject({
       server: project2,
       argument: given,
@@ -27115,7 +27188,7 @@ var ToolRunner = class {
       roots: call.roots,
       folder: startFolder,
       // The folder of the server and the plugin root above it; Claude Code names its root too.
-      plugin: [...pluginFolders, path16.dirname(fileURLToPath2(import.meta.url)), env2?.["CLAUDE_PLUGIN_ROOT"]],
+      plugin: [...pluginFolders, path17.dirname(fileURLToPath2(import.meta.url)), env2?.["CLAUDE_PLUGIN_ROOT"]],
       ...homeFolder !== void 0 && { home: homeFolder }
     }).then(({ folder }) => folder);
   }
@@ -27130,13 +27203,13 @@ var ToolRunner = class {
       const { pictures, ...result } = await run2.call(name);
       return { ok: true, data: translate(result, call.progress.language), ...pictures && { images: pictures } };
     } catch (error2) {
-      return failure2(error2, call.progress.language, call.client, writesSite(name, args));
+      return failure2(error2, call.progress.language, call.client, writesSite(name, args), this.context.packaged === true);
     }
   }
 };
-function failure2(error2, language, client, writes = true) {
+function failure2(error2, language, client, writes = true, packaged = false) {
   const code = error2 instanceof WorkflowError || error2 instanceof WpError ? error2.code : "internal";
-  const next = localize(message(code === "timeout" && !writes ? "next.error-timeout-read" : nextAfterError(code, client)), language);
+  const next = localize(message(code === "timeout" && !writes ? "next.error-timeout-read" : nextAfterError(code, client, packaged)), language);
   return { ok: false, data: { error: localize(error2, language), code, next_step: next } };
 }
 function busy(job, tool, language) {
@@ -27764,7 +27837,7 @@ var Run = class {
     const folder = await findArticle(this.project, this.text("article") ?? "", profile.folders, { withoutText: true });
     const name = (this.text("source") ?? "").replaceAll("\\", "/");
     const found = await fileInside(folder, name);
-    if (found === "outside" || path16.isAbsolute(name)) throw new WorkflowError("image-invalid", message("image.outside", { file: name }));
+    if (found === "outside" || path17.isAbsolute(name)) throw new WorkflowError("image-invalid", message("image.outside", { file: name }));
     if (found === "missing" || !(await stat7(found.path)).isFile()) throw new WorkflowError("image-invalid", message("image.source-missing", { file: name }));
     if ((await stat7(found.path)).size > MAX_IMAGE_BYTES2) {
       throw new WorkflowError("image-invalid", message("image.file-too-large", { file: name, limit: MAX_IMAGE_BYTES2 / 1e6 }));
@@ -27775,10 +27848,10 @@ var Run = class {
     const extension = /\.(png|jpe?g)$/i.exec(file)?.[1]?.toLowerCase();
     if (!extension || !/^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(file)) throw new WorkflowError("image-invalid", message("image.output", { file }));
     const format = extension === "png" ? "png" : "jpeg";
-    await mkdir4(path16.join(folder, "images"), { recursive: true });
+    await mkdir4(path17.join(folder, "images"), { recursive: true });
     const images = await fileInside(folder, "images");
     if (typeof images !== "object") throw new WorkflowError("image-invalid", message("image.outside", { file: "images" }));
-    const target2 = path16.join(images.path, file);
+    const target2 = path17.join(images.path, file);
     if (target2.toLowerCase() === found.path.toLowerCase()) throw new WorkflowError("image-invalid", message("image.same", { file: name }));
     const replace = this.args["replace"] === true;
     if (!replace && await stat7(target2).catch(() => void 0)) throw new WorkflowError("image-invalid", message("image.exists", { file: `images/${file}` }));
@@ -27862,7 +27935,7 @@ function translate(value, language) {
 }
 var MAX_IMAGE_BYTES2 = 1e8;
 function defaultImageName(source, format) {
-  const base = path16.posix.basename(source).replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^[-.]+|[-.]+$/g, "");
+  const base = path17.posix.basename(source).replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^[-.]+|[-.]+$/g, "");
   return `${base || "image"}.${format === "png" ? "png" : "jpg"}`;
 }
 var isTargetName = (name) => /^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/.test(name);
@@ -27871,7 +27944,8 @@ function withLogin(context, name, url, login) {
   const env2 = { ...context.env ?? process.env, [user]: login.user, [password]: login.password, [siteVariable(name)]: url };
   return { ...context, env: env2 };
 }
-function nextAfterError(code, client = "claude") {
+function nextAfterError(code, client = "claude", packaged = false) {
+  if (packaged && code.startsWith("project-")) return "next.error-project-package";
   switch (code) {
     case "project-unknown":
       return "next.error-project-unknown";
@@ -27981,19 +28055,31 @@ if (process.argv.includes(HELPER_FLAG)) {
   const { values } = parseArgs({ options: { project: { type: "string" } } });
   const settings = readPluginSettings(env);
   const packaged = env["PRESSDRAFT_PACKAGE"] === "mcpb";
-  const given = values.project?.trim();
-  const fixed = given && !given.startsWith("${") ? given : env["CLAUDE_PROJECT_DIR"] || void 0;
-  const project2 = fixed === void 0 ? void 0 : path17.resolve(fixed);
-  if (packaged && project2 !== void 0 && path17.isAbsolute(fixed ?? "")) await mkdir5(project2, { recursive: true }).catch(() => void 0);
+  let project2;
+  let projectProblem;
+  if (packaged) {
+    const chosen = packageFolder(values.project);
+    if ("folder" in chosen) {
+      project2 = chosen.folder;
+      await mkdir5(project2, { recursive: true }).catch(() => void 0);
+    } else {
+      projectProblem = chosen;
+    }
+  } else {
+    const given = values.project?.trim();
+    const fixed = given && !given.startsWith("${") ? given : env["CLAUDE_PROJECT_DIR"] || void 0;
+    project2 = fixed === void 0 ? void 0 : path18.resolve(fixed);
+  }
   const self = fileURLToPath3(import.meta.url);
-  const root = path17.resolve(path17.dirname(self), "..");
-  const plugin = [".claude-plugin", ".codex-plugin", "manifest.json"].some((name) => existsSync2(path17.join(root, name))) ? root : void 0;
+  const root = path18.resolve(path18.dirname(self), "..");
+  const plugin = [".claude-plugin", ".codex-plugin", "manifest.json"].some((name) => existsSync2(path18.join(root, name))) ? root : void 0;
   const seconds = Number(env["PRESSDRAFT_TIMEOUT_SECONDS"]);
   const life = env["PRESSDRAFT_PER_ANSWER"];
   const server = createServer2(
     {
       ...project2 && { project: project2 },
-      startFolder: process.cwd(),
+      ...projectProblem && "problem" in projectProblem && { projectProblem: projectProblem.problem },
+      ...!packaged && { startFolder: process.cwd() },
       pluginFolders: [plugin],
       env,
       settings,

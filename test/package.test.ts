@@ -12,6 +12,7 @@ import { message } from '../src/messages/message.js';
 import { GUIDE_TOPICS } from '../src/mcp/guide-text.js';
 import { closeHelper, helperState, parseRecord, serveApproval, startHelper } from '../src/mcp/helper.js';
 import type { ApprovalRecord, HelperRequest, HelperStarted } from '../src/mcp/helper.js';
+import { packageFolder } from '../src/mcp/package-folder.js';
 import { pathSegments } from '../src/mcp/project-files.js';
 import { itemName } from '../src/mcp/secret-store.js';
 import type { ApprovalItems, SecretStore, StoredLogin } from '../src/mcp/secret-store.js';
@@ -583,5 +584,95 @@ describe('an upload interrupted when the app ends the server', () => {
     const { data } = await tools.run('check_connection', {}, { client: 'nexi-studio-agent' });
     assert.equal(data['status'], 'working');
     assert.match(String(data['next_step']), /in this answer/);
+  });
+});
+
+describe('the folder for articles of the package', () => {
+  it('fills in the variables an app leaves in it, in the home folder; anything else is a problem', () => {
+    const home = path.join(root, 'home');
+    const of = (given: string | undefined): string => {
+      const chosen = packageFolder(given, home);
+      return 'folder' in chosen ? chosen.folder : `problem: ${String(chosen.problem)}`;
+    };
+    assert.equal(of('${HOME}/pressdraft'), path.join(home, 'pressdraft'));
+    assert.equal(of('${DOCUMENTS}/pressdraft'), path.join(home, 'Documents', 'pressdraft'));
+    assert.equal(of('${DESKTOP}${/}a'), path.join(home, 'Desktop', 'a'));
+    assert.equal(of('${DOWNLOADS}${pathSeparator}a'), path.join(home, 'Downloads', 'a'));
+    assert.equal(of(` ${path.join(root, 'x')} `), path.join(root, 'x'));
+    assert.match(of(''), /problem: The folder for articles of pressdraft is not set/);
+    assert.match(of(undefined), /not set/);
+    assert.match(of('${user_config.project}'), /problem: .*contains a variable that is not known/);
+    assert.match(of('${APPDATA}/x'), /not known/);
+    assert.match(of('pressdraft'), /not an absolute path/);
+  });
+
+  it('without a usable folder: every tool ends with the problem, never in another folder, and points to the settings', async () => {
+    await writeFile(path.join(project, 'private.txt'), 'the folder the app runs in');
+    const tools = new ToolRunner({ packaged: true, env: {}, startFolder: project, projectProblem: message('project.package-variable', { folder: '${X}/a' }) });
+    assert.equal(tools.tools.find((tool) => tool.name === 'read_file')?.inputSchema.properties?.['project'], undefined);
+    for (const [name, args] of [['read_file', { path: '.' }], ['read_file', { path: '.', project }], ['list_articles', {}], ['setup', { url: SITE }], ['guide', { topic: 'site' }]] as const) {
+      const { ok, data } = await tools.run(name, args);
+      assert.deepEqual([ok, data['code']], [false, 'project-not-set'], `${name}: ${JSON.stringify(data)}`);
+      assert.match(String(data['error']), /\$\{X\}\/a contains a variable/);
+      assert.match(String(data['next_step']), /settings of the extension.*import.*again/s);
+      assert.doesNotMatch(String(data['next_step']), /project set|Call the tool again/);
+      assert.doesNotMatch(JSON.stringify(data), /private\.txt/);
+    }
+  });
+
+  it('a refused folder in the package gets the advice of the package too', async () => {
+    const tools = new ToolRunner({ packaged: true, env: {}, project: path.parse(project).root });
+    const { data } = await tools.run('list_articles', {});
+    assert.deepEqual([data['code'], /settings of the extension/.test(String(data['next_step']))], ['project-invalid', true]);
+  });
+
+  /** Starts the server as NEXI Studio does after its dialog: the values as the dialog passes them, the variables of the manifest filled in where NEXI fills them. */
+  async function startAsNexi(values: Record<string, string>, home: string, cwd: string): Promise<Client> {
+    const manifest = JSON.parse(await readFile(path.join(repository, 'mcpb/manifest.json'), 'utf8'));
+    const dir = path.join(repository, 'plugin');
+    // NEXI's substitute(): __dirname and user_config.<key> from the values; a value it got is not substituted again.
+    const sub = (text: string): string => text.replace(/\$\{([^}]+)\}/g, (whole, key: string) => (key === '__dirname' ? dir : key.startsWith('user_config.') ? (values[key.slice(12)] ?? '') : whole));
+    const env = Object.fromEntries(Object.entries(manifest.server.mcp_config.env as Record<string, string>).map(([key, value]) => [key, sub(value)]));
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: (manifest.server.mcp_config.args as string[]).map(sub).map((arg) => arg.replace(dir, path.join(repository, 'plugin'))),
+      env: { ...env, PRESSDRAFT_PASSWORD_STORE: 'off', USERPROFILE: home, HOME: home, SystemRoot: process.env['SystemRoot'] ?? '' },
+      cwd,
+      stderr: 'ignore',
+    });
+    const client = new Client({ name: 'nexi-studio-agent', version: '1.0.0' });
+    await client.connect(transport);
+    return client;
+  }
+
+  it('NEXI Studio keeps the prefilled default: the server takes the folder pressdraft in the home folder', async () => {
+    const { user_config: config } = JSON.parse(await readFile(path.join(repository, 'mcpb/manifest.json'), 'utf8'));
+    // What the dialog of NEXI Studio passes when the user keeps the fields: the defaults as they are written.
+    const values = { project: String(config.project.default), site: String(config.site.default ?? '') };
+    assert.equal(values.project, '${HOME}/pressdraft');
+    const home = await mkdtemp(path.join(root, 'home-'));
+    const client = await startAsNexi(values, home, project);
+    try {
+      const result = await client.callTool({ name: 'read_file', arguments: { path: '.' } });
+      assert.notEqual(result.isError, true, JSON.stringify(result.content));
+      assert.ok((await stat(path.join(home, 'pressdraft'))).isDirectory());
+      assert.doesNotMatch(JSON.stringify(result.content), /private/);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('NEXI Studio with a value it cannot fill in: an error, and the folder it runs in stays unread', async () => {
+    await writeFile(path.join(project, 'private.txt'), 'the folder the app runs in');
+    const home = await mkdtemp(path.join(root, 'home-'));
+    const client = await startAsNexi({ project: '${APPDATA}/pressdraft', site: '' }, home, project);
+    try {
+      const result = await client.callTool({ name: 'read_file', arguments: { path: '.' } });
+      assert.equal(result.isError, true);
+      assert.match(JSON.stringify(result.content), /project-not-set/);
+      assert.doesNotMatch(JSON.stringify(result.content), /private\.txt/);
+    } finally {
+      await client.close();
+    }
   });
 });

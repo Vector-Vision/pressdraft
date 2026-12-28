@@ -373,7 +373,7 @@ soubor, který jste sami sestavili nebo stáhli z tohoto repozitáře.
 
 | Nastavení | Co vyplnit |
 |---|---|
-| Složka pro články | vlastní složka projektu, např. `Documents/pressdraft` (výchozí). Když neexistuje, vznikne. Ne domovská složka ani kořen disku. |
+| Složka pro články | vlastní složka projektu. Výchozí je složka `pressdraft` ve vaší domovské složce; NEXI Studio ji ukazuje jako `${HOME}/pressdraft`, což znamená totéž. Když neexistuje, vznikne. Ne samotná domovská složka ani kořen disku. |
 | Adresa webu | adresa vašeho WordPressu přesně jako v prohlížeči. Může zůstat prázdná; pak ji řekněte v konverzaci. |
 
 Pole pro heslo tu záměrně není: heslo přijde schválením ve WordPressu jako v kroku 6 a uloží se do úložiště hesel
@@ -401,7 +401,7 @@ Vyzkoušeno: v aplikaci zatím ne. Následující vychází z dokumentace Claude
    a odeberte ho tam (Help Center tento krok nepopisuje). Heslo zrušte i ve WordPressu, jak popisuje „Aktualizace
    a odinstalace“. Složka pro články zůstane.
 
-Zatím nevíme: jestli Claude Desktop ukáže modelu obrázky z `read_file` (když ne, Claude řekne, že je neviděl), a jak
+Zatím nevíme: jestli Claude Desktop ukáže výchozí složku vyplněnou, nebo jako `${HOME}/pressdraft` (obojí znamená složku `pressdraft` ve vaší domovské složce), jestli ukáže modelu obrázky z `read_file` (když ne, Claude řekne, že je neviděl), a jak
 ukazuje nepodepsaný balíček.
 
 ### NEXI Studio
@@ -415,7 +415,8 @@ v malém samostatném procesu a nahrávání přerušené uprostřed najde a dok
 
 1. **WordPress** jako v kroku 2. Node.js není potřeba: server spouští NEXI Studio samo.
 2. **Import:** na obrazovce **MCP servery** **Importovat .mcpb…**, vyberte soubor, složku pro články zvolte tlačítkem
-   **Vybrat…**, vyplňte adresu a klikněte na **Importovat a přidat**. Server se objeví mezi externími servery.
+   **Vybrat…** (nebo nechte `${HOME}/pressdraft`: složka `pressdraft` ve vaší domovské složce), vyplňte adresu
+   a klikněte na **Importovat a přidat**. Server se objeví mezi externími servery.
 3. **V konverzaci:** server vyberte v Chatu pod **+ → 🔌 MCP servery…**, nebo u agenta v záložce **Nástroje**. Každé
    volání nástroje se schvaluje podle **Nastavení → Agenti**; nástroje pressdraftu povolte, když se aplikace zeptá.
 4. **Nastavení webu:** „Nastav můj web s WordPressem pro pressdraft.“ Odpověď obsahuje odkaz na schválení; když se
@@ -434,6 +435,8 @@ Dobré vědět o NEXI Studiu:
 - NEXI Studio nepošle volání, jehož argumenty vypadají jako tajný údaj: `password`, `pwd` nebo `heslo`, za nimi
   `:` nebo `=` a hodnota, token nebo soukromý klíč, i v textu článku. Takový příklad napište bez dvojtečky
   a rovnítka, např. `-Password <heslo>`, nebo tu část souboru upravte sami.
+- Když nástroj hlásí, že složku pro články nejde použít, importujte balíček znovu se zaškrtnutým „nahradit novou
+  verzí“ a složku vyberte tlačítkem **Vybrat…**; použije ji nová konverzace.
 - Volání smí trvat nejvýš 2 minuty; pressdraft po 100 sekundách odpoví „working“ a agent v téže odpovědi zavolá znovu.
 - Agent běží na místním modelu. Jeho článek i plán kontrolujte o to pečlivěji.
 

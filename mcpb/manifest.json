@@ -41,9 +41,9 @@
     "project": {
       "type": "directory",
       "title": "Folder for articles",
-      "description": "Where the articles, the source material and the settings of the site are kept. Created if it does not exist.",
+      "description": "Where the articles, the source material and the settings of the site are kept. The default is the folder pressdraft in your home folder; a missing folder is created.",
       "required": true,
-      "default": "${DOCUMENTS}/pressdraft"
+      "default": "${HOME}/pressdraft"
     },
     "site": {
       "type": "string",

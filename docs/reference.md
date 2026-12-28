@@ -76,6 +76,23 @@ and the plan says so; several are the error `upload-interrupted`, and the user k
 five minutes from the note (`upload-running`), so that WordPress can finish, and then the upload makes it again.
 An answer with an error of the server (5xx) does not wait.
 
+A draft taken over counts as unedited only when WordPress has exactly what was sent: the note keeps a fingerprint of
+the title, the excerpt, the content (without differences of notation), the categories, the tags, the featured image
+and the author. Anything else, or a note without a fingerprint, is an edit in WordPress: the plan is
+`edited-in-wordpress` with the differences, as for any other draft. The time cannot decide it, because WordPress moves
+the date of a draft with every save. A site that changes what an Author stores (see below) therefore makes a taken
+over draft count as edited; take the differences into the article, or delete that draft in WordPress and upload again.
+An image taken over gets the alt text and the caption of the article only where WordPress has none: the interrupted
+upload never sent them, so a text there was written in the media library, and it is kept (the plan warns).
+
+**The folder of the package** is the setting "Folder for articles", and only that: no argument, no working folder
+and no folder the app runs in. Variables an app passes as they are written (NEXI Studio passes the default of the
+field so) are filled in: `${HOME}` the home folder, `${DOCUMENTS}`, `${DESKTOP}` and `${DOWNLOADS}` the folders of
+those names in it (a folder the system redirects, e.g. to OneDrive, is not followed, so that both apps end in the
+same folder), `${/}` and `${pathSeparator}` the separator. Without a usable folder every tool ends with
+`project-not-set` (an empty field or an unknown variable) or `project-invalid`, and the next step tells the user to
+change the setting.
+
 **Slow sites.** A call answers within 45 seconds. Work that reads or writes the site (`setup`, `check_connection`,
 `list_terms`, `plan_upload`, `upload_draft`, `edit_block`) goes on after that, and the answer is `status:
 working`. The same tool with the same arguments in the same project waits for that work and gives its result; any

@@ -18,6 +18,7 @@ import type { PlanOptions, Target, UploadResult } from '../src/index.js';
 import { comparable } from '../src/workflow/blocks.js';
 import { parseArticle } from '../src/workflow/header.js';
 import { error, FakeWordPress, SITE } from './fake-wordpress.js';
+import type { FakePost } from './fake-wordpress.js';
 
 const root = await mkdtemp(path.join(tmpdir(), 'pressdraft-'));
 after(() => rm(root, { recursive: true }));
@@ -709,13 +710,10 @@ describe('a write whose answer is not recorded', () => {
   });
 
   it('answered with an error of the server after the draft was made: the next upload takes it over at once', async () => {
-    wordpress.intercept = (method, route) => {
-      if (method !== 'POST' || route !== '/wp/v2/posts') return undefined;
-      wordpress.intercept = undefined;
-      void wordpress.client.post('/wp/v2/posts', { title: 'Readings & you', slug: 'readings', status: 'draft' }); // a hook fails after the insert
-      return error(500, 'hook_failed');
-    };
+    // A hook fails after the insert.
+    wordpress.failAfter = (method, route) => method === 'POST' && route === '/wp/v2/posts';
     await assert.rejects(publish(), { code: 'http' });
+    wordpress.failAfter = undefined;
     const pending = (await readState())['test']?.['pending'] as { settled?: boolean }[];
     assert.equal(pending[0]?.settled, true);
     const plan = await planUpload(target, folder);
@@ -733,5 +731,100 @@ describe('a write whose answer is not recorded', () => {
     wordpress.hangAfter = undefined;
     await wordpress.client.post('/wp/v2/posts', { title: 'Copy', slug: 'readings', status: 'draft' });
     await refused(() => planUpload(target, folder), 'upload-interrupted', /several .*: \d+, \d+/);
+  });
+});
+
+describe('a draft taken over from an interrupted upload', () => {
+  /** The upload stops after WordPress made the draft: its answer never comes. */
+  async function interruptCreate(): Promise<void> {
+    wordpress.hangAfter = (method, route) => method === 'POST' && route === '/wp/v2/posts';
+    const quick = { ...target, client: new WpClient({ url: SITE, restPath: '?rest_route=', fetch: wordpress.fetch, timeoutMs: 100 }) };
+    await assert.rejects(uploadDraft(quick, folder, (await planUpload(quick, folder)).code), { code: 'timeout' });
+    wordpress.hangAfter = undefined;
+    assert.equal(wordpress.posts.size, 1);
+  }
+
+  const edits: [string, () => Partial<FakePost>][] = [
+    ['content', () => ({ content: wordpress.post.content.replace('First paragraph.', 'First paragraph, corrected.') })],
+    ['title', () => ({ title: 'Readings, corrected' })],
+    ['excerpt', () => ({ excerpt: 'A corrected excerpt.' })],
+    ['categories', () => ({ categories: [...wordpress.post.categories, 99] })],
+    ['tags', () => ({ tags: [] })],
+  ];
+  for (const [field, change] of edits) {
+    it(`and edited in WordPress (${field}) is never overwritten`, async () => {
+      await interruptCreate();
+      const edited = change();
+      wordpress.editByHand(edited);
+      const plan = await planUpload(target, folder);
+      assert.equal(plan.result, 'edited-in-wordpress');
+      assert.equal(plan.takenOver, true);
+      assert.ok(plan.wordpressEdit?.at);
+      if (field === 'content') assert.ok(plan.differences.items.length > 0);
+      await refused(() => uploadDraft(target, folder, plan.code || 'X'), 'edited-in-wordpress');
+      assert.deepEqual(Object.fromEntries(Object.keys(edited).map((key) => [key, wordpress.post[key as keyof FakePost]])), edited);
+    });
+  }
+
+  it('unedited, with the article changed meanwhile: the update goes on', async () => {
+    await interruptCreate();
+    await writeArticle({}, `${BODY}\nAdded later.\n`);
+    const plan = await planUpload(target, folder);
+    assert.deepEqual([plan.result, plan.wordpressEdit], ['update', undefined]);
+    assert.equal((await uploadDraft(target, folder, plan.code)).result, 'updated');
+    assert.equal(wordpress.posts.size, 1);
+    assert.match(wordpress.post.content, /Added later/);
+  });
+
+  it('edited, and the edit taken into the article: recorded as accepted, then known', async () => {
+    await interruptCreate();
+    wordpress.editByHand({ title: 'Readings, corrected' });
+    await writeArticle({ title: '"Readings, corrected"' });
+    const plan = await planUpload(target, folder);
+    assert.equal(plan.result, 'unchanged');
+    assert.ok(plan.wordpressEdit);
+    const done = await uploadDraft(target, folder, plan.code);
+    assert.deepEqual([done.result, done.acceptedWordpressEdit], ['unchanged', true]);
+    const state = (await readState())['test'];
+    assert.deepEqual([state?.['wp_id'], state?.['pending']], [wordpress.post.id, undefined]);
+    assert.equal((await planUpload(target, folder)).wordpressEdit, undefined);
+  });
+
+  it('without a fingerprint of what was sent, it counts as edited', async () => {
+    await interruptCreate();
+    const file = path.join(folder, 'pressdraft.json');
+    const saved = JSON.parse(await readFile(file, 'utf8'));
+    delete saved.test.pending[0].sent;
+    await writeFile(file, JSON.stringify(saved));
+    await writeArticle({}, `${BODY}\nAdded later.\n`);
+    assert.equal((await planUpload(target, folder)).result, 'edited-in-wordpress');
+  });
+});
+
+describe('an image taken over from an interrupted upload', () => {
+  /** WordPress stored the image, but the answer never came: the texts were never sent. */
+  async function interruptedImage(texts: { alt_text?: string; caption?: string } = {}): Promise<number> {
+    const id = 77;
+    wordpress.media.set(id, { id, source_url: `${SITE}/uploads/map.png`, alt_text: texts.alt_text ?? '', caption: texts.caption ?? '', title: 'map', date_gmt: wordpress.tick() });
+    const pending = [{ kind: 'media', path: 'images/map.png', filename: 'map.png', at: new Date().toISOString() }];
+    await writeFile(path.join(folder, 'pressdraft.json'), JSON.stringify({ test: { media: {}, pending } }));
+    return id;
+  }
+
+  it('gets the texts of the article when WordPress has none', async () => {
+    const id = await interruptedImage();
+    const plan = await planUpload(target, folder);
+    assert.doesNotMatch(plan.warnings.map(String).join('\n'), /already has a text/);
+    await uploadDraft(target, folder, plan.code);
+    assert.deepEqual([wordpress.media.get(id)?.alt_text, wordpress.media.get(id)?.caption, wordpress.media.size], ['Map', 'Fig. 1', 1]);
+  });
+
+  it('keeps a text written in the media library meanwhile, and the plan says so', async () => {
+    const id = await interruptedImage({ alt_text: 'Map of the stations, from the library' });
+    const plan = await planUpload(target, folder);
+    assert.match(plan.warnings.map(String).join('\n'), /images\/map\.png \(media 77\) already has a text in WordPress \(alt\)/);
+    await uploadDraft(target, folder, plan.code);
+    assert.equal(wordpress.media.get(id)?.alt_text, 'Map of the stations, from the library');
+    assert.equal(wordpress.media.get(id)?.caption, 'Fig. 1'); // the empty one is filled in
   });
 });

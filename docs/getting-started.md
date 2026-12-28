@@ -379,7 +379,7 @@ signed: install only a file you built or downloaded from this repository yoursel
 
 | Setting | What to fill in |
 |---|---|
-| Folder for articles | a folder of its own for the project, e.g. `Documents/pressdraft` (the default). It is created if it does not exist. Not the home folder or the root of a drive. |
+| Folder for articles | a folder of its own for the project. The default is the folder `pressdraft` in your home folder; NEXI Studio shows it as `${HOME}/pressdraft`, which means the same. It is created if it does not exist. Not the home folder itself or the root of a drive. |
 | Address of the site | the address of your WordPress, exactly as in the browser. It may stay empty; then name it in the conversation. |
 
 There is no field for a password, on purpose: the password comes by the approval in WordPress, as in step 6, and goes
@@ -408,7 +408,7 @@ outside the app.
    and remove it there (the Help Center does not describe this step). Revoke the password in WordPress as described in
    "Update and uninstall". The folder for articles stays.
 
-Not known yet: whether Claude Desktop shows the images from `read_file` to the model (if not, Claude says that it has
+Not known yet: whether Claude Desktop shows the default folder filled in or as `${HOME}/pressdraft` (both mean the folder `pressdraft` in your home folder), whether it shows the images from `read_file` to the model (if not, Claude says that it has
 not seen them), and how it shows an unsigned package.
 
 ### NEXI Studio
@@ -423,7 +423,8 @@ plan, never made twice.
 
 1. **WordPress** as in step 2. Node.js is not needed: NEXI Studio runs the server itself.
 2. **Import:** on the screen **MCP servery**, **Importovat .mcpb…**, choose the file, choose the folder for articles
-   with **Vybrat…**, fill in the address and click **Importovat a přidat**. The server appears among the external
+   with **Vybrat…** (or keep `${HOME}/pressdraft`: the folder `pressdraft` in your home folder), fill in the address
+   and click **Importovat a přidat**. The server appears among the external
    servers.
 3. **In a conversation:** choose the server under **+ → 🔌 MCP servery…** in the Chat, or in the tab **Nástroje** of an
    agent. Every call of a tool is allowed according to **Nastavení → Agenti**; allow the tools of pressdraft when the
@@ -444,6 +445,8 @@ Good to know about NEXI Studio:
 - NEXI Studio does not send a call whose arguments look like a secret: `password`, `pwd` or `heslo` followed by
   `:` or `=` and a value, a token or a private key, also in the text of an article. Write such an example without
   the colon or equals sign, e.g. `-Password <password>`, or edit that part of the file yourself.
+- If a tool says that the folder for articles cannot be used, import the package again with "nahradit novou verzí"
+  and choose the folder with **Vybrat…**; a new conversation then uses it.
 - A call may take at most 2 minutes; pressdraft answers "working" after 100 seconds and the agent calls again in the
   same answer.
 - The agent runs on a local model. Check its article and its plan the more carefully.

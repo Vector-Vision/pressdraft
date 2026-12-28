@@ -87,6 +87,8 @@ export interface ToolContext extends OpenTargetOptions {
   pluginFolders?: readonly (string | undefined)[];
   /** The home folder of the user, never taken for the project; for tests. */
   homeFolder?: string;
+  /** The package: why its folder for articles cannot be used. Every tool then ends with it. */
+  projectProblem?: Message;
   /** How long one call may take before it answers "working" and the work goes on; 45 s by default. */
   callBudgetMs?: number;
   /** The plugin settings; they belong to targets by their address. */
@@ -366,7 +368,8 @@ export const PACKAGE_TOOLS: readonly Tool[] = [
  */
 export function toolsFor(context: Pick<ToolContext, 'packaged' | 'project'>): Tool[] {
   const all = [...TOOLS, ...(context.packaged ? PACKAGE_TOOLS : [])];
-  if (context.project === undefined) return all;
+  // The package has one folder, from its settings: no call can name another.
+  if (context.project === undefined && !context.packaged) return all;
   return all.map((tool) => {
     const { project: _project, ...properties } = tool.inputSchema.properties ?? {};
     return { ...tool, inputSchema: { ...tool.inputSchema, properties } };
@@ -444,7 +447,7 @@ export class ToolRunner {
     try {
       project = await this.project(name, args, call);
     } catch (error) {
-      return failure(error, language, client);
+      return failure(error, language, client, true, this.context.packaged === true);
     }
     const key = jobKey(name, args, project);
     const running = this.job;
@@ -481,8 +484,18 @@ export class ToolRunner {
 
   private project(name: string, args: unknown, call: CallInfo): Promise<string> {
     const given = isObject(args) && typeof args['project'] === 'string' && args['project'] !== '' ? args['project'] : undefined;
-    const { project, startFolder, pluginFolders = [], homeFolder, env } = this.context;
+    const { project, startFolder, pluginFolders = [], homeFolder, env, packaged, projectProblem } = this.context;
     void name;
+    // The package works in the folder of its settings only; it never guesses another.
+    if (packaged && project === undefined) throw new WorkflowError('project-not-set', projectProblem ?? message('project.package-missing'));
+    if (packaged) {
+      return chooseProject({
+        server: project,
+        argument: given,
+        plugin: [...pluginFolders, path.dirname(fileURLToPath(import.meta.url))],
+        ...(homeFolder !== undefined && { home: homeFolder }),
+      }).then(({ folder }) => folder);
+    }
     return chooseProject({
       server: project,
       argument: given,
@@ -506,7 +519,7 @@ export class ToolRunner {
       const { pictures, ...result } = await run.call(name);
       return { ok: true, data: translate(result, call.progress.language) as Record<string, unknown>, ...(pictures && { images: pictures }) };
     } catch (error) {
-      return failure(error, call.progress.language, call.client, writesSite(name, args));
+      return failure(error, call.progress.language, call.client, writesSite(name, args), this.context.packaged === true);
     }
   }
 }
@@ -522,10 +535,11 @@ interface RunCall {
   progress: Progress;
 }
 
-function failure(error: unknown, language: Language, client: ClientKind, writes = true): ToolAnswer {
+function failure(error: unknown, language: Language, client: ClientKind, writes = true, packaged = false): ToolAnswer {
   const code = error instanceof WorkflowError || error instanceof WpError ? error.code : 'internal';
+
   // A call that writes nothing to WordPress changed nothing there, also when the site did not answer in time.
-  const next = localize(message(code === 'timeout' && !writes ? 'next.error-timeout-read' : nextAfterError(code, client)), language);
+  const next = localize(message(code === 'timeout' && !writes ? 'next.error-timeout-read' : nextAfterError(code, client, packaged)), language);
   return { ok: false, data: { error: localize(error, language), code, next_step: next } };
 }
 
@@ -1344,7 +1358,9 @@ function withLogin(context: ToolContext, name: string, url: string, login: Store
   return { ...context, env };
 }
 
-function nextAfterError(code: string, client: ClientKind = 'claude'): Extract<MessageKey, `next.error${string}`> {
+function nextAfterError(code: string, client: ClientKind = 'claude', packaged = false): Extract<MessageKey, `next.error${string}`> {
+  // In the package the folder is a setting of the app: a call cannot name another one.
+  if (packaged && code.startsWith('project-')) return 'next.error-project-package';
   switch (code) {
     case 'project-unknown':
       return 'next.error-project-unknown';

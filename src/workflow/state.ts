@@ -31,6 +31,17 @@ export interface PendingWrite {
   filename?: string;
   /** WordPress answered, with an error: it is not writing any more, but it may have made the post or image first. */
   settled?: boolean;
+  /**
+   * The post: a fingerprint of what was sent (sentFingerprint). A draft taken over counts as unedited only when
+   * WordPress has exactly this.
+   */
+  sent?: SentFingerprint;
+}
+
+/** Which fields of the post were sent, and a hash of their values. */
+export interface SentFingerprint {
+  fields: string[];
+  hash: string;
 }
 
 /**
@@ -185,10 +196,13 @@ export class ArticleState {
 const samePending = (a: Pick<PendingWrite, 'kind' | 'path'>, b: Pick<PendingWrite, 'kind' | 'path'>): boolean =>
   a.kind === b.kind && (a.kind === 'post' || a.path === b.path);
 
+const isSent = (value: unknown): boolean =>
+  isObject(value) && typeof value['hash'] === 'string' && Array.isArray(value['fields']) && value['fields'].every((field) => typeof field === 'string');
+
 function isPending(value: unknown): value is PendingWrite {
   if (!isObject(value) || typeof value['at'] !== 'string' || Number.isNaN(Date.parse(value['at']))) return false;
   if (value['settled'] !== undefined && typeof value['settled'] !== 'boolean') return false;
-  if (value['kind'] === 'post') return typeof value['slug'] === 'string';
+  if (value['kind'] === 'post') return typeof value['slug'] === 'string' && (value['sent'] === undefined || isSent(value['sent']));
   return value['kind'] === 'media' && typeof value['path'] === 'string' && typeof value['filename'] === 'string';
 }
 

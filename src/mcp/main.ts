@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { openBrowser } from './browser.js';
 import { HELPER_FLAG, runHelper } from './helper.js';
+import { packageFolder } from './package-folder.js';
 import { cachedStore, systemStore } from './secret-store.js';
 import { createServer } from './server.js';
 import { readPluginSettings } from './settings.js';
@@ -26,13 +27,25 @@ if (process.argv.includes(HELPER_FLAG)) {
   const settings = readPluginSettings(env);
   // The package for Claude Desktop and NEXI Studio (.mcpb): the folder for articles comes from its settings.
   const packaged = env['PRESSDRAFT_PACKAGE'] === 'mcpb';
-  // An empty field, or one the app did not fill in, names no folder.
-  const given = values.project?.trim();
-  // Claude Code names the project; Codex does not, and starts the server in the folder of the plugin.
-  const fixed = given && !given.startsWith('${') ? given : env['CLAUDE_PROJECT_DIR'] || undefined;
-  const project = fixed === undefined ? undefined : path.resolve(fixed);
-  // The folder chosen in the settings of the package may not exist yet; the default is one in Documents.
-  if (packaged && project !== undefined && path.isAbsolute(fixed ?? '')) await mkdir(project, { recursive: true }).catch(() => undefined);
+  let project: string | undefined;
+  let projectProblem: ReturnType<typeof packageFolder> | undefined;
+  if (packaged) {
+    // Only the folder of the settings, with the variables an app left in it; never the folder the app runs in.
+    const chosen = packageFolder(values.project);
+    if ('folder' in chosen) {
+      project = chosen.folder;
+      // It may not exist yet; the default is one in the home folder.
+      await mkdir(project, { recursive: true }).catch(() => undefined);
+    } else {
+      projectProblem = chosen;
+    }
+  } else {
+    // An empty field, or one the app did not fill in, names no folder.
+    const given = values.project?.trim();
+    // Claude Code names the project; Codex does not, and starts the server in the folder of the plugin.
+    const fixed = given && !given.startsWith('${') ? given : env['CLAUDE_PROJECT_DIR'] || undefined;
+    project = fixed === undefined ? undefined : path.resolve(fixed);
+  }
   const self = fileURLToPath(import.meta.url);
   const root = path.resolve(path.dirname(self), '..');
   const plugin = ['.claude-plugin', '.codex-plugin', 'manifest.json'].some((name) => existsSync(path.join(root, name))) ? root : undefined;
@@ -42,7 +55,8 @@ if (process.argv.includes(HELPER_FLAG)) {
   const server = createServer(
     {
       ...(project && { project }),
-      startFolder: process.cwd(),
+      ...(projectProblem && 'problem' in projectProblem && { projectProblem: projectProblem.problem }),
+      ...(!packaged && { startFolder: process.cwd() }),
       pluginFolders: [plugin],
       env,
       settings,

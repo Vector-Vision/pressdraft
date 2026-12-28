@@ -9,6 +9,7 @@ export type WorkflowErrorCode =
   | 'rules-invalid'
   | 'profile-missing'
   | 'project-unknown'
+  | 'project-not-set'
   | 'project-invalid'
   | 'project-mismatch'
   | 'profile-invalid'

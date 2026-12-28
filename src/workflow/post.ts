@@ -1,8 +1,11 @@
 import { message } from '../messages/message.js';
 import type { WpClient } from '../wp/client.js';
 import { WpError } from '../wp/errors.js';
+import { createHash } from 'node:crypto';
 import { decodeEntities } from '../wp/html.js';
+import { comparable } from './blocks.js';
 import { WorkflowError } from './errors.js';
+import type { SentFingerprint } from './state.js';
 
 /** A post as stored in WordPress (raw values, not rendered). */
 export interface Post {
@@ -54,6 +57,49 @@ interface RawPost {
 }
 
 const FIELDS = 'id,status,link,slug,modified_gmt,title,excerpt,content,categories,tags,featured_media,author,coauthors';
+
+/** Fields of a new post that the fingerprint covers; others (the slug, the status) are checked elsewhere. */
+const FINGERPRINT_FIELDS = ['title', 'excerpt', 'content', 'categories', 'tags', 'featured_media', 'author'] as const;
+type FingerprintField = (typeof FINGERPRINT_FIELDS)[number];
+
+/** Values as both sides are compared: texts without entities and outer spaces, the content without notation, sets sorted. */
+function normalized(field: FingerprintField, value: unknown): unknown {
+  if (field === 'content') return comparable(String(value ?? '')).trim();
+  if (field === 'title' || field === 'excerpt') return decodeEntities(String(value ?? '')).trim();
+  if (field === 'categories' || field === 'tags') return [...new Set((value as number[] | undefined) ?? [])].sort((a, b) => a - b);
+  return value ?? 0;
+}
+
+const hashOf = (fields: readonly FingerprintField[], value: (field: FingerprintField) => unknown): string =>
+  createHash('sha256')
+    .update(JSON.stringify(fields.map((field) => [field, normalized(field, value(field))])))
+    .digest('hex');
+
+/** A fingerprint of what is sent to create a post: kept while the answer is outstanding. */
+export function sentFingerprint(data: PostData): SentFingerprint {
+  const fields = FINGERPRINT_FIELDS.filter((field) => data[field] !== undefined);
+  return { fields, hash: hashOf(fields, (field) => data[field]) };
+}
+
+/**
+ * Whether WordPress has exactly what was sent. Anything else, or no fingerprint, counts as an edit: the time of a draft
+ * cannot tell (WordPress moves the date of a draft with every save), and an edit must never be overwritten.
+ */
+export function holdsSent(post: Post, sent: SentFingerprint | undefined): boolean {
+  if (!sent) return false;
+  const fields = FINGERPRINT_FIELDS.filter((field) => sent.fields.includes(field));
+  if (fields.length !== sent.fields.length) return false;
+  const value: Record<FingerprintField, unknown> = {
+    title: post.title,
+    excerpt: post.excerpt,
+    content: post.content,
+    categories: post.categories,
+    tags: post.tags,
+    featured_media: post.featuredMedia,
+    author: post.author,
+  };
+  return hashOf(fields, (field) => value[field]) === sent.hash;
+}
 
 /** Posts readers may see, now or at a set time. They are never overwritten as a whole. */
 export const isPublished = (status: string): boolean => ['publish', 'future', 'private'].includes(status);

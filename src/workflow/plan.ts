@@ -14,7 +14,7 @@ import type { Article, ArticleImage, KnownTerms } from './article.js';
 import { compareBlocks, sameContent } from './blocks.js';
 import type { BlockDifferences, StoredBlocks } from './blocks.js';
 import { WorkflowError } from './errors.js';
-import { assertDraftStatus, describeEdit, isPublished, readPost } from './post.js';
+import { assertDraftStatus, describeEdit, holdsSent, isPublished, readPost } from './post.js';
 import type { Post, PostData, WordpressEdit } from './post.js';
 import type { ArticleRules } from './rules.js';
 import { ArticleState } from './state.js';
@@ -110,7 +110,8 @@ export interface PlanWork {
   /** The post was made by an interrupted upload and is taken over. */
   adopted: boolean;
   /** Images an interrupted upload made, by their path in the article; they are taken over. */
-  takenMedia: Map<string, { id: number; url: string }>;
+  /** Images an interrupted upload made, with the texts WordPress has for them (empty: none). */
+  takenMedia: Map<string, TakenMedia>;
 }
 
 /**
@@ -118,6 +119,13 @@ export interface PlanWork {
  * the middle. Until then a plan that does not find what it made refuses to make it again.
  */
 export const INTERRUPTED_WAIT_MS = 5 * 60_000;
+
+export interface TakenMedia {
+  id: number;
+  url: string;
+  alt: string;
+  caption: string;
+}
 
 /** Tells what an upload of the article would do. Writes nothing, neither to WordPress nor to the disk. */
 export async function planUpload(target: Target, folder: string, options: PlanOptions = {}): Promise<UploadPlan> {
@@ -180,7 +188,7 @@ export async function preparePlan(
 
   // --- images: only new and changed files are uploaded ---
   const uploads: ArticleImage[] = [];
-  const takenMedia = new Map<string, { id: number; url: string }>();
+  const takenMedia = new Map<string, TakenMedia>();
   const resolveImage = async (image: ArticleImage): Promise<MediaItem | undefined> => {
     const known = state.media.get(image.path);
     const stored = [known, ...state.media.values()].find((item) => item?.sha256 === image.sha256);
@@ -192,9 +200,14 @@ export async function preparePlan(
     const pending = state.pendingMedia(image.path);
     const taken = takenMedia.get(image.path) ?? (pending && (await findInterruptedMedia(client, image, pending, state)));
     if (taken && pending) {
-      if (!takenMedia.has(image.path)) add('unchanged', message('item.image', { file: image.path }), message('detail.interrupted', { at: shortTime(pending.at) }));
+      if (!takenMedia.has(image.path)) {
+        add('unchanged', message('item.image', { file: image.path }), message('detail.interrupted', { at: shortTime(pending.at) }));
+        // The interrupted upload never sent the texts: texts WordPress has were written there, and they are kept.
+        const kept = [...(image.alt && taken.alt && taken.alt !== image.alt ? ['alt'] : []), ...(image.caption && taken.caption && taken.caption !== image.caption ? ['caption'] : [])];
+        if (kept.length > 0) warnings.push(message('plan.media-texts-kept', { file: image.path, id: taken.id, texts: kept.join(', ') }));
+      }
       takenMedia.set(image.path, taken);
-      return { ...taken, animated: image.animated };
+      return { id: taken.id, url: taken.url, animated: image.animated };
     }
     if (!uploads.some((upload) => upload.path === image.path)) {
       uploads.push(image);
@@ -258,8 +271,9 @@ export async function preparePlan(
     // E.g. `pending`. The status of a draft is not sent, so that it cannot undo a publication.
     if (!published && post.status !== 'draft') data.status = 'draft';
     changes = findChanges(post, data, state.storedBlocks, newTags.length > 0, featuredUpload !== undefined);
-    // A post taken over from an interrupted upload was last written by this tool, not edited in WordPress.
-    if (!adopted && (post.modified !== state.modified || state.wordpressEdit !== undefined)) edit = await describeEdit(client, post);
+    // A post taken over from an interrupted upload is unedited only when WordPress has exactly what was sent.
+    const edited = adopted ? !holdsSent(post, interrupted?.sent) : post.modified !== state.modified || state.wordpressEdit !== undefined;
+    if (edited) edit = await describeEdit(client, post);
     if (published) result = 'published';
     else if (changes.length === 0) result = 'unchanged';
     else if (edit && !options.overwrite) result = 'edited-in-wordpress';
@@ -347,13 +361,17 @@ async function findInterruptedPost(client: WpClient, pending: PendingWrite): Pro
  * uploaded since shortly before the upload, of the same size where WordPress tells it, and not used by the article
  * for another file.
  */
-async function findInterruptedMedia(client: WpClient, image: ArticleImage, pending: PendingWrite, state: ArticleState): Promise<{ id: number; url: string } | undefined> {
+async function findInterruptedMedia(client: WpClient, image: ArticleImage, pending: PendingWrite, state: ArticleState): Promise<TakenMedia | undefined> {
   const stem = (pending.filename ?? image.filename).replace(/\.[^.]*$/, '');
   const what = message('upload.what-media', { file: image.path });
-  const { data } = await client.get<{ id: number; source_url: string; date_gmt?: string; title?: { raw?: string; rendered?: string }; media_details?: { filesize?: number } }[]>(
-    '/wp/v2/media',
-    { search: stem, media_type: 'image', context: 'edit', per_page: 20, _fields: 'id,source_url,date_gmt,title,media_details' },
-  );
+  type Found = { id: number; source_url: string; date_gmt?: string; title?: { raw?: string; rendered?: string }; media_details?: { filesize?: number }; alt_text?: string; caption?: { raw?: string } };
+  const { data } = await client.get<Found[]>('/wp/v2/media', {
+    search: stem,
+    media_type: 'image',
+    context: 'edit',
+    per_page: 20,
+    _fields: 'id,source_url,date_gmt,title,media_details,alt_text,caption',
+  });
   const since = Date.parse(pending.at) - 60 * 60_000; // the clocks of the site and of this computer may differ
   const name = new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:-\\d+)?$`, 'i');
   const used = new Set([...state.media.values()].map((item) => item.id));
@@ -365,7 +383,7 @@ async function findInterruptedMedia(client: WpClient, image: ArticleImage, pendi
   });
   if (found.length > 1) throw new WorkflowError('upload-interrupted', message('upload.found-several', { at: shortTime(pending.at), what, ids: found.map((item) => item.id).join(', ') }));
   const [item] = found;
-  if (item) return { id: item.id, url: item.source_url };
+  if (item) return { id: item.id, url: item.source_url, alt: (item.alt_text ?? '').trim(), caption: (item.caption?.raw ?? '').trim() };
   assertSettled(pending, what);
   return undefined;
 }

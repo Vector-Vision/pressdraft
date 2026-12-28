@@ -19,7 +19,14 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   notes it; the note goes when the answer comes. When the server ends in between, the next plan looks for the draft
   (by its slug) or the image (by its file name and time) in WordPress and takes it over; with several candidates it
   stops and asks; when nothing is found yet, it waits five minutes for WordPress to finish before anything is made
-  again.
+  again. A draft taken over counts as unedited only when WordPress has exactly what was sent (a fingerprint of the
+  title, excerpt, content, terms, featured image and author is kept with the note); otherwise it is
+  `edited-in-wordpress` and nothing is overwritten. An image taken over keeps an alt text or caption written in the
+  media library meanwhile.
+- **The folder for articles of the package** defaults to `pressdraft` in the home folder. Variables an app passes
+  unfilled (NEXI Studio passes the default as it is written) are filled in; without a usable folder every tool ends
+  with `project-not-set` and points to the settings of the app. The package never falls back to the folder the app
+  runs in.
 - **Files without an app that has files:** in the package, `read_file` (folders, text with its version, PNG and JPEG
   as images) and `write_article` (the article, its checklist or a script, a new article from a folder of the inbox,
   with a check after writing). Paths stay in the project: absolute paths, `..`, hidden and reserved names and links

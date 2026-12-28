@@ -7,7 +7,7 @@ import type { BlockDifferences, StoredBlocks } from './blocks.js';
 import { WorkflowError } from './errors.js';
 import { assertPlanCode, preparePlan } from './plan.js';
 import type { PlanOptions, PlanWork, Target } from './plan.js';
-import { assertUnmodified, writePost } from './post.js';
+import { assertUnmodified, writePost, sentFingerprint } from './post.js';
 import type { WrittenPost } from './post.js';
 
 export interface UploadResult extends WrittenPost {
@@ -81,7 +81,7 @@ export async function uploadDraft(
   const { content = '' } = data;
   // Recorded before it is sent: if the answer never comes, the next plan looks for the draft by its slug.
   if (!post) {
-    state.addPending({ kind: 'post', slug: data.slug ?? '' });
+    state.addPending({ kind: 'post', slug: data.slug ?? '', sent: sentFingerprint(data) });
     await state.save();
   }
   let written: Awaited<ReturnType<typeof writePost>>;
@@ -142,10 +142,10 @@ async function recordTakenMedia(target: Target, work: PlanWork): Promise<void> {
   for (const [file, media] of work.takenMedia) {
     const image = images.find((item) => item.path === file);
     if (!image) continue;
-    if (image.alt || image.caption) {
-      await target.client.post(`/wp/v2/media/${media.id}`, { ...(image.alt ? { alt_text: image.alt } : {}), ...(image.caption ? { caption: image.caption } : {}) });
-    }
-    work.state.media.set(file, { sha256: image.sha256, ...media });
+    // Only texts WordPress does not have yet: one somebody wrote in the media library is kept (the plan warns).
+    const texts = { ...(image.alt && !media.alt ? { alt_text: image.alt } : {}), ...(image.caption && !media.caption ? { caption: image.caption } : {}) };
+    if (Object.keys(texts).length > 0) await target.client.post(`/wp/v2/media/${media.id}`, texts);
+    work.state.media.set(file, { sha256: image.sha256, id: media.id, url: media.url });
     work.state.removePending({ kind: 'media', path: file });
     await work.state.save();
   }

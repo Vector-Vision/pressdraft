@@ -19,6 +19,7 @@ export interface FakeMedia {
   id: number;
   source_url: string;
   alt_text: string;
+  caption?: string;
   /** WordPress names an upload after its file, without the extension. */
   title: string;
   date_gmt: string;
@@ -82,6 +83,9 @@ export class FakeWordPress {
    */
   hangAfter: ((method: string, route: string) => boolean) | undefined;
 
+  /** Requests for which this returns true are carried out, and then answered with an error of the server (500). */
+  failAfter: ((method: string, route: string) => boolean) | undefined;
+
   /** Requests made, including those that got no answer. */
   requests = 0;
 
@@ -89,6 +93,10 @@ export class FakeWordPress {
     this.requests += 1;
     const url = new URL(String(input));
     const route = url.searchParams.get('rest_route') ?? '';
+    if (this.failAfter?.(init.method ?? 'GET', route) === true) {
+      this.answer(url, init);
+      return error(500, 'hook_failed');
+    }
     const carried = this.hangAfter?.(init.method ?? 'GET', route) === true;
     if (carried) this.answer(url, init);
     if (carried || this.hang?.(init.method ?? 'GET', route)) {
@@ -201,7 +209,7 @@ export class FakeWordPress {
   }
 
   private answerMedia(write: boolean, id: number | undefined, body: Body, headers: Headers, search: string | null): Response {
-    const shown = (item: FakeMedia): object => ({ ...item, title: { raw: item.title, rendered: item.title } });
+    const shown = (item: FakeMedia): object => ({ ...item, title: { raw: item.title, rendered: item.title }, caption: { raw: item.caption ?? '' } });
     if (id === undefined && !write) {
       return json([...this.media.values()].filter((item) => item.title.toLowerCase().includes((search ?? '').toLowerCase())).map(shown));
     }
@@ -215,7 +223,8 @@ export class FakeWordPress {
     }
     const item = this.media.get(id);
     if (!item) return error(404, 'rest_post_invalid_id');
-    if (write) item.alt_text = String(body['alt_text'] ?? '');
+    if (write && body['alt_text'] !== undefined) item.alt_text = String(body['alt_text']);
+    if (write && body['caption'] !== undefined) item.caption = String(body['caption']);
     return json(shown(item));
   }
 
