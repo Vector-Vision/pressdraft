@@ -312,9 +312,9 @@ Složky projektu a vašich článků se odinstalace nedotkne.
 ## ChatGPT (Codex)
 
 pressdraft funguje i s Codexem v aplikaci ChatGPT: stejné nástroje i skill, jen s vlastním manifestem. Vyzkoušeno
-v aplikaci ChatGPT ve Windows 2026-12-27 proti místnímu testovacímu webu. Zatím nevyzkoušeno: přidání tržiště
-z GitHubu (zkouška použila místní složku), stránka schválení ve WordPressu z aplikace (heslo už bylo uložené), macOS
-a Linux.
+v aplikaci ChatGPT ve Windows: 2026-12-27 z místní složky, 2026-12-28 přidáním z GitHubu včetně otázky na autora,
+v obou případech proti místnímu testovacímu webu. Zatím nevyzkoušeno: stránka schválení ve WordPressu z aplikace
+(heslo už bylo uložené), macOS a Linux.
 
 1. **Node.js 22 nebo novější** a **WordPress** jako v krocích 1 a 2.
 2. **Instalace v aplikaci:** na stránce **Pluginy** klikněte na **Přidat**. V okně **Přidat tržiště s pluginy** zadejte
@@ -355,6 +355,87 @@ a Linux.
 **Odinstalace:** řekněte „Zapomeň uložené heslo mého webu“, pak plugin odinstalujte v jeho detailu v aplikaci
 (**Odinstalovat**, nebo `codex plugin remove pressdraft@pressdraft` v terminálu) a tržiště odeberte příkazem
 `codex plugin marketplace remove pressdraft`. Heslo zrušte i ve WordPressu, jak je popsáno výše.
+
+## Claude Desktop a NEXI Studio: balíček
+
+Pro aplikace, které instalují balíček `.mcpb` (MCP Bundle), je jeden soubor se stejnými nástroji:
+`pressdraft-<verze>.mcpb`. Tyto aplikace samy k souborům projektu nemají přístup, proto balíček přidává tři nástroje:
+`guide` (jak tu psát článek, s pravidly skillu, styleguidem a pravidly vašeho webu), `read_file` (inbox, podklady
+a články včetně obrázků) a `write_article` (zapíše článek do jeho složky a zkontroluje ho). Dosáhnou jen do složky pro
+články, nikdy do domovské složky, přes odkaz ven z ní ani do souborů jiného článku, a nikdy nepřepíšou změnu, která
+mezitím vznikla.
+
+**Kde soubor vzít:** `npm run mcpb` v kopii repozitáře sestaví `dist-mcpb/pressdraft-<verze>.mcpb`; každý běh CI
+ho uchová i jako artefakt `pressdraft-mcpb`. Vydání se souborem zatím není. Balíček není podepsaný: instalujte jen
+soubor, který jste sami sestavili nebo stáhli z tohoto repozitáře.
+
+**Dvě nastavení**, na která se aplikace při instalaci zeptá:
+
+| Nastavení | Co vyplnit |
+|---|---|
+| Složka pro články | vlastní složka projektu, např. `Documents/pressdraft` (výchozí). Když neexistuje, vznikne. Ne domovská složka ani kořen disku. |
+| Adresa webu | adresa vašeho WordPressu přesně jako v prohlížeči. Může zůstat prázdná; pak ji řekněte v konverzaci. |
+
+Pole pro heslo tu záměrně není: heslo přijde schválením ve WordPressu jako v kroku 6 a uloží se do úložiště hesel
+systému.
+
+### Claude Desktop
+
+Vyzkoušeno: v aplikaci zatím ne. Následující vychází z dokumentace Claude Desktop a z běhu balíčku mimo aplikaci.
+
+1. **WordPress** jako v kroku 2. Node.js není potřeba: Claude Desktop má vlastní.
+2. **Instalace:** v Claude Desktop **Settings → Desktop app**, **Manage** u Extensions (ve starším rozvržení
+   **Settings → Extensions**), pak **Advanced settings → Install Extension…**, vyberte soubor a postupujte podle výzev
+   ([Claude Help Center: Getting started with local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop),
+   čteno 2026-12-28). Vyplňte obě nastavení.
+3. **Nastavení webu:** v nové konverzaci řekněte „Nastav můj web s WordPressem pro pressdraft.“ V prohlížeči se otevře
+   stránka schválení ve WordPressu; schvalte ji a pak řekněte „Pokračuj“. Pokud účet smí za autora určit jiného
+   uživatele, Claude se vás zeptá, kdo to je.
+4. **První článek:** podklady dejte do složky `inbox/<téma>/` ve složce pro články a řekněte „Napiš článek
+   z inbox/<téma>.“ Claude nejdřív zavolá `guide` a drží se ho: osnova, text, kontrola, plán a po vašem schválení
+   plánu nahrání.
+5. **Schvalování:** platí schválení plánu v konverzaci. Claude Desktop se může ptát i na povolení jednotlivých
+   nástrojů.
+6. **Aktualizace:** soubor nainstalovaný ručně se ručně i aktualizuje: soubor nové verze nainstalujte stejně.
+   **Odinstalace:** nejdřív řekněte „Zapomeň uložené heslo mého webu“, pak otevřete rozšíření v seznamu rozšíření
+   a odeberte ho tam (Help Center tento krok nepopisuje). Heslo zrušte i ve WordPressu, jak popisuje „Aktualizace
+   a odinstalace“. Složka pro články zůstane.
+
+Zatím nevíme: jestli Claude Desktop ukáže modelu obrázky z `read_file` (když ne, Claude řekne, že je neviděl), a jak
+ukazuje nepodepsaný balíček.
+
+### NEXI Studio
+
+Vyzkoušeno: funkce importu a klient NEXI Studia 0.9.83 spuštěné proti balíčku mimo aplikaci, s binárkou aplikace
+v roli Node.js (nastavení se schválením, zápis, plán a nahrání; nahrávání přerušené mezi požadavkem a odpovědí).
+V okně aplikace zatím nevyzkoušeno.
+
+NEXI Studio spouští server pro každou odpověď agenta a po ní ho ukončí. pressdraft s tím počítá: schválení čeká
+v malém samostatném procesu a nahrávání přerušené uprostřed najde a dokončí další plán, nikdy ho neudělá dvakrát.
+
+1. **WordPress** jako v kroku 2. Node.js není potřeba: server spouští NEXI Studio samo.
+2. **Import:** na obrazovce **MCP servery** **Importovat .mcpb…**, vyberte soubor, složku pro články zvolte tlačítkem
+   **Vybrat…**, vyplňte adresu a klikněte na **Importovat a přidat**. Server se objeví mezi externími servery.
+3. **V konverzaci:** server vyberte v Chatu pod **+ → 🔌 MCP servery…**, nebo u agenta v záložce **Nástroje**. Každé
+   volání nástroje se schvaluje podle **Nastavení → Agenti**; nástroje pressdraftu povolte, když se aplikace zeptá.
+4. **Nastavení webu:** „Nastav můj web s WordPressem pro pressdraft.“ Odpověď obsahuje odkaz na schválení; když se
+   prohlížeč neotevřel, otevřete ho sami. Schvalte ho ve WordPressu a v nové zprávě řekněte „Pokračuj“. Pokud účet smí
+   za autora určit jiného uživatele, agent se vás zeptá, kdo to je.
+5. **První článek:** jako v Claude Desktop, krok 4. Agent zavolá `guide` a pracuje přes `read_file`
+   a `write_article`. Platí plán, který schválíte v konverzaci.
+6. **Aktualizace:** **Importovat .mcpb…** s novým souborem a „nahradit novou verzí“. **Odinstalace:** nejdřív
+   „Zapomeň uložené heslo mého webu“, pak **Odebrat** u serveru (smaže i rozbalený balíček). Heslo zrušte i ve
+   WordPressu. Složka pro články zůstane.
+
+Dobré vědět o NEXI Studiu:
+
+- K modelu dojde jen text: obrázek z `read_file` se ukáže jako „[netextový obsah]“ a agent řekne, že ho neviděl.
+  Obrázky si prohlédněte sami.
+- NEXI Studio nepošle volání, jehož argumenty vypadají jako tajný údaj: `password`, `pwd` nebo `heslo`, za nimi
+  `:` nebo `=` a hodnota, token nebo soukromý klíč, i v textu článku. Takový příklad napište bez dvojtečky
+  a rovnítka, např. `-Password <heslo>`, nebo tu část souboru upravte sami.
+- Volání smí trvat nejvýš 2 minuty; pressdraft po 100 sekundách odpoví „working“ a agent v téže odpovědi zavolá znovu.
+- Agent běží na místním modelu. Jeho článek i plán kontrolujte o to pečlivěji.
 
 ## Dál
 

@@ -1,9 +1,9 @@
 # pressdraft
 
 Write articles in Markdown and store them as **drafts** on your own WordPress site, with Claude Code, with Codex in the ChatGPT
-app, or from your own program. Before every write you see a plan and approve it. Nothing is ever published: you do that in WordPress.
+app, with Claude Desktop or NEXI Studio, or from your own program. Before every write you see a plan and approve it. Nothing is ever published: you do that in WordPress.
 
-> **Status: early development**, version 0.5.0. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
+> **Status: early development**, version 0.6.0. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
 > published to npm yet.
 
 **Start here:** [Getting started](docs/getting-started.md) · [Začínáme (česky)](docs/zaciname.md)
@@ -20,6 +20,8 @@ What you get:
 - a **plugin for Claude Code and for Codex** (the ChatGPT app) with an MCP server of ten tools, the skill `/pressdraft:article` (from source material
   to a draft) and the agent `pressdraft:editor` (checking, uploading, single edits); images are anonymized by the
   plugin itself, nothing else has to be installed,
+- a **package `.mcpb`** for Claude Desktop and NEXI Studio with the same tools, plus `guide`, `read_file` and
+  `write_article` for apps without access to files,
 - a **library** for Node.js without dependencies, and a small command line program for the setup of a site.
 
 ## Install the plugin
@@ -71,6 +73,15 @@ https://blog.example.org for pressdraft". The approval in WordPress works as in 
 the author of new drafts is. The approval that counts is the plan in the conversation: the desktop app may let an AI
 reviewer approve the tools instead of asking you. Tried in the ChatGPT app on Windows; details and what is not tried
 yet: [getting started](docs/getting-started.md#chatgpt-codex).
+
+### Claude Desktop and NEXI Studio
+
+`npm run mcpb` builds `dist-mcpb/pressdraft-<version>.mcpb` (the CI keeps it as an artifact too). Install it in
+Claude Desktop under **Settings → Desktop app**, **Manage** next to Extensions, **Advanced settings → Install
+Extension…**, or import it in NEXI Studio
+with **Importovat .mcpb…** on the screen **MCP servery**. It asks for the folder for articles and the address of the
+site; the password comes by the approval in WordPress. Not tried in the window of either app yet; details:
+[getting started](docs/getting-started.md#claude-desktop-and-nexi-studio-the-package).
 
 ## Update and uninstall
 

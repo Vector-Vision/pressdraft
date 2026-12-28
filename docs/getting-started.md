@@ -318,9 +318,9 @@ then it is useless wherever it is left. Your project folder and your articles ar
 ## ChatGPT (Codex)
 
 pressdraft works with Codex in the ChatGPT app too: the same tools and the same skill, with a manifest of its own.
-Tried in the ChatGPT app on Windows on 2026-12-27 against a local test site. Not tried yet: adding the marketplace
-from GitHub (the trial used a local folder), the approval page of WordPress from the app (the password was stored
-already), macOS and Linux.
+Tried in the ChatGPT app on Windows: on 2026-12-27 from a local folder, on 2026-12-28 added from GitHub, including
+the question who the author is, both against a local test site. Not tried yet: the approval page of WordPress from
+the app (the password was stored already), macOS and Linux.
 
 1. **Node.js 22 or newer** and **WordPress** as in steps 1 and 2.
 2. **Install in the app:** on the page of plugins, add a marketplace of plugins with the source
@@ -361,6 +361,92 @@ already), macOS and Linux.
 **Uninstall:** say "Forget the stored password of my site", then uninstall the plugin in its detail in the app (or
 `codex plugin remove pressdraft@pressdraft` in a terminal), and remove the marketplace with
 `codex plugin marketplace remove pressdraft`. Revoke the password in WordPress as described above.
+
+## Claude Desktop and NEXI Studio: the package
+
+For apps that install a package `.mcpb` (MCP Bundle) there is one file with the same tools:
+`pressdraft-<version>.mcpb`. These apps have no access to the files of the project by themselves, so the package adds
+three tools: `guide` (how to write an article here, with the rules of the skill, the style guide and the rules of
+your site), `read_file` (the inbox, the source material and the articles, images included) and `write_article`
+(writes the article in its folder and checks it). They reach only the folder for articles, never the home folder, a
+link out of it or another article's files, and they never overwrite a change made meanwhile.
+
+**Get the file:** `npm run mcpb` in a copy of the repository builds `dist-mcpb/pressdraft-<version>.mcpb`; every run
+of the CI keeps it as the artifact `pressdraft-mcpb` too. A release with the file is not made yet. The package is not
+signed: install only a file you built or downloaded from this repository yourself.
+
+**The two settings** the app asks for when you install the package:
+
+| Setting | What to fill in |
+|---|---|
+| Folder for articles | a folder of its own for the project, e.g. `Documents/pressdraft` (the default). It is created if it does not exist. Not the home folder or the root of a drive. |
+| Address of the site | the address of your WordPress, exactly as in the browser. It may stay empty; then name it in the conversation. |
+
+There is no field for a password, on purpose: the password comes by the approval in WordPress, as in step 6, and goes
+to the password store of your system.
+
+### Claude Desktop
+
+Tried: not yet in the app. What follows is from the documentation of Claude Desktop and from a run of the package
+outside the app.
+
+1. **WordPress** as in step 2. Node.js is not needed: Claude Desktop has its own.
+2. **Install:** in Claude Desktop **Settings → Desktop app**, **Manage** next to Extensions (in the older layout
+   **Settings → Extensions**), then **Advanced settings → Install Extension…**, choose the file and follow the prompts
+   ([Claude Help Center: Getting started with local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop),
+   read 2026-12-28). Fill in the two settings.
+3. **Set up the site:** in a new conversation say "Set up my WordPress site for pressdraft." The approval page of
+   WordPress opens in the browser; approve it, then say "Go on". If the account may make another user the author,
+   Claude asks you who it is.
+4. **The first article:** put the source material into the folder `inbox/<topic>/` of the folder for articles, then
+   say "Write an article from inbox/<topic>." Claude calls `guide` first and follows it: the outline, the text, the
+   check, the plan, and the upload after you approve the plan.
+5. **Approvals:** the plan in the conversation is the approval that counts. Claude Desktop may ask you to allow each
+   tool too.
+6. **Update:** a file installed by hand is updated by hand: install the file of the new version the same way.
+   **Uninstall:** say "Forget the stored password of my site" first, then open the extension in the list of extensions
+   and remove it there (the Help Center does not describe this step). Revoke the password in WordPress as described in
+   "Update and uninstall". The folder for articles stays.
+
+Not known yet: whether Claude Desktop shows the images from `read_file` to the model (if not, Claude says that it has
+not seen them), and how it shows an unsigned package.
+
+### NEXI Studio
+
+Tried: the import function and the client of NEXI Studio 0.9.83 were run against the package outside the app, with the
+binary of the app as Node.js (setup with the approval, writing, plan and upload; an upload interrupted between the
+request and the answer). Not tried yet in the window of the app.
+
+NEXI Studio starts the server for each answer of the agent and ends it after the answer. pressdraft is made for that:
+the approval waits in a small process of its own, and an upload cut off in the middle is found and finished by the next
+plan, never made twice.
+
+1. **WordPress** as in step 2. Node.js is not needed: NEXI Studio runs the server itself.
+2. **Import:** on the screen **MCP servery**, **Importovat .mcpb…**, choose the file, choose the folder for articles
+   with **Vybrat…**, fill in the address and click **Importovat a přidat**. The server appears among the external
+   servers.
+3. **In a conversation:** choose the server under **+ → 🔌 MCP servery…** in the Chat, or in the tab **Nástroje** of an
+   agent. Every call of a tool is allowed according to **Nastavení → Agenti**; allow the tools of pressdraft when the
+   app asks.
+4. **Set up the site:** "Set up my WordPress site for pressdraft." The answer gives the approval link; if no browser
+   opened, open it yourself. Approve it in WordPress, then say "Go on" in a new message. If the account may make another user the
+   author, the agent asks you who it is.
+5. **The first article:** as in Claude Desktop, step 4. The agent calls `guide` and works through `read_file` and
+   `write_article`. The plan you approve in the conversation is the approval that counts.
+6. **Update:** **Importovat .mcpb…** with the new file and "nahradit novou verzí". **Uninstall:** "Forget the stored
+   password of my site" first, then **Odebrat** at the server (it deletes the unpacked package too). Revoke the
+   password in WordPress. The folder for articles stays.
+
+Good to know about NEXI Studio:
+
+- Only text reaches the model: an image from `read_file` is shown as "[netextový obsah]", and the agent says that it
+  has not seen it. Look at the images yourself.
+- NEXI Studio does not send a call whose arguments look like a secret: `password`, `pwd` or `heslo` followed by
+  `:` or `=` and a value, a token or a private key, also in the text of an article. Write such an example without
+  the colon or equals sign, e.g. `-Password <password>`, or edit that part of the file yourself.
+- A call may take at most 2 minutes; pressdraft answers "working" after 100 seconds and the agent calls again in the
+  same answer.
+- The agent runs on a local model. Check its article and its plan the more carefully.
 
 ## More
 

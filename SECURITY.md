@@ -77,6 +77,25 @@ Only the latest version gets fixes.
 - **Text can contain instructions.** Source material, articles and posts may come from others. The server tells Claude to
   treat them as content, which lowers the risk but does not remove it. Read the plan before you approve it.
 
+## Claude Desktop and NEXI Studio
+
+- The package has no field for a password. The password comes by the approval in WordPress and goes to the password
+  store of the system, as described above.
+- **The helper of the approval** (only where the app ends the server after each answer, as NEXI Studio does): the same
+  server file, started as a process of its own. It gets the request through stdin, never as an argument; listens on
+  `127.0.0.1` only, on a random port, with a random token; takes one password for the expected site; and ends after
+  it, after a rejection, after 30 minutes or when `forget_password` asks. Its state is the item
+  `pressdraft:approval:<address>` of the password store, encrypted like the password: first the port and the token,
+  then the received password, until the next `setup` checks the account. Then an administrator is refused and the
+  password revoked, a password WordPress does not accept is dropped, and an accepted one moves to
+  `pressdraft:<address>`. If no `setup` comes, the received password stays in that item; `forget_password` deletes it.
+- **The files of the project** are reached in the package through `read_file` and `write_article` only, and only
+  inside the folder for articles (see the [reference](docs/reference.md)). Links out of it are refused, the profile
+  and the state of an article are never written, and a file changed since it was read is not overwritten.
+- NEXI Studio passes the server only a safe set of environment variables and the two settings, so credentials in the
+  environment do not reach it there.
+- The package is not signed. Install only a file you built, or took from this repository.
+
 ## Codex
 
 - Codex passes only a few environment variables to the server (e.g. `PATH`, `SYSTEMROOT`, `USERPROFILE`, `TEMP`)

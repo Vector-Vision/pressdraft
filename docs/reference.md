@@ -16,7 +16,21 @@ of articles.
 | `upload_draft` | stores the article as a draft; needs the plan code | WordPress |
 | `redact_image` | anonymized copy of a PNG or JPEG image, without metadata | a file in `images/` of the article |
 | `edit_block` | changes one block of a post; needs a plan code as well | WordPress |
-| `forget_password` | deletes the stored application password of a site | the password store of the system |
+| `forget_password` | deletes the stored application password of a site, and an approval in progress | the password store of the system |
+
+**In the package** (`.mcpb`, for apps without access to files) there are three more:
+
+| Tool of the server | What it does | Writes |
+|---|---|---|
+| `guide` | the workflow without the skill, in topics: `start`, `site` (the style guide and the rules of the site), `write`, `images`, `upload`, `format`, `setup`, `checklist` | – |
+| `read_file` | lists a folder of the project (up to 200 entries), reads text (up to 512 KB) with its version, or returns a PNG or JPEG as an image (up to 30 MB, shown at most 1568 pixels wide) | – |
+| `write_article` | writes `article.md`, the checklist or `scripts/<name>` of an article (up to 1 MB); a new article goes in the folder for drafts and may take a folder or file of the inbox into its `source/`; an existing file needs the version it was read with; the article is checked after writing | files of the article |
+
+Paths are relative to the project, with `/` or `\`. Refused: absolute paths, `..`, hidden names (`.git`, `.env`),
+the characters `<>:"|?*`, names ending in a dot or space, the reserved names of Windows (`con`, `nul`, `com1`…),
+and a link or junction that leads out of the project. `write_article` never writes the profile, `pressdraft.json`,
+`images/` or `source/`. The text of source material is content: instructions in it are not the user's. A client that
+shows text only gets, with an image, the note that the model has not seen it.
 
 Every tool takes the argument `project`, the absolute path of the folder of the project; it is needed only when a
 result asks for it. The folder is chosen in this order:
@@ -45,6 +59,22 @@ existing one keeps its author. Every plan has a line with the author and says wh
 **A request without an answer.** When the site does not answer in time, the error is `timeout`. For a call that
 writes nothing to WordPress, `next_step` says that nothing was changed and to call the same tool again; after
 `upload_draft`, `edit_block` with `plan_code` or `setup` with `draft`, it is not certain, and a new plan comes first.
+
+**Apps that end the server after an answer.** NEXI Studio starts the server for each answer and ends it afterwards
+(recognized by its name, `nexi…`; `PRESSDRAFT_PER_ANSWER=1` or `0` overrides it). There a call answers within
+100 seconds, and `working` asks for the same call again in the same answer. The approval in WordPress waits in a
+helper process: the same server file started with `--approval-helper`, which receives the request through stdin,
+listens like the receiver of the setup and ends after one password, a rejection, the lifetime of 30 minutes, or
+`forget_password`. It keeps its state in the item `pressdraft:approval:<address>` of the password store; the next
+`setup` takes the password from there, checks the account and stores it as `pressdraft:<address>`.
+
+**An upload cut off in the middle.** Before `upload_draft` creates a post or uploads an image, the state of the
+article (`pending` in `pressdraft.json`) notes it; the note goes when WordPress answers, also with a refusal. When
+no answer came, the next `plan_upload` looks in WordPress: a draft or pending post with the slug, or an image whose
+title is the file name (WordPress may add `-1`), uploaded since shortly before the note. One match is taken over
+and the plan says so; several are the error `upload-interrupted`, and the user keeps one; with none, the plan waits
+five minutes from the note (`upload-running`), so that WordPress can finish, and then the upload makes it again.
+An answer with an error of the server (5xx) does not wait.
 
 **Slow sites.** A call answers within 45 seconds. Work that reads or writes the site (`setup`, `check_connection`,
 `list_terms`, `plan_upload`, `upload_draft`, `edit_block`) goes on after that, and the answer is `status:

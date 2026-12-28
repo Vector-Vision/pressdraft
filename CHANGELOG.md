@@ -2,7 +2,37 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
-## 0.5.0 – not released yet
+## 0.6.0 – not released yet
+
+- **A package for Claude Desktop and NEXI Studio:** `npm run mcpb` builds `dist-mcpb/pressdraft-<version>.mcpb` from
+  the bundled server and `mcpb/manifest.json`, the same bytes from the same sources. Two settings: the folder for
+  articles (created when missing) and the address of the site; no field for a password, which NEXI Studio would refuse.
+  The CI builds the package, validates the manifest with `@anthropic-ai/mcpb` and keeps it as an artifact. A test keeps
+  the version and the tools of the manifest equal to those of the server.
+- **Apps that end the server after every answer** (NEXI Studio, or `PRESSDRAFT_PER_ANSWER=1`): a call may take
+  100 seconds instead of 45, and `working` asks for another call in the same answer. The approval in WordPress waits
+  in a helper process of its own, which outlives the server; it keeps its port, its token and then the received
+  password in a second item of the password store, `pressdraft:approval:<address>`, and the next `setup` checks the
+  account and stores the password as before. Apps that keep the server (Claude Code, Codex, Claude Desktop) work as
+  before.
+- **An interrupted upload is never made twice:** before a new post or an image is sent, the state of the article
+  notes it; the note goes when the answer comes. When the server ends in between, the next plan looks for the draft
+  (by its slug) or the image (by its file name and time) in WordPress and takes it over; with several candidates it
+  stops and asks; when nothing is found yet, it waits five minutes for WordPress to finish before anything is made
+  again.
+- **Files without an app that has files:** in the package, `read_file` (folders, text with its version, PNG and JPEG
+  as images) and `write_article` (the article, its checklist or a script, a new article from a folder of the inbox,
+  with a check after writing). Paths stay in the project: absolute paths, `..`, hidden and reserved names and links
+  out of the project are refused; a file changed since it was read is not overwritten. Claude Code and Codex do not
+  get these tools: they have files of their own.
+- **`guide`** in the package: the workflow for a model without the skill, in topics, generated from the skill when the
+  server is bundled, and the style guide and the rules of the site from the project.
+- Where the project is fixed (Claude Code, the package), the tools leave out the argument `project`: 9 681 instead of
+  11 480 characters of definitions; the package with its three tools has 11 891.
+- The guides have sections for Claude Desktop and NEXI Studio; the list of what is tried in the ChatGPT app now has
+  the installation from GitHub with the question for the author.
+
+## 0.5.0 – 2026-12-27 (pushed to GitHub, no release)
 
 - **A plugin for Codex** (the ChatGPT app): `plugin/.codex-plugin/plugin.json` with its own server configuration
   `plugin/.codex-mcp.json` (no `${user_config}`, which Codex does not fill in) and the marketplace
@@ -31,7 +61,7 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
 - Tried in the ChatGPT app on Windows; the guides lead with the installation in the app and say that its AI reviewer
   may approve tools without asking, so the plan in the conversation is the approval that counts.
 
-## 0.4.0 – not released yet
+## 0.4.0 – 2026-12-22 (pushed to GitHub, no release)
 
 - **The password without copying:** without a password in the settings or the environment, `setup` opens the
   approval page of the site in the default browser and waits about half a minute; the call returns
@@ -54,7 +84,7 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   required. Claude Code starts the MCP server of a plugin only when every required field is filled in (an empty
   optional field reaches the server as an empty string), so the address is all the user enters in Claude.
 
-## 0.3.0 – not released yet
+## 0.3.0 – 2026-12-19 (pushed to GitHub, no release)
 
 - **Anonymization of images in the plugin:** the new tool `redact_image` covers areas of a PNG or JPEG image with a
   solid colour, can crop and shrink it, and writes the copy without metadata to `images/` of the article. It never
@@ -70,7 +100,7 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   [docs/zaciname.md](docs/zaciname.md), from the installation to the published article. The README is short; the
   library for programmers is described in [docs/library.md](docs/library.md).
 
-## 0.2.0 – not released yet
+## 0.2.0 – 2026-12-18 (pushed to GitHub, no release)
 
 - **Required plugin settings for the main site:** address, account and application password. Claude Code in a terminal
   asks for them at a new installation; the Claude desktop app marks the plugin **Needs setup** in Settings → Plugins
@@ -84,7 +114,7 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
 - Messages and documentation explain the choice between the roles Editor and Author.
 - Shorter installation: one command in Claude Code 2.1.275 or later.
 
-## 0.1.0 – not released yet
+## 0.1.0 – 2026-12-18 (pushed to GitHub, no release)
 
 The first version.
 
