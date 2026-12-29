@@ -76,11 +76,12 @@ yet: [getting started](docs/getting-started.md#chatgpt-codex).
 
 ### Claude Desktop and NEXI Studio
 
-`npm run mcpb` builds `dist-mcpb/pressdraft-<version>.mcpb` (the CI keeps it as an artifact too). Install it in
-Claude Desktop under **Settings → Desktop app**, **Manage** next to Extensions, **Advanced settings → Install
-Extension…**, or import it in NEXI Studio
-with **Importovat .mcpb…** on the screen **MCP servery**. It asks for the folder for articles and the address of the
-site; the password comes by the approval in WordPress. Tried in the window of both apps on Windows; details:
+Download `pressdraft-<version>.mcpb` from the
+[latest release](../../releases/latest) (or build it yourself with
+`npm run mcpb`). Install it in Claude Desktop under **Settings → Desktop app**, **Manage** next to Extensions,
+**Advanced settings → Install Extension…**, or import it in NEXI Studio with **Importovat .mcpb…** on the screen
+**MCP servery**. It asks for the folder for articles and the address of the site; the password comes by the approval in
+WordPress. Tried in the window of both apps on Windows; details:
 [getting started](docs/getting-started.md#claude-desktop-and-nexi-studio-the-package).
 
 ## Update and uninstall

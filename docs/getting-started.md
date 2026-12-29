@@ -372,9 +372,11 @@ your site), `read_file` (the inbox, the source material and the articles, images
 (writes the article in its folder and checks it). They reach only the folder for articles, never the home folder, a
 link out of it or another article's files, and they never overwrite a change made meanwhile.
 
-**Get the file:** `npm run mcpb` in a copy of the repository builds `dist-mcpb/pressdraft-<version>.mcpb`; every run
-of the CI keeps it as the artifact `pressdraft-mcpb` too. A release with the file is not made yet. The package is not
-signed: install only a file you built or downloaded from this repository yourself.
+**Get the file:** open the [latest release](../../../releases/latest) and download
+`pressdraft-<version>.mcpb` under **Assets**. Nothing has to be built. The package is not signed: install only a file
+you downloaded from this repository yourself. The text of the release has the SHA-256 checksum of the file; in
+PowerShell, `Get-FileHash <file>` shows the one of yours. If you prefer to build it: `npm ci` and `npm run mcpb` in a
+copy of the repository make `dist-mcpb/pressdraft-<version>.mcpb`.
 
 **The two settings** the app asks for when you install the package:
 

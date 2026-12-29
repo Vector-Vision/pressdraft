@@ -366,9 +366,11 @@ a články včetně obrázků) a `write_article` (zapíše článek do jeho slo�
 články, nikdy do domovské složky, přes odkaz ven z ní ani do souborů jiného článku, a nikdy nepřepíšou změnu, která
 mezitím vznikla.
 
-**Kde soubor vzít:** `npm run mcpb` v kopii repozitáře sestaví `dist-mcpb/pressdraft-<verze>.mcpb`; každý běh CI
-ho uchová i jako artefakt `pressdraft-mcpb`. Vydání se souborem zatím není. Balíček není podepsaný: instalujte jen
-soubor, který jste sami sestavili nebo stáhli z tohoto repozitáře.
+**Kde soubor vzít:** otevřete [poslední vydání](../../../releases/latest) a v části
+**Assets** stáhněte `pressdraft-<verze>.mcpb`. Nic se nemusí sestavovat. Balíček není podepsaný: instalujte jen soubor,
+který jste sami stáhli z tohoto repozitáře. V textu vydání je kontrolní součet SHA-256 souboru; v PowerShellu ho pro
+váš soubor ukáže `Get-FileHash <soubor>`. Kdo si ho chce raději sestavit: `npm ci` a `npm run mcpb` v kopii repozitáře
+vytvoří `dist-mcpb/pressdraft-<verze>.mcpb`.
 
 **Dvě nastavení**, na která se aplikace při instalaci zeptá:
 

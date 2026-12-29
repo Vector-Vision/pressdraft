@@ -2,7 +2,7 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
-## 0.6.0 – not released yet
+## 0.6.0 – 2026-12-29 (the first release on GitHub, with the package `pressdraft-0.6.0.mcpb`)
 
 - **A package for Claude Desktop and NEXI Studio:** `npm run mcpb` builds `dist-mcpb/pressdraft-<version>.mcpb` from
   the bundled server and `mcpb/manifest.json`, the same bytes from the same sources. Two settings: the folder for
