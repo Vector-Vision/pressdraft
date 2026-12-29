@@ -12,7 +12,7 @@ import type { AnonymizationFinding } from './anonymization.js';
 import { splitBlocks, visiblePieces } from './blocks.js';
 import { WorkflowError } from './errors.js';
 import { fileInside, missingFile } from './files.js';
-import { fieldName, parseArticle } from './header.js';
+import { fieldName, readHeader } from './header.js';
 import { checkScript, checkSections, checkTitle, readOpenTasks } from './rules.js';
 import type { ArticleRules } from './rules.js';
 
@@ -81,8 +81,10 @@ export const ARTICLE_FILES = ['article.md', 'clanek.md'] as const;
 export async function checkArticle(folder: string, options: CheckOptions = {}): Promise<ArticleCheck> {
   const { convert: convertOptions = {}, rules = {}, known } = options;
   const source = await readArticleFile(folder);
-  const { header, body, bodyOffset } = parseArticle(source.text);
-  const problems: Message[] = [];
+  // Problems of the header come with those of the body, so that one correction is enough.
+  const { header, body, bodyOffset, problems: headerProblems } = readHeader(source.text);
+  const problems: Message[] = [...headerProblems];
+  const noHeader = header.size === 0 && headerProblems.length > 0;
   const warnings: Message[] = [];
   const text = (name: string): string => {
     const value = header.get(name) ?? '';
@@ -93,7 +95,8 @@ export async function checkArticle(folder: string, options: CheckOptions = {}): 
     return Array.isArray(value) ? value : value === '' ? [] : [value];
   };
 
-  for (const name of ['title', 'slug', 'excerpt', 'categories']) {
+  // Without a header its problem shows the whole header; every field would be missing too.
+  for (const name of noHeader ? [] : ['title', 'slug', 'excerpt', 'categories']) {
     if (text(name) === '') problems.push(message('article.field-missing', { field: name }));
   }
   const slug = text('slug');

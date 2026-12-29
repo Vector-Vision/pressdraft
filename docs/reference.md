@@ -138,6 +138,12 @@ status: draft                    # nothing else is accepted
 ---
 ```
 
+The header is a small part of YAML: a list in brackets as above, or as lines under its name
+(`categories:`, then `- Weather` on the next lines, indented or not, quoted or not); text over several lines after
+`excerpt: >` (joined with spaces) or `excerpt: |` (line breaks kept), or plain text that goes on over indented lines.
+Comments start with ` #`. A wrong line is reported with its number and the right form, all lines at once and
+together with the problems of the body.
+
 **The featured image** (`featured_image`) can be
 
 - a file in the folder of the article, e.g. `images/station.jpg`, with `featured_image_alt`: uploaded with the article;

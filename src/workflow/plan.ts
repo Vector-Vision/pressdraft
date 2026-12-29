@@ -489,7 +489,11 @@ async function planAuthor({ client, author: slug }: Target, post: Post | undefin
   if (!wanted) {
     // Nothing is sent: the signed-in user for a new post, the author it has for an existing one.
     const detail = message(slug ? 'detail.author-self' : 'detail.author-default');
-    if (!post) return { name: myName, action: 'use', detail };
+    if (!post) {
+      // Nobody chose: the draft goes to the account of the tool, often a service account. Choosing it ends this.
+      const others = !slug && me.capabilities?.['edit_others_posts'] === true && (await all()).some((user) => user.id !== me.id);
+      return { name: myName, action: 'use', detail, ...(others && { warning: message('plan.author-undecided', { name: myName, slug: me.slug }) }) };
+    }
     if (post.author === me.id) return { name: myName, action: 'unchanged', detail };
     return { name: await nameOf(post.author), action: 'keep', detail: message('detail.author-kept') };
   }

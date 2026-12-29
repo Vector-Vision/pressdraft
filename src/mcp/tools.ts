@@ -351,9 +351,13 @@ export const PACKAGE_TOOLS: readonly Tool[] = [
     inputSchema: input(
       {
         article,
-        text: { type: 'string', description: 'The whole new content of the file.' },
+        text: {
+          type: 'string',
+          description:
+            'The whole new content of the file. An article starts with its header:\n---\ntitle: "Title"\nslug: title-in-lowercase\nexcerpt: "One or two sentences."\ncategories: [Existing category]\ntags: [Existing tag]\n---',
+        },
         file: { type: 'string', description: 'article.md by default, the checklist, or scripts/<name>.' },
-        version: { type: 'string', description: 'Version of the file from read_file or the last write; required when it exists.' },
+        version: { type: 'string', description: 'Version of the file from read_file or the last write_article; required when it exists, not used for a new file.' },
         inbox: { type: 'string', description: 'Only for a new article: the item of the inbox, as list_articles names it, moved into source/.' },
       },
       ['article', 'text'],
@@ -1111,7 +1115,8 @@ class Run {
       checklist: profile.checks?.checklist,
     });
     const articles = list.map(({ openTasks, ...item }) => ({ ...item, ...(openTasks && { open_tasks: openTasks }) }));
-    return { articles, next_step: message('next.list') };
+    const inbox = this.context.packaged && articles.some((item) => item.stage === 'inbox');
+    return { articles, next_step: message(inbox ? 'next.list-inbox' : 'next.list') };
   }
 
   private async checkArticle(): Promise<Result> {
@@ -1184,12 +1189,17 @@ class Run {
 
   private async readFile(): Promise<Result> {
     // The language of the messages comes from the profile, when there is one.
-    await this.profile().catch(() => undefined);
+    const loaded = await this.profile().catch(() => undefined);
     const read = await readProjectFile(this.project, this.text('path') ?? '.');
     if (read.kind === 'folder') {
       return { path: read.path, entries: read.entries, ...(read.more > 0 && { more: read.more }), next_step: message('next.read-folder') };
     }
-    if (read.kind === 'text') return { path: read.path, version: read.version, size: read.size, text: read.text, next_step: message('next.read-text') };
+    if (read.kind === 'text') {
+      // Source material: what to read before an article is written from it.
+      const inbox = loaded?.profile.folders?.inbox ?? 'inbox';
+      const source = read.path.startsWith(`${inbox}/`) || /^[^/]+\/[^/]+\/source\//.test(read.path);
+      return { path: read.path, version: read.version, size: read.size, text: read.text, next_step: message(source && this.context.packaged ? 'next.read-source' : 'next.read-text') };
+    }
     const { width, height } = read.size;
     return {
       path: read.path,
@@ -1217,14 +1227,23 @@ class Run {
       created: written.created,
       ...(written.folderCreated && { folder_created: written.articlePath }),
       ...(written.moved !== undefined && { moved_to_source: written.moved }),
+      ...(written.alreadyMoved !== undefined && { moved_to_source: written.alreadyMoved, note: message('files.already-moved', { item: written.alreadyMoved }) }),
+      ...(written.versionIgnored && { version_note: message('files.version-ignored') }),
     };
-    if (!written.isArticle) return { ...base, next_step: message('next.write-file') };
-    const check = await checkArticle(written.folder, await checkOptions(loaded, Object.keys(profile.targets)[0]));
+    if (!written.isArticle) return { ...base, next_step: message('next.write-file', { version: written.version }) };
+    // The file is written: from here on the answer is a success, whatever the check finds.
+    let check: Pick<Awaited<ReturnType<typeof checkArticle>>, 'problems' | 'warnings' | 'openTasks' | 'blocks' | 'images'>;
+    try {
+      check = await checkArticle(written.folder, await checkOptions(loaded, Object.keys(profile.targets)[0]));
+    } catch (error) {
+      const problem = error instanceof WorkflowError || error instanceof WpError ? error.text : message('files.check-failed', { reason: String(error) });
+      check = { problems: [problem], warnings: [], openTasks: [], blocks: 0, images: 0 };
+    }
     const ok = check.problems.length === 0;
     return {
       ...base,
       check: { ok, problems: check.problems, warnings: check.warnings, open_tasks: check.openTasks, blocks: check.blocks, images: check.images },
-      next_step: message(ok ? 'next.write-ok' : 'next.check-problems'),
+      next_step: message(ok ? 'next.write-ok' : 'next.write-problems', { version: written.version }),
     };
   }
 
@@ -1371,6 +1390,8 @@ function nextAfterError(code: string, client: ClientKind = 'claude', packaged = 
       return 'next.error-image';
     case 'file-invalid':
       return 'next.error-file';
+    case 'file-changed':
+      return 'next.error-file-changed';
     case 'arguments-invalid':
     case 'article-missing':
     case 'target-unknown':

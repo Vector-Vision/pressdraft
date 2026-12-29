@@ -415,7 +415,13 @@ not seen them), and how it shows an unsigned package.
 
 Tried: the import function and the client of NEXI Studio 0.9.83 were run against the package outside the app, with the
 binary of the app as Node.js (setup with the approval, writing, plan and upload; an upload interrupted between the
-request and the answer). Not tried yet in the window of the app.
+request and the answer). In the window of the app, with a real WordPress and a small local model: the import, the
+setup with the approval through the helper process, the profile, `list_articles` and `read_file` worked. Writing
+the article did not: the model wrote the lists of the header as lines (`categories:` and then `- News`), which
+pressdraft refused at the time, and after a refused write it repeated the call in ways that were refused too. Since
+then such lists and text over several lines are accepted, every wrong line is named with its number and the right
+form, a written file always answers with its version and all the problems at once, and the answers lead the model to
+`guide` and `list_terms`. This has been tried with a replay of the same calls, not yet again with the model.
 
 NEXI Studio starts the server for each answer of the agent and ends it after the answer. pressdraft is made for that:
 the approval waits in a small process of its own, and an upload cut off in the middle is found and finished by the next
@@ -447,8 +453,11 @@ Good to know about NEXI Studio:
   the colon or equals sign, e.g. `-Password <password>`, or edit that part of the file yourself.
 - If a tool says that the folder for articles cannot be used, import the package again with "nahradit novou verzí"
   and choose the folder with **Vybrat…**; a new conversation then uses it.
-- A call may take at most 2 minutes; pressdraft answers "working" after 100 seconds and the agent calls again in the
-  same answer.
+- A call may take at most 2 minutes; pressdraft answers "working" after 100 seconds and the agent should call again in
+  the same answer. If the answer ends first (a small model may do that), the next call starts the setup again from the
+  beginning; on a slow site say "Go on" once more.
+- If nobody has chosen the author of new drafts and the account may choose one, the plan warns about it. Say who the
+  author is (also your own account) and the agent saves it with `setup`.
 - The agent runs on a local model. Check its article and its plan the more carefully.
 
 ## More

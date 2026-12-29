@@ -179,9 +179,9 @@ describe('the guide', () => {
 
 describe('the files of the project', () => {
   let tools: ToolRunner;
-  const refused = async (name: string, args: object, pattern: RegExp): Promise<void> => {
+  const refused = async (name: string, args: object, pattern: RegExp, code = 'file-invalid'): Promise<void> => {
     const { ok, data } = await tools.run(name, args);
-    assert.deepEqual([ok, data['code']], [false, 'file-invalid'], JSON.stringify(data));
+    assert.deepEqual([ok, data['code']], [false, code], JSON.stringify(data));
     assert.match(String(data['error']), pattern);
   };
 
@@ -263,9 +263,9 @@ describe('the files of the project', () => {
 
   it('never overwrites a change made meanwhile, and writes only the files of the article', async () => {
     const first = await call(tools, 'write_article', { article: 'stations', text: ARTICLE });
-    await refused('write_article', { article: 'stations', text: `${ARTICLE}More.\n` }, /read it first/);
+    await refused('write_article', { article: 'stations', text: `${ARTICLE}More.\n` }, /read it with read_file first/, 'file-changed');
     await writeFile(path.join(project, 'articles', 'stations', 'article.md'), `${ARTICLE}Edited by hand.\n`);
-    await refused('write_article', { article: 'stations', text: `${ARTICLE}More.\n`, version: first['version'] }, /has changed since it was read/);
+    await refused('write_article', { article: 'stations', text: `${ARTICLE}More.\n`, version: first['version'] }, /has changed since that version/, 'file-changed');
     const current = await call(tools, 'read_file', { path: 'articles/stations/article.md' });
     const second = await call(tools, 'write_article', { article: 'stations', text: `${current['text']}More.\n`, version: current['version'] });
     assert.equal(second['created'], false);
@@ -583,7 +583,7 @@ describe('an upload interrupted when the app ends the server', () => {
     await writeFile(path.join(project, 'pressdraft.config.json'), JSON.stringify({ targets: { production: { url: SITE } } }));
     const { data } = await tools.run('check_connection', {}, { client: 'nexi-studio-agent' });
     assert.equal(data['status'], 'working');
-    assert.match(String(data['next_step']), /in this answer/);
+    assert.match(String(data['next_step']), /now, before you answer the user[\s\S]*starts the work again from the beginning/);
   });
 });
 
@@ -674,5 +674,88 @@ describe('the folder for articles of the package', () => {
     } finally {
       await client.close();
     }
+  });
+});
+
+describe('the calls of a small model in NEXI Studio, replayed', () => {
+  // The shape of a recorded trial (invented content): the first article without a header, then lists as lines, the
+  // same call again with inbox, a write without the version.
+  let site: Awaited<ReturnType<typeof serveWordPress>>;
+  let client: Client;
+
+  beforeEach(async () => {
+    wordpress.canEditOthers = true;
+    site = await serveWordPress(wordpress);
+    await mkdir(path.join(project, 'inbox', 'topic'), { recursive: true });
+    await writeFile(path.join(project, 'inbox', 'topic', 'notes.txt'), 'Main idea\r\nThe stations measure the weather.\r\n');
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [path.join(repository, 'plugin/server/pressdraft-mcp.mjs'), '--project', project],
+      env: {
+        PRESSDRAFT_PACKAGE: 'mcpb',
+        PRESSDRAFT_OPTION_MAIN_SITE: site.url,
+        PRESSDRAFT_MAIN_USER: 'writer',
+        PRESSDRAFT_MAIN_PASSWORD: SECRET,
+        PRESSDRAFT_PASSWORD_STORE: 'off',
+        SystemRoot: process.env['SystemRoot'] ?? '',
+      },
+      stderr: 'ignore',
+    });
+    client = new Client({ name: 'nexi-studio-agent', version: '1.0.0' });
+    await client.connect(transport);
+  });
+
+  afterEach(async () => {
+    await client.close();
+    await site.close();
+  });
+
+  async function use(name: string, args: Record<string, unknown> = {}, error = false): Promise<Record<string, any>> {
+    const result = await client.callTool({ name, arguments: args });
+    const data = JSON.parse((result.content as { text: string }[])[0]?.text ?? '{}') as Record<string, any>;
+    assert.equal(result.isError === true, error, `${name}: ${JSON.stringify(data)}`);
+    return data;
+  }
+
+  it('one correction is enough, every written file answers with its version, and the author is asked for', async () => {
+    const setup = await use('setup', { target: 'main', url: site.url });
+    assert.equal(setup['author']['can_choose'], true);
+    assert.match((await use('list_articles'))['next_step'], /guide[\s\S]*list_terms/);
+    const notes = await use('read_file', { path: 'inbox/topic/notes.txt' });
+    assert.match(notes['next_step'], /source material[\s\S]*guide[\s\S]*list_terms/);
+
+    // 1. No header, and the version of the inbox file for a new article.
+    const article = 'topic-article';
+    const first = await use('write_article', { article, text: '# The weather\n\n## Main idea\n\nThe stations measure it.\n', file: 'article.md', version: notes['version'], inbox: 'topic' });
+    assert.deepEqual([first['created'], first['moved_to_source'], first['check']['ok']], [true, 'inbox/topic', false]);
+    assert.match(first['version_note'], /did not exist[\s\S]*not used/);
+    assert.match(first['check']['problems'].join('\n'), /must start with a header[\s\S]*title: "Title of the article"[\s\S]*Line 1: Heading level H1/);
+    assert.match(first['next_step'], new RegExp(`saved \\(version ${first['version']}\\)[\\s\\S]*version ${first['version']}`));
+
+    // 2. The same call again, with inbox, and a header with lists as lines but without slug and excerpt.
+    const header = ['---', 'title: The weather', 'categories:', '- Weather', 'tags:', '- Stations', '---', '', '## Main idea', '', 'The stations measure it.', ''];
+    const second = await use('write_article', { article, text: header.join('\n'), file: 'article.md', version: first['version'], inbox: 'topic' });
+    assert.equal(second['check']['ok'], false);
+    assert.match(second['note'], /moved into source\/ of this article by an earlier write/);
+    const problems = second['check']['problems'].join('\n');
+    assert.match(problems, /"slug" is missing[\s\S]*"excerpt" is missing/);
+    assert.doesNotMatch(problems, /Line \d+: .*- Weather|categories" is missing/);
+
+    // 3. Without the version: read again first; the refusal does not give the version away.
+    const refused = await use('write_article', { article, text: header.join('\n') }, true);
+    assert.equal(refused['code'], 'file-changed');
+    assert.doesNotMatch(JSON.stringify(refused), new RegExp(second['version']));
+    assert.match(refused['next_step'], /^Read the file again with read_file/);
+
+    // 4. All corrected in one write.
+    const full = [...header.slice(0, 2), 'slug: the-weather', 'excerpt: >', '  How the stations', '  measure the weather.', ...header.slice(2)];
+    const third = await use('write_article', { article, text: full.join('\n'), version: second['version'] });
+    assert.equal(third['check']['ok'], true, JSON.stringify(third['check']));
+
+    // 5. Nobody chose the author: the plan says so, until the user's answer is saved.
+    const plan = await use('plan_upload', { article });
+    assert.match(plan['summary'], /Nobody has chosen the author of new drafts[\s\S]*writer is a valid answer/);
+    await use('setup', { target: 'main', author: 'writer' });
+    assert.doesNotMatch((await use('plan_upload', { article }))['summary'], /Nobody has chosen/);
   });
 });

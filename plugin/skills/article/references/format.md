@@ -43,6 +43,8 @@ Text that is hidden at first.
 :::
 ````
 
+- The header starts on the first line. Its field names stay in English. A list may also be written as lines under
+  its name (`categories:`, then `- Weather`), and a long excerpt over indented lines after `excerpt: >`.
 - Headings are H2 to H4. The title of the article is the H1.
 - The language of a code block is required; use `text` for plain text.
 - An image is on a line of its own and always has an alternative text. The caption in quotation marks is optional.

@@ -28,8 +28,8 @@ const VIEW_BYTES = 3.5e6;
 /** Short fingerprint of the content of a file. */
 export const versionOf = (bytes: Uint8Array | string): string => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
 
-function refuse(given: string, reason: Message): never {
-  throw new WorkflowError('file-invalid', message('files.invalid', { path: given, reason }));
+function refuse(given: string, reason: Message, code: 'file-invalid' | 'file-changed' = 'file-invalid'): never {
+  throw new WorkflowError(code, message('files.invalid', { path: given, reason }));
 }
 
 /** The segments of a relative path; refuses whatever could lead out of the project or to a special file. */
@@ -129,6 +129,10 @@ export interface WriteResult {
   moved?: string;
   /** Whether it is the text of the article, which is checked after writing. */
   isArticle: boolean;
+  /** A version was given for a file that did not exist: it was not needed, and it was not used. */
+  versionIgnored?: boolean;
+  /** The source material named was moved into this article already, by an earlier write. */
+  alreadyMoved?: string;
 }
 
 /**
@@ -146,14 +150,24 @@ export async function writeArticleFile(project: string, folders: Partial<Article
     throw error;
   });
   const drafts = folders?.drafts ?? DEFAULT_FOLDERS.drafts;
+  const inboxFolder = folders?.inbox ?? DEFAULT_FOLDERS.inbox;
   const folderCreated = folder === undefined;
+  let alreadyMoved: string | undefined;
+  let from: { path: string; shown: string } | undefined;
   if (folder === undefined) {
     pathSegments(article); // a reserved name, e.g. con, is not a folder
     const target = await inside(project, `${drafts}/${article}`);
     if (target.exists) refuse(`${drafts}/${article}`, message('files.exists'));
     folder = target.path;
+    // The source material is checked before anything is made, so that a refusal leaves nothing behind.
+    if (request.inbox !== undefined) from = await inboxItem(project, inboxFolder, request.inbox);
   } else if (request.inbox !== undefined) {
-    refuse(request.inbox, message('files.inbox-new'));
+    // A repeated write after the article was made: the material is in its source/ already.
+    if (pathSegments(request.inbox).length !== 1) refuse(request.inbox, message('files.inbox-item'));
+    const left = await inside(project, `${inboxFolder}/${request.inbox}`);
+    const moved = (await stat(path.join(folder, 'source')).catch(missingFile)) !== undefined;
+    if (left.exists || !moved) refuse(request.inbox, message('files.inbox-new'));
+    alreadyMoved = `${inboxFolder}/${request.inbox}`;
   }
 
   const textFile = (await firstExisting(folder, ARTICLE_FILES)) ?? ARTICLE_FILES[0];
@@ -167,12 +181,13 @@ export async function writeArticleFile(project: string, folders: Partial<Article
   let moved: string | undefined;
   if (folderCreated) {
     await mkdir(folder, { recursive: true });
-    if (request.inbox !== undefined) moved = await moveFromInbox(project, folders, request.inbox, folder);
+    if (from) moved = await moveFromInbox(from, folder);
   }
   const target = await inside(folder, segments.join('/'));
   const current = target.exists ? await readFile(target.path) : undefined;
+  // The version is not given in the refusal: it comes from read_file, together with the text it belongs to.
   if (current !== undefined && request.version !== versionOf(current)) {
-    refuse(name, message(request.version === undefined ? 'files.version-missing' : 'files.changed', { version: versionOf(current) }));
+    refuse(name, message(request.version === undefined ? 'files.version-missing' : 'files.changed'), 'file-changed');
   }
   await mkdir(path.dirname(target.path), { recursive: true });
   const temporary = `${target.path}.tmp`;
@@ -188,6 +203,8 @@ export async function writeArticleFile(project: string, folders: Partial<Article
     folderCreated,
     ...(moved !== undefined && { moved }),
     isArticle: segments.length === 1 && segments[0] === textFile,
+    ...(current === undefined && request.version !== undefined && { versionIgnored: true }),
+    ...(alreadyMoved !== undefined && { alreadyMoved }),
   };
 }
 
@@ -197,11 +214,15 @@ async function firstExisting(folder: string, names: readonly string[]): Promise<
 }
 
 /** Moves a folder or file of the inbox into source/ of a new article. */
-async function moveFromInbox(project: string, folders: Partial<ArticleFolders> | undefined, item: string, folder: string): Promise<string> {
-  const inbox = folders?.inbox ?? DEFAULT_FOLDERS.inbox;
+/** A folder or file directly in the inbox, which must exist. */
+async function inboxItem(project: string, inbox: string, item: string): Promise<{ path: string; shown: string }> {
   if (pathSegments(item).length !== 1) refuse(item, message('files.inbox-item'));
-  const from = await inside(project, `${inbox}/${item}`);
-  if (!from.exists) refuse(`${inbox}/${item}`, message('files.missing'));
+  const found = await inside(project, `${inbox}/${item}`);
+  if (!found.exists) refuse(`${inbox}/${item}`, message('files.missing'));
+  return { path: found.path, shown: `${inbox}/${item}` };
+}
+
+async function moveFromInbox(from: { path: string; shown: string }, folder: string): Promise<string> {
   const source = path.join(folder, 'source');
   if ((await stat(from.path)).isDirectory()) {
     await rename(from.path, source);
@@ -209,5 +230,5 @@ async function moveFromInbox(project: string, folders: Partial<ArticleFolders> |
     await mkdir(source, { recursive: true });
     await rename(from.path, path.join(source, path.basename(from.path)));
   }
-  return `${inbox}/${item}`;
+  return from.shown;
 }

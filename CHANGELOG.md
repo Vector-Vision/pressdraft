@@ -32,10 +32,26 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   with a check after writing). Paths stay in the project: absolute paths, `..`, hidden and reserved names and links
   out of the project are refused; a file changed since it was read is not overwritten. Claude Code and Codex do not
   get these tools: they have files of their own.
+- **The header of an article** takes lists as lines under their name (`categories:`, then `- News`), indented or
+  not, quoted, with comments and empty lines, and text over several lines (`excerpt: >` or `|`). Every wrong line is
+  named with its number and the right form; an article without a header gets a short header to copy. The check
+  reports the problems of the header together with those of the body.
+- **`write_article` after the file is written** always answers with success: the version, the material moved, and
+  `check.ok: false` with all problems when the check finds some (also when the check itself fails). A version given for
+  a file that does not exist is not used, and the answer says so. A refusal for a file changed meanwhile has the code
+  `file-changed` and no longer shows the current version: the next step is to read the file again. The same call
+  again with `inbox` after the material has moved is accepted. Found in a trial in NEXI Studio with a small local
+  model.
+- **The plan warns when nobody has chosen the author** of new drafts and the account may make another user the author.
+  An author saved with `setup`, the signed-in account too, ends the warning.
+- In the package, the next steps of `list_articles` (with material in the inbox), `read_file` (source material) and
+  a check with problems lead to `guide` and `list_terms`; the description of `text` has a header template.
+  Refused file calls ask the model to correct what it can itself. `working` asks more firmly for the call before the
+  answer ends.
 - **`guide`** in the package: the workflow for a model without the skill, in topics, generated from the skill when the
   server is bundled, and the style guide and the rules of the site from the project.
 - Where the project is fixed (Claude Code, the package), the tools leave out the argument `project`: 9 681 instead of
-  11 480 characters of definitions; the package with its three tools has 11 891.
+  11 480 characters of definitions; the package with its three tools has 12 104.
 - The guides have sections for Claude Desktop and NEXI Studio; the list of what is tried in the ChatGPT app now has
   the installation from GitHub with the question for the author.
 

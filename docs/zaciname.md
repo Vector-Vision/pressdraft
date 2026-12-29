@@ -408,7 +408,12 @@ ukazuje nepodepsaný balíček.
 
 Vyzkoušeno: funkce importu a klient NEXI Studia 0.9.83 spuštěné proti balíčku mimo aplikaci, s binárkou aplikace
 v roli Node.js (nastavení se schválením, zápis, plán a nahrání; nahrávání přerušené mezi požadavkem a odpovědí).
-V okně aplikace zatím nevyzkoušeno.
+V okně aplikace se skutečným WordPressem a malým místním modelem: import, nastavení se schválením přes pomocný
+proces, profil, `list_articles` a `read_file` fungovaly. Zápis článku ne: model psal seznamy v hlavičce po řádcích
+(`categories:` a pod tím `- Novinky`), což pressdraft tehdy odmítal, a po odmítnutém zápisu volání opakoval
+způsoby, které se odmítly také. Od té doby se takové seznamy i text na více řádcích přijímají, každý chybný řádek se
+ohlásí s číslem a se správným tvarem, zapsaný soubor vždy odpoví svou verzí a všemi chybami naráz a odpovědi vedou
+model ke `guide` a `list_terms`. Vyzkoušeno přehráním stejných volání, s modelem zatím znovu ne.
 
 NEXI Studio spouští server pro každou odpověď agenta a po ní ho ukončí. pressdraft s tím počítá: schválení čeká
 v malém samostatném procesu a nahrávání přerušené uprostřed najde a dokončí další plán, nikdy ho neudělá dvakrát.
@@ -437,7 +442,11 @@ Dobré vědět o NEXI Studiu:
   a rovnítka, např. `-Password <heslo>`, nebo tu část souboru upravte sami.
 - Když nástroj hlásí, že složku pro články nejde použít, importujte balíček znovu se zaškrtnutým „nahradit novou
   verzí“ a složku vyberte tlačítkem **Vybrat…**; použije ji nová konverzace.
-- Volání smí trvat nejvýš 2 minuty; pressdraft po 100 sekundách odpoví „working“ a agent v téže odpovědi zavolá znovu.
+- Volání smí trvat nejvýš 2 minuty; pressdraft po 100 sekundách odpoví „working“ a agent má v téže odpovědi zavolat
+  znovu. Když odpověď skončí dřív (malý model to udělat může), další volání začne nastavení znovu od začátku; u pomalého
+  webu řekněte „Pokračuj“ ještě jednou.
+- Když autora nových konceptů nikdo nevybral a účet vybírat smí, plán na to upozorní. Řekněte, kdo je autor (třeba
+  i váš vlastní účet), a agent to uloží nástrojem `setup`.
 - Agent běží na místním modelu. Jeho článek i plán kontrolujte o to pečlivěji.
 
 ## Dál
