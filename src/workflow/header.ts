@@ -148,9 +148,9 @@ function parseList(value: string): string[] | undefined {
   return items.map((item) => parseScalar(trim(item))).filter((item) => item !== '');
 }
 
-/** A comment after a value: `#` after a space, outside quotes. */
+/** A comment after a plain value: `#` after a space. Quoted text and lists end at their quote or bracket instead. */
 function stripComment(value: string): string {
-  if (/^["']/.test(trim(value))) return value;
+  if (/^["'[]/.test(trim(value))) return value;
   return value.replace(/(?:^|\s+)#.*$/, '');
 }
 

@@ -24823,7 +24823,7 @@ function parseList(value) {
   return items.map((item) => parseScalar(trim(item))).filter((item) => item !== "");
 }
 function stripComment(value) {
-  if (/^["']/.test(trim(value))) return value;
+  if (/^["'[]/.test(trim(value))) return value;
   return value.replace(/(?:^|\s+)#.*$/, "");
 }
 function parseScalar(value) {

@@ -95,6 +95,12 @@ describe('the header of an article', () => {
     assert.ok(problems.some((line) => /Line 9: Heading level H1/.test(line)), problems.join('\n'));
   });
 
+  it('keeps a hash sign inside quotes in a list in brackets, and drops the comment after it', () => {
+    const { header, problems } = readHeader('---\ntags: [News, "Part # 2", \'x #y\'] # note\ncategories: # none yet\n---\n\nText\n');
+    assert.deepEqual(problems, []);
+    assert.deepEqual(Object.fromEntries(header), { tags: ['News', 'Part # 2', 'x #y'], categories: '' });
+  });
+
   it('without a header: the template and the problems of the body, without a line per missing field', async () => {
     const folder = await mkdtemp(path.join(root, 'article-'));
     await writeFile(path.join(folder, 'article.md'), '# Title\n\nText.\n');
