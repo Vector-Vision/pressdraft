@@ -583,7 +583,7 @@ describe('an upload interrupted when the app ends the server', () => {
     await writeFile(path.join(project, 'pressdraft.config.json'), JSON.stringify({ targets: { production: { url: SITE } } }));
     const { data } = await tools.run('check_connection', {}, { client: 'nexi-studio-agent' });
     assert.equal(data['status'], 'working');
-    assert.match(String(data['next_step']), /now, before you answer the user[\s\S]*starts the work again from the beginning/);
+    assert.match(String(data['next_step']), /^There is no result yet\. Call check_connection again with the same arguments now, before you answer the user[\s\S]*Do not tell the user that anything is planned, ready or uploaded[\s\S]*starts again from the beginning/);
   });
 });
 
@@ -757,5 +757,18 @@ describe('the calls of a small model in NEXI Studio, replayed', () => {
     assert.match(plan['summary'], /Nobody has chosen the author of new drafts[\s\S]*writer is a valid answer/);
     await use('setup', { target: 'main', author: 'writer' });
     assert.doesNotMatch((await use('plan_upload', { article }))['summary'], /Nobody has chosen/);
+  });
+
+  it('a tag the site does not have: the write says at once that the plan will refuse it', async () => {
+    await use('setup', { target: 'main', url: site.url });
+    const text = ['---', 'title: Wind', 'slug: wind', 'excerpt: About the wind.', 'categories: [Weather]', 'tags:', '- Stations', '- Gusts', '---', '', '## Main', '', 'Text.', ''].join('\n');
+    const written = await use('write_article', { article: 'wind', text });
+    assert.equal(written['check']['ok'], true);
+    assert.match(written['check']['warnings'].join('\n'), /no tag "Gusts"[\s\S]*plan_upload refuses it/);
+    assert.match(written['next_step'], /plan_upload refuses tags the site does not have/);
+    const refused = await use('plan_upload', { article: 'wind' }, true);
+    assert.equal(refused['code'], 'tag-missing');
+    assert.match(refused['error'], /no tags "Gusts"/);
+    assert.doesNotMatch(refused['error'] + refused['next_step'], /allow/);
   });
 });

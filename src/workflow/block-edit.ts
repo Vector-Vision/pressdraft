@@ -9,7 +9,7 @@ import { isAnimatedFile } from './article.js';
 import { comparable, splitBlocks, visiblePieces } from './blocks.js';
 import type { BlockDifferences, ContentPiece } from './blocks.js';
 import { WorkflowError } from './errors.js';
-import { assertPlanCode, planCode } from './plan.js';
+import { approvedCode, assertPlanCode, planCode } from './plan.js';
 import type { Target } from './plan.js';
 import { assertUnmodified, describeEdit, readPost, writePost } from './post.js';
 import type { Post, WordpressEdit, WrittenPost } from './post.js';
@@ -79,8 +79,10 @@ export async function applyBlockEdit(
   edit: BlockEdit,
   code: string,
 ): Promise<BlockEditResult> {
+  // A code of the wrong form is refused before the site is asked; a missing one after the plan, which says more.
+  const approved = code.trim() === '' ? '' : approvedCode(code);
   const { plan, work } = await prepareBlockEdit(target, folder, edit);
-  assertPlanCode(code, plan.code);
+  assertPlanCode(approved, plan.code);
   const { state, post, pieces, index } = work;
   await assertUnmodified(target.client, post);
   const { post: written, content } = await writePost(target.client, post.id, { content: work.content });

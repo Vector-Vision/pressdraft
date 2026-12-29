@@ -42,6 +42,22 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   `file-changed` and no longer shows the current version: the next step is to read the file again. The same call
   again with `inbox` after the material has moved is accepted. Found in a trial in NEXI Studio with a small local
   model.
+- **The plan code in the text the user sees:** the summary of a plan ends with the line `Plan code: …`. For apps that
+  end the server after every answer (they pass on to the next turn only the text of the answers), the next step asks
+  the agent to copy that line into its answer, with the sentence the user approves with.
+- **A plan code of the wrong form** (not 16 characters 0-9 and A-F; case and spaces do not count) is refused at once,
+  before the site is asked, with `plan-code-invalid`: a code must never be invented. A code that does not match no longer
+  shows the current one, which needs a new approval of the plan shown. Both for `upload_draft` and `edit_block`.
+- **Reads at the same time:** independent reads of a plan, of an upload and of the setup run together, at most 5 at a
+  time per site (pages of a list too); writes stay one after another. Measured on a slow test site: six reads one by one
+  took about 108 s, at the same time about 4 s. The order of the plan, its code and which error wins stay as before.
+- **`working` for apps that end the server** says that there is no result yet (no plan, nothing confirmed as written)
+  and no longer that the work goes on. There an upload starts no write in the last quarter of a call (`time-short`: call
+  again, the approval still holds), so that a write is not cut off and does not wait for the journal.
+- **Missing tags** are named all at once, without "or allow new tags", which no tool offers: use existing tags, leave
+  them out, or the user creates them in WordPress. After a write with tags the site does not have, the next step says
+  that the plan will refuse them.
+- **A first heading deeper than H2** is a warning with its line.
 - **The plan warns when nobody has chosen the author** of new drafts and the account may make another user the author.
   An author saved with `setup`, the signed-in account too, ends the warning.
 - In the package, the next steps of `list_articles` (with material in the inbox), `read_file` (source material) and

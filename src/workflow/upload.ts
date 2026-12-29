@@ -5,7 +5,7 @@ import { convertArticle } from './article.js';
 import { compareBlocks, findStoredBlocks } from './blocks.js';
 import type { BlockDifferences, StoredBlocks } from './blocks.js';
 import { WorkflowError } from './errors.js';
-import { assertPlanCode, preparePlan } from './plan.js';
+import { approvedCode, assertPlanCode, preparePlan } from './plan.js';
 import type { PlanOptions, PlanWork, Target } from './plan.js';
 import { assertUnmodified, writePost, sentFingerprint } from './post.js';
 import type { WrittenPost } from './post.js';
@@ -33,6 +33,8 @@ export async function uploadDraft(
   code: string,
   options: PlanOptions = {},
 ): Promise<UploadResult> {
+  // A code of the wrong form is refused before the site is asked; a missing one after the plan, which says more.
+  const approved = code.trim() === '' ? '' : approvedCode(code);
   const { plan, work } = await preparePlan(target, folder, options);
   if (plan.result === 'edited-in-wordpress') {
     const values = { id: plan.postId ?? 0, at: plan.wordpressEdit?.at ?? '' };
@@ -42,7 +44,8 @@ export async function uploadDraft(
     const values = { id: plan.postId ?? 0, status: plan.postStatus ?? '' };
     throw new WorkflowError('published', message('plan.published', values));
   }
-  assertPlanCode(code, plan.code);
+  assertPlanCode(approved, plan.code);
+  if (options.writeBy !== undefined && Date.now() > options.writeBy) throw new WorkflowError('time-short', message('plan.time-short'));
 
   const { state, post, data } = work;
   // What an interrupted upload made is recorded first, as if its answer had come.

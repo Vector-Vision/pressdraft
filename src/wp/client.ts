@@ -3,6 +3,7 @@ import type { Message, MessageKey } from '../messages/message.js';
 import type { Credentials } from './credentials.js';
 import { WpError } from './errors.js';
 import type { WpErrorDetails } from './errors.js';
+import { early, Limiter } from './parallel.js';
 
 /** How the site exposes its REST API: pretty permalinks, or the query parameter that always works. */
 export type RestPath = '/wp-json/' | '?rest_route=';
@@ -20,6 +21,8 @@ export interface WpClientOptions {
   timeoutMs?: number;
   /** Replaces the global `fetch`, for tests. */
   fetch?: typeof fetch;
+  /** How many reads (GET) may run at the same time; 5 by default. Writes are never sent together. */
+  readLimit?: number;
 }
 
 export interface RequestOptions {
@@ -49,6 +52,8 @@ interface RawResponse {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+/** Reads at the same time: a slow site answers several about as fast as one, and a small site is not flooded. */
+const DEFAULT_READ_LIMIT = 5;
 const PER_PAGE = 100; // the maximum WordPress allows
 const REST_PATHS: readonly RestPath[] = ['/wp-json/', '?rest_route='];
 /** Whether an address leads to this computer. */
@@ -64,6 +69,7 @@ export class WpClient {
   readonly #timeoutMs: number;
   readonly #fetch: typeof fetch;
   #restPath: Promise<RestPath> | undefined;
+  readonly #reads: Limiter;
 
   constructor(options: WpClientOptions) {
     this.url = siteUrl(options.url, options.credentials !== undefined);
@@ -71,10 +77,11 @@ export class WpClient {
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.#fetch = options.fetch ?? fetch;
     if (options.restPath) this.#restPath = Promise.resolve(options.restPath);
+    this.#reads = new Limiter(options.readLimit ?? DEFAULT_READ_LIMIT);
   }
 
   get<T>(route: string, query?: Query): Promise<WpResponse<T>> {
-    return this.request<T>('GET', route, query ? { query } : {});
+    return this.#reads.run(() => this.request<T>('GET', route, query ? { query } : {}));
   }
 
   post<T>(route: string, body: unknown, query?: Query): Promise<WpResponse<T>> {
@@ -85,19 +92,28 @@ export class WpClient {
     return this.request<T>('DELETE', route, query ? { query } : {});
   }
 
-  /** Reads all pages of a collection. */
+  /** Reads all pages of a collection; when the first page tells how many there are, the others at the same time. */
   async getAll<T>(route: string, query: Query = {}): Promise<T[]> {
-    const items: T[] = [];
-    for (let page = 1; ; page++) {
+    const readPage = async (page: number): Promise<WpResponse<T[]>> => {
       const response = await this.get<T[]>(route, { ...query, per_page: PER_PAGE, page });
       if (!Array.isArray(response.data)) {
         throw new WpError('response-invalid', message('wp.not-list', { request: `GET ${route}` }), { status: response.status });
       }
-      items.push(...response.data);
-      // A proxy may drop the header; then only a page that is not full is surely the last one.
-      const last = response.totalPages === undefined ? response.data.length < PER_PAGE : page >= response.totalPages;
-      if (last || response.data.length === 0) return items;
+      return response;
+    };
+    const first = await readPage(1);
+    const items: T[] = [...first.data];
+    if (first.totalPages !== undefined && first.data.length > 0) {
+      const rest = Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, index) => early(readPage(index + 2)));
+      for (const page of rest) items.push(...(await page).data);
+      return items;
     }
+    // A proxy may drop the header; then only a page that is not full is surely the last one.
+    for (let page = 2, last = first; last.data.length === PER_PAGE; page++) {
+      last = await readPage(page);
+      items.push(...last.data);
+    }
+    return items;
   }
 
   async request<T>(method: Method, route: string, options: RequestOptions = {}): Promise<WpResponse<T>> {

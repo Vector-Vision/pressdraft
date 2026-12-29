@@ -5,8 +5,10 @@ import { message } from '../messages/message.js';
 import type { Message } from '../messages/message.js';
 import type { WpClient } from '../wp/client.js';
 import { currentUser } from '../wp/connection.js';
+import type { CurrentUser } from '../wp/connection.js';
 import { WpError } from '../wp/errors.js';
 import { decodeEntities } from '../wp/html.js';
+import { early } from '../wp/parallel.js';
 import { listAuthors, listCategories, listTags } from '../wp/taxonomies.js';
 import type { Author, Term } from '../wp/taxonomies.js';
 import { convertArticle, readArticle } from './article.js';
@@ -47,6 +49,11 @@ export interface PlanOptions {
   overwrite?: boolean;
   /** Only drafts are possible; anything else is refused. */
   status?: 'draft';
+  /**
+   * Time (ms since 1970) after which an upload starts no write and is refused with `time-short`: for a client that ends
+   * the server with its answer, so that a write is not cut off in the middle. Not part of the plan.
+   */
+  writeBy?: number;
 }
 
 /**
@@ -149,16 +156,38 @@ export async function preparePlan(
     items.push({ action, subject, ...(detail && { detail }) });
   };
 
-  let post = state.postId === undefined ? undefined : await readPost(client, state.postId);
+  // Reads that do not depend on each other start together, at most a few at a time (the client limits them). They are
+  // awaited in the order of the plan, so the same error wins as when they ran one after another.
+  const postRead = state.postId === undefined ? undefined : early(readPost(client, state.postId));
+  const slugRead = state.postId === undefined && state.pendingPost === undefined ? early(assertSlugFree(client, article.slug)) : undefined;
+  const categoriesRead = early(listCategories(client));
+  const tagsRead = article.tags.length > 0 ? early(listTags(client)) : undefined;
+  const people = { me: early(currentUser(client)), authors: early(listAuthors(client)) };
+  const mediaReads = new Map<number, Promise<{ id: number; url: string } | undefined>>();
+  const readMedia = (id: number): Promise<{ id: number; url: string } | undefined> => {
+    let read = mediaReads.get(id);
+    if (!read) mediaReads.set(id, (read = early(findMedia(client, id))));
+    return read;
+  };
+  const storedImage = (image: ArticleImage): { id: number } | undefined =>
+    [state.media.get(image.path), ...state.media.values()].find((item) => item?.sha256 === image.sha256);
+  for (const image of [...article.images, ...(article.featuredImage.kind === 'file' ? [article.featuredImage.image] : [])]) {
+    const stored = storedImage(image);
+    if (stored) void readMedia(stored.id);
+  }
+  const featuredMedia = article.featuredImage.kind === 'media' ? article.featuredImage.id : article.featuredImage.kind === 'file' ? undefined : automaticImage(target, article);
+  if (featuredMedia !== undefined) void readMedia(featuredMedia);
+
+  let post = postRead === undefined ? undefined : await postRead;
   // An upload interrupted after WordPress made the post: that draft is taken over, never made again.
   const interrupted = post ? undefined : state.pendingPost;
   const adopted = interrupted !== undefined && (post = await findInterruptedPost(client, interrupted)) !== undefined;
   if (adopted && post && interrupted) add('use', message('item.post', { id: post.id, status: post.status }), message('detail.interrupted', { at: shortTime(interrupted.at) }));
   if (!post || !isPublished(post.status)) assertDraftStatus(article.status);
-  if (!post) await assertSlugFree(client, article.slug);
+  if (!post) await (slugRead ?? assertSlugFree(client, article.slug));
 
   // --- categories, tags, author ---
-  const categories = await listCategories(client);
+  const categories = await categoriesRead;
   const categoryIds = new Set<number>();
   for (const name of article.categories) {
     const term = findTerm(categories, name, 'category');
@@ -166,23 +195,26 @@ export async function preparePlan(
     categoryIds.add(term.id);
     add('use', message('item.category', { name: term.name }), message('detail.id', { id: term.id }));
   }
-  const tags = article.tags.length > 0 ? await listTags(client) : [];
+  const tags = tagsRead ? await tagsRead : [];
   const tagIds = new Set<number>();
   const newTags: string[] = [];
+  const missingTags: string[] = [];
   for (const name of article.tags) {
     const term = findTerm(tags, name, 'tag');
     if (term) {
       tagIds.add(term.id);
       add('use', message('item.tag', { name: term.name }), message('detail.id', { id: term.id }));
     } else if (!options.createTags) {
-      throw new WorkflowError('tag-missing', message('term.tag-missing', { name }));
+      if (!missingTags.some((tag) => sameName(tag, name))) missingTags.push(name);
     } else if (!newTags.some((tag) => sameName(tag, name))) {
       newTags.push(name);
       add('create', message('item.tag', { name }));
     }
   }
+  // All at once, so that one correction is enough.
+  if (missingTags.length > 0) throw new WorkflowError('tag-missing', message('term.tag-missing', { names: missingTags.map((tag) => `"${tag}"`).join(', ') }));
   // Always a line: who the author is matters, also when it is the signed-in account.
-  const author = await planAuthor(target, post);
+  const author = await planAuthor(target, post, people);
   add(author.action, message('item.author', { name: author.name }), author.detail);
   if (author.warning) warnings.push(author.warning);
 
@@ -191,8 +223,8 @@ export async function preparePlan(
   const takenMedia = new Map<string, TakenMedia>();
   const resolveImage = async (image: ArticleImage): Promise<MediaItem | undefined> => {
     const known = state.media.get(image.path);
-    const stored = [known, ...state.media.values()].find((item) => item?.sha256 === image.sha256);
-    const current = stored && (await findMedia(client, stored.id));
+    const stored = storedImage(image);
+    const current = stored && (await readMedia(stored.id));
     if (current) {
       add('unchanged', message('item.image', { file: image.path }), message('detail.id', { id: current.id }));
       return { ...current, animated: image.animated };
@@ -238,7 +270,7 @@ export async function preparePlan(
     add('use', message('item.featured'), detail);
   } else {
     const id = featured.kind === 'media' ? featured.id : automaticImage(target, article);
-    if (id !== undefined && (await findMedia(client, id))) {
+    if (id !== undefined && (await readMedia(id))) {
       featuredId = id;
       add('use', message('item.featured'), message('detail.id', { id }));
     } else if (id !== undefined) {
@@ -396,14 +428,25 @@ export function planCode(content: Readonly<Record<string, unknown>>): string {
   return createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 16).toUpperCase();
 }
 
-/** Compares the code a person approved with the current plan. */
+const PLAN_CODE = /^[0-9A-F]{16}$/;
+
+/**
+ * The code a person approved, checked for its form before anything is read from the site: a code plan_upload never
+ * gives is refused at once. Spaces around it and lower case do not count.
+ */
+export function approvedCode(given: string): string {
+  const code = given.trim().toUpperCase();
+  if (!code) throw new WorkflowError('plan-code-missing', message('plan.code-missing'));
+  if (!PLAN_CODE.test(code)) {
+    const shown = given.trim().length > 40 ? `${given.trim().slice(0, 40)}…` : given.trim();
+    throw new WorkflowError('plan-code-invalid', message('plan.code-invalid', { given: shown }));
+  }
+  return code;
+}
+
+/** Compares the code a person approved with the current plan. The current code is never told: it needs a new approval. */
 export function assertPlanCode(given: string, current: string): void {
-  if (!given) {
-    throw new WorkflowError('plan-code-missing', message('plan.code-missing'));
-  }
-  if (given !== current) {
-    throw new WorkflowError('plan-changed', message('plan.code-differs', { given, current }));
-  }
+  if (approvedCode(given) !== current) throw new WorkflowError('plan-changed', message('plan.code-differs'));
 }
 
 function findChanges(
@@ -476,11 +519,14 @@ interface PlannedAuthor {
  * Who the author of the post will be, and whether the upload changes it. Only another user than the signed-in one is
  * sent; without that, a new post is by the signed-in user and an existing one keeps its author.
  */
-async function planAuthor({ client, author: slug }: Target, post: Post | undefined): Promise<PlannedAuthor> {
-  const me = await currentUser(client);
+async function planAuthor(
+  { client, author: slug }: Target,
+  post: Post | undefined,
+  reads: { me: Promise<CurrentUser>; authors: Promise<Author[]> },
+): Promise<PlannedAuthor> {
+  const me = await reads.me;
   const myName = decodeEntities(me.name);
-  let authors: Author[] | undefined;
-  const all = async (): Promise<Author[]> => (authors ??= await listAuthors(client));
+  const all = (): Promise<Author[]> => reads.authors;
   const nameOf = async (id: number): Promise<string> =>
     id === me.id ? myName : ((await all()).find((user) => user.id === id)?.name ?? userNumber(id));
   const wanted = slug && slug !== me.slug ? (await all()).find((user) => user.slug === slug) : undefined;

@@ -104,10 +104,17 @@ describe('the tools', () => {
     assert.deepEqual([plan['result'], plan['test_site'], plan['target']], ['create', false, 'production']);
     assert.match(plan['summary'], /Plan code: [0-9A-F]{16}/);
     assert.match(plan['next_step'], /explicit approval \(the chief editor\)/);
-    for (const plan_code of ['', 'ABCD', '0'.repeat(16)]) {
-      const data = await refused('upload_draft', { article: 'stations', plan_code }, plan_code ? 'plan-changed' : 'plan-code-missing');
+    const codes = { '': 'plan-code-missing', ABCD: 'plan-code-invalid', plan_7h9gk: 'plan-code-invalid', [' ' + '0'.repeat(16)]: 'plan-changed' };
+    for (const [plan_code, code] of Object.entries(codes)) {
+      const data = await refused('upload_draft', { article: 'stations', plan_code }, code);
       assert.match(data['next_step'], /wait for a new approval/);
+      // The current code is never told: it needs an approval of the plan shown.
+      assert.doesNotMatch(JSON.stringify(data), new RegExp(plan['plan_code']));
     }
+    // A code of the wrong form is refused before the site is asked.
+    const before = wordpress.requests;
+    await refused('upload_draft', { article: 'stations', plan_code: 'plan_7h9gk' }, 'plan-code-invalid', /not made by pressdraft[\s\S]*must never be invented/);
+    assert.equal(wordpress.requests, before);
     await refused('upload_draft', { article: 'stations' }, 'arguments-invalid', /plan_code is missing/);
 
     const upload = await call('upload_draft', { article: 'stations', plan_code: plan['plan_code'] });
@@ -136,6 +143,9 @@ describe('the tools', () => {
     assert.match(block['summary'], /In WordPress now:\n<!-- wp:paragraph -->\n<p>First\.<\/p>/);
     assert.match(block['next_step'], /public at once/);
     await refused('edit_block', { ...edit, plan_code: '' }, 'plan-code-missing');
+    const asked = wordpress.requests;
+    await refused('edit_block', { ...edit, plan_code: 'block_1' }, 'plan-code-invalid');
+    assert.equal(wordpress.requests, asked);
     await refused('edit_block', { ...edit, markdown: 'Other.', plan_code: block['plan_code'] }, 'plan-changed');
     const done = await call('edit_block', { ...edit, plan_code: block['plan_code'] });
     assert.deepEqual([done['written'], done['status'], done['other_blocks_unchanged']], [true, 'publish', true]);
@@ -148,7 +158,7 @@ describe('the tools', () => {
     const plan = await call('plan_upload', { article: 'stations' });
     assert.match(plan['summary'], /Kód plánu/);
     assert.match(plan['next_step'], /Ukažte plán uživateli/);
-    assert.match((await refused('upload_draft', { article: 'stations', plan_code: 'X' }, 'plan-changed'))['next_step'], /Nic se nezapsalo/);
+    assert.match((await refused('upload_draft', { article: 'stations', plan_code: '0000000000000000' }, 'plan-changed'))['next_step'], /Nic se nezapsalo/);
   });
 
   it('reach only articles in the project', async () => {
@@ -932,7 +942,7 @@ describe('a slow site', () => {
     await writeArticle('Text.');
     const plan = await call('plan_upload', { article: 'stations' });
     tools = runner({ callBudgetMs: 150 });
-    wordpress.delayMs = 120; // an upload needs several requests: far more than one budget
+    wordpress.delayMs = 400; // an upload needs several rounds of requests: far more than one budget
     const args = { article: 'stations', plan_code: plan['plan_code'] };
     const first = await call('upload_draft', args);
     assert.equal(first['status'], 'working');
@@ -961,5 +971,59 @@ describe('a slow site', () => {
     for (let i = 0; i < 40 && result['status'] === 'working'; i++) result = await call('setup', { target: 'production', url: SITE });
     assert.equal(result['status'], 'done');
     await readFile(path.join(project, PROFILE_FILE));
+  });
+});
+
+describe('an app that ends the server after every answer, on a slow site', () => {
+  // NEXI Studio: a new server for every answer, and the next turn sees only the text of the answers, not the results.
+  // Times at a hundredth: a read takes 15 s, a call may take 100 s.
+  const fresh = (): ToolRunner => runner({ perAnswer: true, callBudgetMs: 1000 });
+
+  it('plans and uploads, each in one call, with the code passed on only in the text of the answer', async () => {
+    await setUp();
+    await writeArticle('## Main\n\nText.');
+    wordpress.delayMs = 150;
+
+    tools = fresh();
+    let started = Date.now();
+    const plan = await call('plan_upload', { article: 'stations' }, 'nexi-studio-agent');
+    assert.equal(plan['result'], 'create', JSON.stringify(plan).slice(0, 300));
+    assert.ok(Date.now() - started < 1000);
+    assert.ok(wordpress.mostWaiting.reads > 1);
+    const lastLine = String(plan['summary']).split('\n').at(-1) ?? '';
+    assert.match(lastLine, /^Plan code: [0-9A-F]{16}$/);
+    assert.match(plan['next_step'], new RegExp(`only the text of your answer[\\s\\S]*Copy the last line of the summary \\(Plan code: ${plan['plan_code']}\\)[\\s\\S]*To approve, write: I approve plan ${plan['plan_code']}`));
+
+    // What the next turn has: the answer of the model, as the next step asks for it, and the approval of the user.
+    const answer = `Here is the plan.\n${String(plan['summary'])}\nTo approve, write: I approve plan ${String(plan['plan_code'])}`;
+    const approval = `I approve plan ${/Plan code: ([0-9A-F]{16})/.exec(answer)?.[1] ?? ''}`;
+    const code = /I approve plan ([0-9A-F]{16})/.exec(approval)?.[1] ?? '';
+
+    tools = fresh();
+    started = Date.now();
+    const upload = await call('upload_draft', { article: 'stations', plan_code: code }, 'nexi-studio-agent');
+    assert.equal(upload['result'], 'created', JSON.stringify(upload).slice(0, 300));
+    assert.ok(Date.now() - started < 1000);
+    assert.equal(wordpress.posts.size, 1);
+    assert.equal(wordpress.mostWaiting.writes, 1);
+  });
+
+  it('says plainly that there is no result yet, and nothing goes on after the answer', async () => {
+    await setUp();
+    await writeArticle('Text.');
+    wordpress.delayMs = 400;
+    tools = runner({ perAnswer: true, callBudgetMs: 100 });
+    const { data } = await tools.run('plan_upload', { article: 'stations' }, { client: 'nexi-studio-agent' });
+    assert.equal(data['status'], 'working');
+    assert.match(String(data['summary']), /has no result yet after \d+ s[\s\S]*no plan was made, nothing is confirmed as written/);
+    assert.doesNotMatch(`${String(data['summary'])} ${String(data['next_step'])}`, /work goes on\.|still working/);
+  });
+
+  it('a client that keeps the server is not asked to copy the code', async () => {
+    await setUp();
+    await writeArticle('Text.');
+    const plan = await call('plan_upload', { article: 'stations' }, 'claude-code');
+    assert.doesNotMatch(plan['next_step'], /Copy the last line/);
+    assert.match(String(plan['summary']).split('\n').at(-1) ?? '', /^Plan code: /);
   });
 });

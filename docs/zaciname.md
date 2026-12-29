@@ -246,7 +246,8 @@ nahrát: obrázek images/01-konzole.png (nový)
 nahrát: obrázek images/02-stanice.jpg (nový)
 vytvořit: příspěvek (koncept, slug jak-cist-meteostanici)
 Upozornění: Kontrola nečte obrázky (počet: 2). Než plán schválíte, každý si prohlédněte.
-Zapíše se jen koncept. Schvaluje: Jana. Kód plánu: B9C875FD37E1EB3F
+Zapíše se jen koncept. Schvaluje: Jana.
+Kód plánu: B9C875FD37E1EB3F
 ```
 
 Schvalujete dvakrát, a obojí je záměr:
@@ -281,7 +282,7 @@ Příspěvek zveřejněte ve WordPressu. pressdraft nikdy nezveřejňuje.
 | Nastavení říká, že heslo přišlo, ale web neodpověděl včas | Neschvalujte znovu. Řekněte „Pokračuj“: nastavení pokračuje se stejným heslem. Pomalý web může potřebovat několik takových kroků. |
 | Nastavení říká, že ve WordPressu mohlo zůstat nepoužité heslo „pressdraft“ | Dřívější schválení neskončilo uloženým heslem. Ve WordPressu v části Uživatelé → Profil → Hesla aplikací zrušte to heslo „pressdraft“, které se nepoužívá (uložené má nedávné „Naposledy použito“). |
 | Codex: nástroj říká, že nezná složku projektu | Začněte konverzaci ve složce svého webu. Codex pak tu složku nástroji předá; jinak se na ni nástroj zeptá. |
-| Odpověď je „working“ | Web odpovídá pomalu, práce pokračuje. Řekněte „Pokračuj“; nic se nezapíše dvakrát. |
+| Odpověď je „working“ | Web odpovídá pomalu. V Claude Code a Codexu práce pokračuje: řekněte „Pokračuj“. V NEXI Studiu výsledek zatím není: agent má v téže odpovědi zavolat znovu; když odpověď místo toho ukončí, řekněte „Pokračuj“. Nic se nezapíše dvakrát. |
 | Nastavení čeká na schválení, ale prohlížeč se neotevřel | Řekněte si Claudovi o odkaz na schválení a otevřete ho sami (v anonymním okně, jste-li přihlášení jako někdo jiný). |
 | Nastavení hlásí, že web hesla aplikací nenabízí | Vypnul je bezpečnostní plugin, nebo web nemá https. Požádejte správce webu, aby je povolil. |
 | Nastavení odmítlo administrátora | Přihlaste se jako účet pro nástroj, třeba v anonymním okně, a spusťte nastavení znovu. |
@@ -413,7 +414,15 @@ proces, profil, `list_articles` a `read_file` fungovaly. Zápis článku ne: mod
 (`categories:` a pod tím `- Novinky`), což pressdraft tehdy odmítal, a po odmítnutém zápisu volání opakoval
 způsoby, které se odmítly také. Od té doby se takové seznamy i text na více řádcích přijímají, každý chybný řádek se
 ohlásí s číslem a se správným tvarem, zapsaný soubor vždy odpoví svou verzí a všemi chybami naráz a odpovědi vedou
-model ke `guide` a `list_terms`. Vyzkoušeno přehráním stejných volání, s modelem zatím znovu ne.
+model ke `guide` a `list_terms`. Vyzkoušeno přehráním stejných volání.
+
+Druhá zkouška v okně, s jiným malým místním modelem, napsala článek napoprvé a nahrání naplánovala, ale nenahrálo se
+nic: model schválil vymyšlený kód plánu, protože NEXI Studio předává do dalšího kola jen text odpovědí a kód plánu
+v tom textu nebyl; a na pomalém webu nahrávání odpovídalo „working“ a nikdy neskončilo, protože každé volání začalo
+znovu od začátku. Od té doby je kód plánu posledním řádkem plánu a agent ho má zkopírovat do odpovědi; kód
+nesprávného tvaru se odmítne hned a nesprávný kód nikdy neprozradí ten správný; nezávislá čtení běží současně;
+„working“ jasně říká, že výsledek zatím není; a chybějící štítky se ohlásí všechny naráz. Vyzkoušeno testy na pomalém
+falešném webu, v okně zatím znovu ne.
 
 NEXI Studio spouští server pro každou odpověď agenta a po ní ho ukončí. pressdraft s tím počítá: schválení čeká
 v malém samostatném procesu a nahrávání přerušené uprostřed najde a dokončí další plán, nikdy ho neudělá dvakrát.
@@ -428,7 +437,9 @@ v malém samostatném procesu a nahrávání přerušené uprostřed najde a dok
    prohlížeč neotevřel, otevřete ho sami. Schvalte ho ve WordPressu a v nové zprávě řekněte „Pokračuj“. Pokud účet smí
    za autora určit jiného uživatele, agent se vás zeptá, kdo to je.
 5. **První článek:** jako v Claude Desktop, krok 4. Agent zavolá `guide` a pracuje přes `read_file`
-   a `write_article`. Platí plán, který schválíte v konverzaci.
+   a `write_article`. Platí plán, který schválíte v konverzaci. Plán končí řádkem `Kód plánu: …`; schvalte ho větou,
+   kterou agent nabídne, např. „Schvaluji plán B9C875FD37E1EB3F“. Když agent žádný kód neukázal, neschvalujte:
+   požádejte o plán znovu.
 6. **Aktualizace:** **Importovat .mcpb…** s novým souborem a „nahradit novou verzí“. **Odinstalace:** nejdřív
    „Zapomeň uložené heslo mého webu“, pak **Odebrat** u serveru (smaže i rozbalený balíček). Heslo zrušte i ve
    WordPressu. Složka pro články zůstane.
@@ -443,8 +454,9 @@ Dobré vědět o NEXI Studiu:
 - Když nástroj hlásí, že složku pro články nejde použít, importujte balíček znovu se zaškrtnutým „nahradit novou
   verzí“ a složku vyberte tlačítkem **Vybrat…**; použije ji nová konverzace.
 - Volání smí trvat nejvýš 2 minuty; pressdraft po 100 sekundách odpoví „working“ a agent má v téže odpovědi zavolat
-  znovu. Když odpověď skončí dřív (malý model to udělat může), další volání začne nastavení znovu od začátku; u pomalého
-  webu řekněte „Pokračuj“ ještě jednou.
+  znovu. „working“ znamená, že výsledek zatím není: žádný plán, nic nenahráno. Když odpověď skončí dřív (malý model to
+  udělat může), další volání začne znovu od začátku; u pomalého webu řekněte „Pokračuj“ ještě jednou. pressdraft čte
+  web po několika požadavcích naráz a nahrávání v poslední čtvrtině volání nezačne žádný zápis, aby se nepřerušil.
 - Když autora nových konceptů nikdo nevybral a účet vybírat smí, plán na to upozorní. Řekněte, kdo je autor (třeba
   i váš vlastní účet), a agent to uloží nástrojem `setup`.
 - Agent běží na místním modelu. Jeho článek i plán kontrolujte o to pečlivěji.

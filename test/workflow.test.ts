@@ -305,7 +305,7 @@ describe('drafts only', () => {
     for (const status of ['publish', 'future', 'private', 'pending']) {
       const options = { status } as unknown as PlanOptions;
       await refused(() => planUpload(target, folder, options), 'status-not-draft');
-      await refused(() => uploadDraft(target, folder, 'x', options), 'status-not-draft');
+      await refused(() => uploadDraft(target, folder, '0'.repeat(16), options), 'status-not-draft');
     }
     await writeArticle({ status: 'publish' });
     await refused(() => planUpload(target, folder), 'status-not-draft');
@@ -761,7 +761,7 @@ describe('a draft taken over from an interrupted upload', () => {
       assert.equal(plan.takenOver, true);
       assert.ok(plan.wordpressEdit?.at);
       if (field === 'content') assert.ok(plan.differences.items.length > 0);
-      await refused(() => uploadDraft(target, folder, plan.code || 'X'), 'edited-in-wordpress');
+      await refused(() => uploadDraft(target, folder, plan.code || '0000000000000000'), 'edited-in-wordpress');
       assert.deepEqual(Object.fromEntries(Object.keys(edited).map((key) => [key, wordpress.post[key as keyof FakePost]])), edited);
     });
   }
@@ -826,5 +826,83 @@ describe('an image taken over from an interrupted upload', () => {
     await uploadDraft(target, folder, plan.code);
     assert.equal(wordpress.media.get(id)?.alt_text, 'Map of the stations, from the library');
     assert.equal(wordpress.media.get(id)?.caption, 'Fig. 1'); // the empty one is filled in
+  });
+});
+
+describe('a slow site', () => {
+  it('reads what does not depend on each other at the same time, a few at most, and writes one after another', async () => {
+    wordpress.delayMs = 30;
+    await write('images/b.png', 'map 2');
+    await writeArticle({}, `${BODY}\n![B](images/b.png)\n`);
+    const first = await publish();
+    assert.equal(first.result, 'created');
+    assert.ok(wordpress.mostWaiting.reads > 1, `reads at most ${wordpress.mostWaiting.reads} at a time`);
+    assert.ok(wordpress.mostWaiting.reads <= 5);
+    assert.equal(wordpress.mostWaiting.writes, 1);
+    // The same plan code as without waiting: the order of the items does not depend on the order of the answers.
+    wordpress.delayMs = 0;
+    const fast = await planUpload(target, folder);
+    wordpress.delayMs = 30;
+    assert.equal((await planUpload(target, folder)).code, fast.code);
+  });
+
+  it('a failed read: the error of the first one in the order of the plan, and no unhandled rejection', async () => {
+    const unhandled: unknown[] = [];
+    const note = (reason: unknown): void => void unhandled.push(reason);
+    process.on('unhandledRejection', note);
+    try {
+      wordpress.delayMs = 5;
+      wordpress.failRead = (route) => route === '/wp/v2/categories' || route === '/wp/v2/users';
+      await assert.rejects(planUpload(target, folder), /GET \/wp\/v2\/categories/);
+      wordpress.failRead = (route) => route === '/wp/v2/users';
+      await assert.rejects(planUpload(target, folder), /GET \/wp\/v2\/users/);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    } finally {
+      process.off('unhandledRejection', note);
+    }
+    assert.deepEqual(unhandled, []);
+  });
+
+  it('starts no write when the time for it has passed, and the plan still holds', async () => {
+    const { code } = await planUpload(target, folder);
+    await refused(() => uploadDraft(target, folder, code, { writeBy: Date.now() - 1 }), 'time-short', /Nothing was written/);
+    assert.equal((await uploadDraft(target, folder, code, { writeBy: Date.now() + 60_000 })).result, 'created');
+  });
+});
+
+describe('the plan code', () => {
+  it('of the wrong form is refused before the site is asked; a wrong one does not tell the right one', async () => {
+    const { code } = await planUpload(target, folder);
+    const before = wordpress.requests;
+    for (const given of ['plan_7h9gk', 'C0CCF331B315894', `${code}0`]) {
+      await refused(() => uploadDraft(target, folder, given), 'plan-code-invalid', /not made by pressdraft[\s\S]*never be invented/);
+    }
+    assert.equal(wordpress.requests, before);
+    await assert.rejects(uploadDraft(target, folder, '0'.repeat(16)), (error: Error & { code?: string }) => {
+      assert.equal(error.code, 'plan-changed');
+      assert.doesNotMatch(error.message, new RegExp(code));
+      assert.match(error.message, /Perhaps the article or WordPress has changed/);
+      return true;
+    });
+    // Case and spaces around it do not count.
+    assert.equal((await uploadDraft(target, folder, ` ${code.toLowerCase()} `)).result, 'created');
+  });
+});
+
+describe('tags the site does not have', () => {
+  it('are all named in one error, without an option no tool offers', async () => {
+    await writeArticle({ tags: '[Stations, Wind, "Rain gauge", wind]' });
+    await refused(() => planUpload(target, folder), 'tag-missing', /^The site has no tags "Wind", "Rain gauge"\. Use existing tags/);
+    await assert.rejects(planUpload(target, folder), (error: Error) => !/allow/.test(error.message));
+  });
+});
+
+describe('the first heading', () => {
+  it('deeper than H2 is a warning with its line', async () => {
+    await writeArticle({}, '### Too deep\n\nText.\n\n```text\n## not a heading\n```\n');
+    const { warnings } = await checkArticle(folder);
+    assert.ok(warnings.map(String).some((line) => /^Line 9: the first heading is H3\. .*H2 \(##\)/.test(line)), warnings.join('\n'));
+    await writeArticle({}, '```text\n### in code\n```\n\n## Fine\n');
+    assert.ok(!(await checkArticle(folder)).warnings.map(String).some((line) => /first heading/.test(line)));
   });
 });

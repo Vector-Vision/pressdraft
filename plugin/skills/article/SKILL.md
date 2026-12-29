@@ -66,13 +66,14 @@ An article is given by the name of its folder, as `list_articles` names it. Ever
 If the tools are missing, the plugin is not enabled or its server did not start (it needs Node.js 22 or newer): tell
 the user. Do not replace the tools with scripts or direct requests to WordPress.
 
-- **`working`**: the site is slow and the work goes on. Call the same tool with the same arguments again; it waits and
-  gives the result. Never call it with other arguments to hurry it, and start nothing else in between. **`busy`**:
+- **`working`**: the site is slow and there is no result yet. Call the same tool with the same arguments again; it waits and
+  gives the result. Where the app ends the server with each answer, call it again before you answer the user. Never call it with other arguments to hurry it, and start nothing else in between. **`busy`**:
   another call is still running; get its result first.
 - **`project`**: the tools find the folder of the project themselves. When a result asks for it, call again with
   `project` set to the absolute path of the folder the conversation works in.
 - **The author is the user's choice.** When `setup` returns `authors`, ask who the author of new drafts is and call
   `setup` again with `author` (see [setup](references/setup.md)). Every plan names the author; show that line.
+- **A plan code comes only from a plan.** Show it with the plan; never write one yourself.
 - **A refusal is an answer.** When a tool refuses something or a plan code no longer matches: stop, explain, ask. Do
   not work around it with other tools, scripts or requests to WordPress.
 - **An image nobody has looked at is not anonymized.** If you could not look at an image, say so.

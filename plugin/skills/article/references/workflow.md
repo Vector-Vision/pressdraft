@@ -78,8 +78,8 @@ to be verified. The user reads the article and looks at the images.
 2. `plan_upload`. Show the user the whole summary: the site, what is created or changed, images, categories, tags,
    warnings, and always the author line: who the author will be, also when it is the signed-in account (then the plan
    says that no other author is set), and for an existing draft whether the upload keeps or changes its author. Ask for approval of this plan. If the profile names an `approver`, ask for that person's approval.
-3. After explicit approval, `upload_draft` with the same `plan_code`. If the code no longer matches, the article or the
-   post has changed: new plan, new approval.
+3. After explicit approval, `upload_draft` with the same `plan_code`, copied from the plan; never write a code
+   yourself. If the code no longer matches, the article or the post may have changed: new plan, new approval.
 4. Report `status`, `id` and `link` as returned. If `summary` says that WordPress stored some blocks differently, tell
    the user which ones. Give them the link to look at the draft.
 5. Note the target, status, date, ID and link in the checklist.

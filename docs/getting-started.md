@@ -252,7 +252,8 @@ upload: image images/01-console.png (new)
 upload: image images/02-station.jpg (new)
 create: post (draft, slug reading-the-weather-station)
 Warning: The scan does not read images (2). Look at each of them before you approve the plan.
-Writes a draft only. Approval: Jane. Plan code: B9C875FD37E1EB3F
+Writes a draft only. Approval: Jane.
+Plan code: B9C875FD37E1EB3F
 ```
 
 You approve twice, and both are on purpose:
@@ -287,7 +288,7 @@ Publish the post in WordPress. pressdraft never publishes.
 | The setup says that the password was received but the site did not answer in time | Do not approve again. Say "Go on": the setup goes on with the same password. A slow site may need a few such steps. |
 | The setup says that an unused password "pressdraft" may be left in WordPress | An earlier approval did not end in a stored password. In WordPress, under Users → Profile → Application passwords, revoke the "pressdraft" password that is not used (the stored one shows a recent "Last used"). |
 | Codex: a tool says that it does not know the folder of the project | Start the conversation in the folder of your site. Codex then gives that folder to the tool; otherwise the tool asks for it. |
-| The answer is "working" | The site answers slowly; the work goes on. Say "Go on"; nothing is written twice. |
+| The answer is "working" | The site answers slowly. In Claude Code and Codex the work goes on: say "Go on". In NEXI Studio there is no result yet: the agent should call again in the same answer; if it ends the answer instead, say "Go on". Nothing is written twice. |
 | The setup waits for an approval, but no browser opened | Ask Claude for the approval link and open it yourself (in a private window if you are signed in as somebody else). |
 | The setup says that the site does not offer application passwords | A security plugin switched them off, or the site has no https. Ask the administrator of the site to allow them. |
 | The setup refused an administrator | Sign in as the account for the tool, e.g. in a private window, and run the setup again. |
@@ -421,7 +422,16 @@ the article did not: the model wrote the lists of the header as lines (`categori
 pressdraft refused at the time, and after a refused write it repeated the call in ways that were refused too. Since
 then such lists and text over several lines are accepted, every wrong line is named with its number and the right
 form, a written file always answers with its version and all the problems at once, and the answers lead the model to
-`guide` and `list_terms`. This has been tried with a replay of the same calls, not yet again with the model.
+`guide` and `list_terms`. This has been tried with a replay of the same calls.
+
+A second trial in the window, with another small local model, wrote the article at the first try and planned the
+upload, but nothing was uploaded: the model approved an invented plan code, because NEXI Studio passes on to the next
+turn only the text of the answers, and the plan code was not in that text; and on a slow site the upload answered
+"working" and never ended, because every call started again from the beginning. Since then the plan code is the last
+line of the plan and the agent is asked to copy it into its answer; a code of the wrong form is refused at once and a
+wrong one never reveals the right one; independent reads run at the same time; "working" says plainly that there is
+no result yet; and missing tags are named all at once. Tried with tests on a slow fake site, not yet again in the
+window.
 
 NEXI Studio starts the server for each answer of the agent and ends it after the answer. pressdraft is made for that:
 the approval waits in a small process of its own, and an upload cut off in the middle is found and finished by the next
@@ -439,7 +449,9 @@ plan, never made twice.
    opened, open it yourself. Approve it in WordPress, then say "Go on" in a new message. If the account may make another user the
    author, the agent asks you who it is.
 5. **The first article:** as in Claude Desktop, step 4. The agent calls `guide` and works through `read_file` and
-   `write_article`. The plan you approve in the conversation is the approval that counts.
+   `write_article`. The plan you approve in the conversation is the approval that counts. The plan ends with
+   `Plan code: …`; approve with the sentence the agent gives, e.g. "I approve plan B9C875FD37E1EB3F". If the agent did
+   not show a code, do not approve: ask for the plan again.
 6. **Update:** **Importovat .mcpb…** with the new file and "nahradit novou verzí". **Uninstall:** "Forget the stored
    password of my site" first, then **Odebrat** at the server (it deletes the unpacked package too). Revoke the
    password in WordPress. The folder for articles stays.
@@ -454,8 +466,10 @@ Good to know about NEXI Studio:
 - If a tool says that the folder for articles cannot be used, import the package again with "nahradit novou verzí"
   and choose the folder with **Vybrat…**; a new conversation then uses it.
 - A call may take at most 2 minutes; pressdraft answers "working" after 100 seconds and the agent should call again in
-  the same answer. If the answer ends first (a small model may do that), the next call starts the setup again from the
-  beginning; on a slow site say "Go on" once more.
+  the same answer. "working" means that there is no result yet: no plan, nothing uploaded. If the answer ends first
+  (a small model may do that), the next call starts again from the beginning; on a slow site say "Go on" once more.
+  pressdraft reads the site several requests at a time, and an upload starts no write in the last quarter of a call,
+  so that no write is cut off.
 - If nobody has chosen the author of new drafts and the account may choose one, the plan warns about it. Say who the
   author is (also your own account) and the agent saves it with `setup`.
 - The agent runs on a local model. Check its article and its plan the more carefully.

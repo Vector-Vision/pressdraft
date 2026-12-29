@@ -89,10 +89,18 @@ export class FakeWordPress {
   /** Requests made, including those that got no answer. */
   requests = 0;
 
+  /** Requests of a slow site waiting for their answer now, and the most there ever were: reads, and writes. */
+  waiting = { reads: 0, writes: 0 };
+  mostWaiting = { reads: 0, writes: 0 };
+
+  /** Reads (GET) that fail with an error of the server, before anything is answered. */
+  failRead: ((route: string) => boolean) | undefined;
+
   readonly fetch = ((input: unknown, init: RequestInit) => {
     this.requests += 1;
     const url = new URL(String(input));
     const route = url.searchParams.get('rest_route') ?? '';
+    if ((init.method ?? 'GET') === 'GET' && this.failRead?.(route) === true) return error(500, 'read_failed');
     if (this.failAfter?.(init.method ?? 'GET', route) === true) {
       this.answer(url, init);
       return error(500, 'hook_failed');
@@ -110,9 +118,16 @@ export class FakeWordPress {
       });
     }
     if (this.delayMs > 0) {
+      const kind = (init.method ?? 'GET') === 'GET' ? 'reads' : 'writes';
+      this.waiting[kind] += 1;
+      this.mostWaiting[kind] = Math.max(this.mostWaiting[kind], this.waiting[kind]);
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => resolve(this.answer(url, init)), this.delayMs);
+        const timer = setTimeout(() => {
+          this.waiting[kind] -= 1;
+          resolve(this.answer(url, init));
+        }, this.delayMs);
         init.signal?.addEventListener('abort', () => {
+          this.waiting[kind] -= 1;
           clearTimeout(timer);
           reject(init.signal?.reason as Error);
         });

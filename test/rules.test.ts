@@ -221,9 +221,9 @@ describe('the rules in the workflow', () => {
     const careful: Target = { ...target(wordpress), convert: { blocks: {} }, approver: 'the editor-in-chief' };
     const plan = await planUpload(careful, folder);
     assert.match(texts(plan.warnings).join('\n'), /^Line 10: :::tabs becomes[^\n]*\n[^\n]*private data[^\n]*\n[^\n]*images \(1\)/);
-    assert.match(describePlan(plan), /Result: create\n[\s\S]*create: post \(draft, slug title\)[\s\S]*Approval: the editor-in-chief\. Plan code: [0-9A-F]{16}$/);
+    assert.match(describePlan(plan), /Result: create\n[\s\S]*create: post \(draft, slug title\)[\s\S]*Approval: the editor-in-chief\.\nPlan code: [0-9A-F]{16}$/);
     const czech = describePlan({ ...plan, approver: undefined }, 'cs');
-    assert.match(czech, /Výsledek: vytvořit\n[\s\S]*nahrát: obrázek a\.png \(nový\)[\s\S]*Schvaluje: uživatel\. Kód plánu/);
+    assert.match(czech, /Výsledek: vytvořit\n[\s\S]*nahrát: obrázek a\.png \(nový\)[\s\S]*Schvaluje: uživatel\.\nKód plánu/);
 
     await uploadDraft(careful, folder, plan.code);
     wordpress.editByHand({ content: wordpress.post.content.replace('<h3', '<h3 id="x"') });

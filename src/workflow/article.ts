@@ -105,6 +105,8 @@ export async function checkArticle(folder: string, options: CheckOptions = {}): 
   }
   const longTitle = checkTitle(text('title'), rules.titleMaxLength);
   if (longTitle) warnings.push(longTitle);
+  const first = firstHeading(body);
+  if (first && first.level > 2) warnings.push(message('article.first-heading', { line: first.line + bodyOffset, level: first.level }));
   if (known) {
     const has = (terms: KnownTerms['tags'], name: string): boolean =>
       terms.some((term) => term.slug === name || term.name.toLowerCase() === name.toLowerCase());
@@ -191,6 +193,22 @@ export async function checkArticle(folder: string, options: CheckOptions = {}): 
 }
 
 /** Like `checkArticle`, but refuses an article with problems. */
+/** The first heading of the body outside code blocks, with its line (counted from 1). */
+function firstHeading(body: string): { level: number; line: number } | undefined {
+  let fence: string | undefined;
+  for (const [index, line] of body.split('\n').entries()) {
+    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker && (fence === undefined || marker.startsWith(fence))) {
+      fence = fence === undefined ? marker : undefined;
+      continue;
+    }
+    if (fence !== undefined) continue;
+    const heading = /^\s{0,3}(#{1,6})\s/.exec(line);
+    if (heading) return { level: heading[1]?.length ?? 0, line: index + 1 };
+  }
+  return undefined;
+}
+
 export async function readArticle(
   folder: string,
   options: CheckOptions = {},

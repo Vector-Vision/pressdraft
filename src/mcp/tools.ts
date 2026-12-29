@@ -153,6 +153,8 @@ const CALL_BUDGET_MS = 45_000;
  * goes on after an answer would die with the server, so a call uses as much of that as it safely can.
  */
 const PER_ANSWER_BUDGET_MS = 100_000;
+/** For such a client an upload starts no write in the last quarter of the budget of a call (25 of 100 s). */
+const WRITE_MARGIN_SHARE = 0.25;
 /** The approval inside setup stops waiting this long before the end of the call. */
 const APPROVAL_MARGIN_MS = 5_000;
 /** Tools whose work may outlast a call: they read or write the site. */
@@ -388,7 +390,7 @@ export const INSTRUCTIONS = `Tools for writing articles as WordPress drafts. The
 - After a write, report status, id and link exactly as returned. Never call a draft published.
 - The result edited-in-wordpress is not an error. Somebody, e.g. the proofreader, edited the draft in WordPress and that version counts. Upload nothing and overwrite nothing. Take the differences into the article only when the user asks for it. There is no way to force an upload.
 - A published post is changed only block by block, with edit_block: first without plan_code, then, after approval of exactly that change, with it.
-- When a plan code does not match, something has changed: make a new plan and ask again.
+- When a plan code does not match, something has changed: make a new plan and ask again. Never write a plan code yourself.
 - The author of new drafts is the user's choice. When setup returns authors, ask the user and never choose for them. Show the author line of every plan.
 - Do not invent facts, IDs or URLs. Use what is in the source material or verified; say what you could not verify. Categories must exist; new tags are created by the user.
 - Images that go out are copies made with redact_image, never the originals. Look at every copy whole afterwards, and ask the user to look at it too.
@@ -481,7 +483,8 @@ export class ToolRunner {
     }
     const { language, notes } = job.progress;
     const seconds = Math.round((Date.now() - job.started) / 1000);
-    const summary = [message('mcp.working', { tool: job.tool, seconds }), ...notes].map((line) => localize(line, language)).join('\n');
+    // Where the server ends with the answer, nothing goes on after it: say only that there is no result yet.
+    const summary = [message(perAnswer ? 'mcp.working-answer' : 'mcp.working', { tool: job.tool, seconds }), ...notes].map((line) => localize(line, language)).join('\n');
     const next = message(perAnswer ? 'next.working-answer' : 'next.working', { tool: job.tool });
     return { ok: true, data: { status: 'working', tool: job.tool, seconds, summary, next_step: localize(next, language) } };
   }
@@ -1159,13 +1162,15 @@ class Run {
       ...(plan.postId !== undefined && { post: { id: plan.postId, status: plan.postStatus } }),
       ...(plan.code && { plan_code: plan.code }),
       summary: describePlan(plan, this.language),
-      next_step: next[plan.result],
+      next_step: this.withCode(next[plan.result], next[plan.result] === approve ? plan.code : undefined),
     };
   }
 
   private async uploadDraft(): Promise<Result> {
     const { loaded, target: opened } = await this.site();
-    const result = await uploadDraft(opened, await this.folder(loaded), this.text('plan_code')?.trim() ?? '');
+    const { perAnswer, started, deadline } = this.runCall;
+    const options = perAnswer ? { writeBy: deadline - (deadline - started) * WRITE_MARGIN_SHARE } : {};
+    const result = await uploadDraft(opened, await this.folder(loaded), this.text('plan_code')?.trim() ?? '', options);
     const { id, status, link, modified, uploadedMedia, storedDifferently } = result;
     return {
       article: this.text('article'),
@@ -1243,7 +1248,7 @@ class Run {
     return {
       ...base,
       check: { ok, problems: check.problems, warnings: check.warnings, open_tasks: check.openTasks, blocks: check.blocks, images: check.images },
-      next_step: message(ok ? 'next.write-ok' : 'next.write-problems', { version: written.version }),
+      next_step: this.afterWrite(message(ok ? 'next.write-ok' : 'next.write-problems', { version: written.version }), check.warnings),
     };
   }
 
@@ -1336,9 +1341,26 @@ class Run {
       post: { id: plan.postId, status },
       plan_code: plan.code,
       summary: describeBlockPlan(plan, this.language),
-      next_step:
+      next_step: this.withCode(
         status === 'draft' ? message('next.block-approve', { approver }) : message('next.block-approve-public', { approver, status }),
+        plan.code,
+      ),
     };
+  }
+
+  /** Tags the site does not have are refused by plan_upload: the step after a write says so at once. */
+  private afterWrite(next: Message, warnings: readonly Message[]): Message {
+    if (!warnings.some((warning) => warning.key === 'article.tag-not-cached')) return next;
+    return message('next.several', { steps: { lines: [next, message('next.tags-unknown')] } });
+  }
+
+  /**
+   * An app that ends the server with the answer passes on to the next turn only the text of the answer, not this
+   * result: the code of a plan must be in the text the user sees, or it is lost before the approval comes.
+   */
+  private withCode(next: Message, code: string | undefined): Message {
+    if (!this.runCall.perAnswer || !code) return next;
+    return message('next.several', { steps: { lines: [next, message('next.code-in-answer', { code })] } });
   }
 }
 
@@ -1413,6 +1435,10 @@ function nextAfterError(code: string, client: ClientKind = 'claude', packaged = 
     case 'plan-code-missing':
     case 'plan-changed':
       return 'next.error-plan';
+    case 'plan-code-invalid':
+      return 'next.error-plan-code';
+    case 'time-short':
+      return 'next.error-time-short';
     case 'profile-missing':
       return 'next.error-profile';
     case 'profile-invalid':

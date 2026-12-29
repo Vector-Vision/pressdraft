@@ -24,8 +24,10 @@ export function describePlan(plan: UploadPlan, language: Language = 'en'): strin
   for (const warning of plan.warnings) lines.push(message('summary.warning', { warning }));
   const writes = plan.result === 'create' || plan.result === 'update';
   const approver = plan.approver ?? message('approver.default');
-  const end = writes ? message('summary.approval', { approver, code: plan.code }) : message('summary.nothing');
-  return [...lines.map((line) => localize(line, language)), ...differenceLines(plan.differences, language), localize(end, language)].join('\n');
+  const end = writes ? [message('summary.approval', { approver }), message('summary.code', { code: plan.code })] : [message('summary.nothing')];
+  // The code is the last line on its own: a person approves it, and an app may pass on only the text shown.
+  if (!writes && plan.takenOver && plan.code) end.push(message('summary.code', { code: plan.code }));
+  return [...lines.map((line) => localize(line, language)), ...differenceLines(plan.differences, language), ...end.map((line) => localize(line, language))].join('\n');
 }
 
 /** The result of an upload as text. The status, ID and link are those WordPress returned. */
@@ -46,7 +48,7 @@ export function describeBlockPlan(plan: BlockEditPlan, language: Language = 'en'
   if (plan.action === 'insert-after') lines.push(message('summary.block-insert'));
   lines.push(message('summary.block-original', { text: plan.original }), message('summary.block-new', { text: plan.replacement }));
   for (const warning of plan.warnings) lines.push(message('summary.warning', { warning }));
-  lines.push(message('summary.block-code', { approver: plan.approver ?? message('approver.default'), code: plan.code }));
+  lines.push(message('summary.block-code', { approver: plan.approver ?? message('approver.default') }), message('summary.code', { code: plan.code }));
   return lines.map((line) => localize(line, language)).join('\n');
 }
 

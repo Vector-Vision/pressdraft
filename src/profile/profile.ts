@@ -21,6 +21,7 @@ import type { Target } from '../workflow/plan.js';
 import { fromLegacy, isLegacy } from './legacy.js';
 import { PROFILE_SCHEMA } from './schema.js';
 import { validate } from './validate.js';
+import { early } from '../wp/parallel.js';
 
 /** Not `pressdraft.json`: that is the state file of a single article. */
 export const PROFILE_FILE = 'pressdraft.config.json';
@@ -187,10 +188,13 @@ export async function readSite(
 ): Promise<Required<Pick<TargetProfile, 'cache' | 'capabilities'>> & { unknownBlocks: Message | undefined }> {
   const now = `${new Date().toISOString().slice(0, 19)}Z`;
   const named = (items: NamedItem[]): NamedItem[] => items.map(({ id, name, slug }) => ({ id, name, slug }));
-  const categories = named(await listCategories(client));
-  const tags = named(await listTags(client));
-  const authors = named(await listAuthors(client));
-  const { reason, ...detected } = await detectBlocks(client);
+  // Independent reads at the same time; awaited in this order, so the same error wins.
+  const reads = [early(listCategories(client)), early(listTags(client)), early(listAuthors(client))] as const;
+  const blocks = early(detectBlocks(client));
+  const categories = named(await reads[0]);
+  const tags = named(await reads[1]);
+  const authors = named(await reads[2]);
+  const { reason, ...detected } = await blocks;
   return { cache: { read: now, categories, tags, authors }, capabilities: { checked: now, ...detected }, unknownBlocks: reason };
 }
 

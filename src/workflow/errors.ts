@@ -29,6 +29,8 @@ export type WorkflowErrorCode =
   | 'upload-interrupted'
   | 'content-invalid'
   | 'plan-code-missing'
+  | 'plan-code-invalid'
+  | 'time-short'
   | 'plan-changed'
   | 'edited-in-wordpress'
   | 'published'
