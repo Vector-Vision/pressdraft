@@ -192,7 +192,6 @@ export async function checkArticle(folder: string, options: CheckOptions = {}): 
   };
 }
 
-/** Like `checkArticle`, but refuses an article with problems. */
 /** The first heading of the body outside code blocks, with its line (counted from 1). */
 function firstHeading(body: string): { level: number; line: number } | undefined {
   let fence: string | undefined;
@@ -209,6 +208,7 @@ function firstHeading(body: string): { level: number; line: number } | undefined
   return undefined;
 }
 
+/** Like `checkArticle`, but refuses an article with problems. */
 export async function readArticle(
   folder: string,
   options: CheckOptions = {},

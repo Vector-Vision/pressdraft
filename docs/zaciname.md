@@ -382,13 +382,16 @@ systému.
 
 ### Claude Desktop
 
-Vyzkoušeno: v aplikaci zatím ne. Následující vychází z dokumentace Claude Desktop a z běhu balíčku mimo aplikaci.
+Vyzkoušeno v aplikaci ve Windows (2026-12-29) s testovacím webem: instalace ze souboru, nastavení webu, článek
+z inboxu, plán, schválení a nahrání konceptu se správným autorem. Heslo webu už bylo v úložišti systému, schválení ve
+WordPressu se proto z Claude Desktop nezkoušelo.
 
 1. **WordPress** jako v kroku 2. Node.js není potřeba: Claude Desktop má vlastní.
 2. **Instalace:** v Claude Desktop **Settings → Desktop app**, **Manage** u Extensions (ve starším rozvržení
    **Settings → Extensions**), pak **Advanced settings → Install Extension…**, vyberte soubor a postupujte podle výzev
    ([Claude Help Center: Getting started with local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop),
-   čteno 2026-12-28). Vyplňte obě nastavení.
+   čteno 2026-12-28). Balíček není podepsaný, Claude Desktop ho přesto nainstaluje. Vyplňte obě nastavení
+   a zkontrolujte, že je rozšíření zapnuté: dokud povinné nastavení chybí, Claude Desktop ho sám nezapne.
 3. **Nastavení webu:** v nové konverzaci řekněte „Nastav můj web s WordPressem pro pressdraft.“ V prohlížeči se otevře
    stránka schválení ve WordPressu; schvalte ji a pak řekněte „Pokračuj“. Pokud účet smí za autora určit jiného
    uživatele, Claude se vás zeptá, kdo to je.
@@ -402,27 +405,17 @@ Vyzkoušeno: v aplikaci zatím ne. Následující vychází z dokumentace Claude
    a odeberte ho tam (Help Center tento krok nepopisuje). Heslo zrušte i ve WordPressu, jak popisuje „Aktualizace
    a odinstalace“. Složka pro články zůstane.
 
-Zatím nevíme: jestli Claude Desktop ukáže výchozí složku vyplněnou, nebo jako `${HOME}/pressdraft` (obojí znamená složku `pressdraft` ve vaší domovské složce), jestli ukáže modelu obrázky z `read_file` (když ne, Claude řekne, že je neviděl), a jak
-ukazuje nepodepsaný balíček.
+Zatím nevíme: jestli Claude Desktop ukáže výchozí složku vyplněnou, nebo jako `${HOME}/pressdraft` (obojí znamená
+složku `pressdraft` ve vaší domovské složce), a jestli ukáže modelu obrázky z `read_file` (když ne, Claude řekne, že
+je neviděl).
 
 ### NEXI Studio
 
-Vyzkoušeno: funkce importu a klient NEXI Studia 0.9.83 spuštěné proti balíčku mimo aplikaci, s binárkou aplikace
-v roli Node.js (nastavení se schválením, zápis, plán a nahrání; nahrávání přerušené mezi požadavkem a odpovědí).
-V okně aplikace se skutečným WordPressem a malým místním modelem: import, nastavení se schválením přes pomocný
-proces, profil, `list_articles` a `read_file` fungovaly. Zápis článku ne: model psal seznamy v hlavičce po řádcích
-(`categories:` a pod tím `- Novinky`), což pressdraft tehdy odmítal, a po odmítnutém zápisu volání opakoval
-způsoby, které se odmítly také. Od té doby se takové seznamy i text na více řádcích přijímají, každý chybný řádek se
-ohlásí s číslem a se správným tvarem, zapsaný soubor vždy odpoví svou verzí a všemi chybami naráz a odpovědi vedou
-model ke `guide` a `list_terms`. Vyzkoušeno přehráním stejných volání.
+Vyzkoušeno v okně aplikace (2026-12-29) s testovacím webem a malými místními modely: import, nastavení se schválením
+ve WordPressu, článek z inboxu, plán, schválení a nahrání konceptu se správným autorem.
 
-Druhá zkouška v okně, s jiným malým místním modelem, napsala článek napoprvé a nahrání naplánovala, ale nenahrálo se
-nic: model schválil vymyšlený kód plánu, protože NEXI Studio předává do dalšího kola jen text odpovědí a kód plánu
-v tom textu nebyl; a na pomalém webu nahrávání odpovídalo „working“ a nikdy neskončilo, protože každé volání začalo
-znovu od začátku. Od té doby je kód plánu posledním řádkem plánu a agent ho má zkopírovat do odpovědi; kód
-nesprávného tvaru se odmítne hned a nesprávný kód nikdy neprozradí ten správný; nezávislá čtení běží současně;
-„working“ jasně říká, že výsledek zatím není; a chybějící štítky se ohlásí všechny naráz. Vyzkoušeno testy na pomalém
-falešném webu, v okně zatím znovu ne.
+Malý místní model píše slabší text než velký a snáz se ztratí. Pomáhá posílat kroky po jednom (nastavení, článek,
+plán, schválení) a článek před schválením přečíst.
 
 NEXI Studio spouští server pro každou odpověď agenta a po ní ho ukončí. pressdraft s tím počítá: schválení čeká
 v malém samostatném procesu a nahrávání přerušené uprostřed najde a dokončí další plán, nikdy ho neudělá dvakrát.

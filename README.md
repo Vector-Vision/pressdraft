@@ -80,7 +80,7 @@ yet: [getting started](docs/getting-started.md#chatgpt-codex).
 Claude Desktop under **Settings → Desktop app**, **Manage** next to Extensions, **Advanced settings → Install
 Extension…**, or import it in NEXI Studio
 with **Importovat .mcpb…** on the screen **MCP servery**. It asks for the folder for articles and the address of the
-site; the password comes by the approval in WordPress. Not tried in the window of either app yet; details:
+site; the password comes by the approval in WordPress. Tried in the window of both apps on Windows; details:
 [getting started](docs/getting-started.md#claude-desktop-and-nexi-studio-the-package).
 
 ## Update and uninstall

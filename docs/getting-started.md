@@ -388,14 +388,16 @@ to the password store of your system.
 
 ### Claude Desktop
 
-Tried: not yet in the app. What follows is from the documentation of Claude Desktop and from a run of the package
-outside the app.
+Tried in the app on Windows (2026-12-29) with a test site: the installation from the file, setting up the site, an
+article from the inbox, the plan, the approval and the upload of the draft with the right author. The password of the
+site was already in the password store, so the approval in WordPress was not tried from Claude Desktop.
 
 1. **WordPress** as in step 2. Node.js is not needed: Claude Desktop has its own.
 2. **Install:** in Claude Desktop **Settings → Desktop app**, **Manage** next to Extensions (in the older layout
    **Settings → Extensions**), then **Advanced settings → Install Extension…**, choose the file and follow the prompts
    ([Claude Help Center: Getting started with local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop),
-   read 2026-12-28). Fill in the two settings.
+   read 2026-12-28). The package is not signed; Claude Desktop installs it all the same. Fill in the two settings and
+   check that the extension is on: while a required setting is missing, Claude Desktop does not turn it on by itself.
 3. **Set up the site:** in a new conversation say "Set up my WordPress site for pressdraft." The approval page of
    WordPress opens in the browser; approve it, then say "Go on". If the account may make another user the author,
    Claude asks you who it is.
@@ -409,29 +411,18 @@ outside the app.
    and remove it there (the Help Center does not describe this step). Revoke the password in WordPress as described in
    "Update and uninstall". The folder for articles stays.
 
-Not known yet: whether Claude Desktop shows the default folder filled in or as `${HOME}/pressdraft` (both mean the folder `pressdraft` in your home folder), whether it shows the images from `read_file` to the model (if not, Claude says that it has
-not seen them), and how it shows an unsigned package.
+Not known yet: whether Claude Desktop shows the default folder filled in or as `${HOME}/pressdraft` (both mean the
+folder `pressdraft` in your home folder), and whether it shows the images from `read_file` to the model (if not, Claude
+says that it has not seen them).
 
 ### NEXI Studio
 
-Tried: the import function and the client of NEXI Studio 0.9.83 were run against the package outside the app, with the
-binary of the app as Node.js (setup with the approval, writing, plan and upload; an upload interrupted between the
-request and the answer). In the window of the app, with a real WordPress and a small local model: the import, the
-setup with the approval through the helper process, the profile, `list_articles` and `read_file` worked. Writing
-the article did not: the model wrote the lists of the header as lines (`categories:` and then `- News`), which
-pressdraft refused at the time, and after a refused write it repeated the call in ways that were refused too. Since
-then such lists and text over several lines are accepted, every wrong line is named with its number and the right
-form, a written file always answers with its version and all the problems at once, and the answers lead the model to
-`guide` and `list_terms`. This has been tried with a replay of the same calls.
+Tried in the window of the app (2026-12-29) with a test site and small local models: the import, the setup with the
+approval in WordPress, an article from the inbox, the plan, the approval and the upload of the draft with the right
+author.
 
-A second trial in the window, with another small local model, wrote the article at the first try and planned the
-upload, but nothing was uploaded: the model approved an invented plan code, because NEXI Studio passes on to the next
-turn only the text of the answers, and the plan code was not in that text; and on a slow site the upload answered
-"working" and never ended, because every call started again from the beginning. Since then the plan code is the last
-line of the plan and the agent is asked to copy it into its answer; a code of the wrong form is refused at once and a
-wrong one never reveals the right one; independent reads run at the same time; "working" says plainly that there is
-no result yet; and missing tags are named all at once. Tried with tests on a slow fake site, not yet again in the
-window.
+A small local model writes a weaker text than a large one and gets lost more easily. It helps to send the steps one by
+one (setup, article, plan, approval) and to read the article before you approve.
 
 NEXI Studio starts the server for each answer of the agent and ends it after the answer. pressdraft is made for that:
 the approval waits in a small process of its own, and an upload cut off in the middle is found and finished by the next
