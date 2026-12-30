@@ -105,7 +105,8 @@ await uploadDraft(target, 'articles/stations', plan.code);
   the folder of the article remembers the IDs WordPress returned. Keep it: without it the tool does not know the post.
 - **Private data** is looked for in the article and in its folders `scripts` and `skripty`. A value listed in the
   anonymization rules stops the upload; something that only looks like private data, e.g. an e-mail address, is a
-  warning. Reports give the line, never the value. Nothing is replaced for you, and **images are not checked**.
+  warning. A GUID at the end of the address of a support article of Microsoft (`support.microsoft.com`,
+  `support.office.com`) is public and not reported; in any other address it is. Reports give the line, never the value. Nothing is replaced for you, and **images are not checked**.
 - **Categories** must exist. New tags are created only with `createTags`, and the plan lists them.
 
 `planBlockEdit` and `applyBlockEdit` change a single top-level block, also in a published post. They start from the

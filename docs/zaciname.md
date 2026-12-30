@@ -107,7 +107,7 @@ druhou dvojicí příkazů.
 |---|---|---|
 | Main site: address | ano | adresu webu přesně tak, jak je v prohlížeči, např. `https://blog.example.org` |
 | Main site: account for the upload | ne | nechte prázdné; přinese ho schválení v kroku 6 |
-| Main site: application password | ne | nechte prázdné; přinese ho schválení v kroku 6. Vyplněné má přednost před uloženým |
+| Main site: application password | ne | nechte prázdné; přinese ho schválení v kroku 6. Vyplněné spolu s účtem má přednost před uloženým; bez účtu se nepoužije |
 | Main site: author of new drafts | ne | uživatelské jméno (slug) uživatele WordPressu, který má být autorem |
 | Test site: … | ne | totéž pro testovací web |
 
@@ -288,12 +288,39 @@ Příspěvek zveřejněte ve WordPressu. PressDraft nikdy nezveřejňuje.
 | Nastavení odmítlo administrátora | Přihlaste se jako účet pro nástroj, třeba v anonymním okně, a spusťte nastavení znovu. |
 | Nastavení hlásí, že heslo nejde uložit | Systém nemá úložiště hesel, které PressDraft umí použít (v Linuxu nainstalujte `secret-tool` a klíčenku). Zadejte místo toho účet a heslo aplikace do nastavení (krok 4). |
 | 401, „nepřihlášeno“, „neplatné údaje“ | Heslo bylo ve WordPressu zrušeno, nebo je v nastavení špatné. Řekněte „Zapomeň uložené heslo“ a spusťte nastavení znovu, nebo opravte nastavení (heslo **aplikace**, ne přihlašovací heslo). Ověřte, že hesla aplikací nevypnul bezpečnostní plugin. Je-li obojí správně, hosting zahazuje hlavičku `Authorization` (krok 2). |
+| Přihlášení je „vyplněné jen napůl“, nebo výsledek upozorňuje na heslo aplikace bez účtu | V nastavení je jen heslo, nebo jen účet. Viz [Heslo v nastavení, které nejde vymazat](#heslo-v-nastavení-které-nejde-vymazat). |
 | 403, „nemáte oprávnění“ | Role účtu je příliš nízká (Přispěvatel nebo Odběratel), nebo REST API blokuje bezpečnostní plugin. |
 | Web neodpovídá nebo REST API není nalezeno | Zkontrolujte adresu: přesně jako v prohlížeči, s `www` nebo bez, s `https`. PressDraft nesleduje přesměrování. Otevřete `https://<váš web>/?rest_route=/` v prohlížeči. |
 | „Heslo patří k jinému webu“ | Adresa v profilu a v nastavení se liší, třeba s `www` a bez. Nic se neodeslalo. Sjednoťte je. |
 | Chybí kategorie | Založte ji ve WordPressu a řekněte „Načti znovu kategorie mého webu.“ |
 | Plán říká `edited-in-wordpress` | Není to chyba: někdo upravil koncept ve WordPressu a ta verze platí. Nic se nenahraje. |
 | Obrázek je odmítnutý (WebP, GIF, HEIC) | Uložte ho jako PNG (screenshoty) nebo JPEG (fotky) a dejte ho znovu do `source/`. |
+
+### Heslo v nastavení, které nejde vymazat
+
+V aplikaci Claude vypadá pole s heslem prázdné, i když je v něm heslo uložené. Vymazat ho tam nejde: prázdné pole nechá
+staré heslo být a mezera se neuloží (vyzkoušeno ve Windows v prosinci 2026). Když je k němu účet prázdný, zbude v nastavení
+jen půlka přihlášení. Zvolte první možnost, která vám vyhovuje:
+
+1. **Nechte to být.** Když jste připojení schválili ve WordPressu (krok 6), PressDraft použije uložené přihlášení, staré
+   heslo nikam neposílá a ve výsledku na něj jen upozorní. Když ještě schválené není, řekněte „Nastav můj web“ a
+   schvalte ho. Je-li naopak vyplněný jen účet, musí být stejný jako ten schválený; jinak ho v nastavení vymažte.
+2. **Doplňte celé přihlášení.** Do nastavení zadejte účet i jeho platné heslo aplikace. To pak má přednost před uloženým.
+3. **Odstraňte jen to staré heslo.** Ve Windows je v souboru `.credentials.json` ve složce `.claude` ve vaší domovské
+   složce (`%USERPROFILE%\.claude\.credentials.json`). Dokumentace Claude Code tenhle postup nepopisuje; máme ho jen
+   vyzkoušený. V souboru jsou i vaše přihlášení ke Claudovi a k dalším službám, proto ho nikomu neposílejte, nevkládejte
+   do konverzace a upravte ho sami:
+   1. Úplně ukončete aplikaci Claude (i v oznamovací oblasti) a Claude Code v terminálech.
+   2. Zkopírujte soubor jako zálohu do stejné složky.
+   3. V textovém editoru najděte `pluginSecrets`, v něm `pressdraft@pressdraft`, a smažte jen položku
+      `main_app_password` (u testovacího webu `test_app_password`) i s čárkou, která by po ní zbyla. Nic jiného neměňte.
+   4. Uložte, spusťte aplikaci a řekněte „Zkontroluj připojení k mému webu“.
+   5. Když vše funguje, zálohu smažte: jsou v ní stejná přihlášení. Když se aplikace nespustí nebo vás odhlásila,
+      ukončete ji a vraťte zálohu zpět.
+
+   Na macOS bývají tato hesla v Klíčence, ne v souboru; tam zvolte první nebo druhou možnost.
+
+Heslo, které už nepoužíváte, zrušte i ve WordPressu (**Uživatelé → Profil → Hesla aplikací**).
 
 ## Aktualizace a odinstalace
 

@@ -2,6 +2,18 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
+## Unreleased
+
+- **Half a login in the plugin settings no longer blocks the stored one.** With an application password but no account
+  in the settings (or in the environment variables), the tools now use the login the setup stored for that site, and
+  every result says so in `notice`. An account without a password gives way only to a stored login of the same account.
+  Without a stored login the error says which half is there, which one is missing, that the settings go before the
+  password store, and what to do; before, it only named a variable to set. The code stays `credentials-missing`.
+- **The guides say what to do about a password the Claude app does not let you clear** (troubleshooting).
+- **A GUID in the address of a support article of Microsoft is not reported** as possible private data: only at the end
+  of the path on `support.microsoft.com` and `support.office.com`. In a query, in any other address (sign-in, admin
+  centers, SharePoint) and in the text it is reported as before, and a value listed in the rules always counts.
+
 ## 0.6.1 – 2026-12-30
 
 - **The name is written PressDraft** in the apps, the guides, the messages and on the approval page of WordPress. A new

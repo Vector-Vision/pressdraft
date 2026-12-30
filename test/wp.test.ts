@@ -84,7 +84,14 @@ describe('credentials', () => {
     assert.throws(() => credentialsFromEnv('test', {}), failsWith('credentials-missing', /PRESSDRAFT_TEST_USER and PRESSDRAFT_TEST_PASSWORD/));
     assert.throws(
       () => credentialsFromEnv('test', { PRESSDRAFT_TEST_USER: 'writer', PRESSDRAFT_TEST_PASSWORD: ' ' }),
-      failsWith('credentials-missing', /set PRESSDRAFT_TEST_PASSWORD\./),
+      failsWith('credentials-missing', /only half filled in: .* have the account writer, but no application password .*PRESSDRAFT_TEST_PASSWORD\)/),
+    );
+    assert.throws(
+      () => credentialsFromEnv('test', { PRESSDRAFT_TEST_PASSWORD: PASSWORD }),
+      (thrown: Error) => {
+        assertNoSecret(thrown.message);
+        return failsWith('credentials-missing', /only half filled in: .* have an application password, but no account .*PRESSDRAFT_TEST_USER\)/)(thrown);
+      },
     );
   });
 

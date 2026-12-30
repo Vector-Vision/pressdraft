@@ -94,7 +94,7 @@ export interface ToolContext extends OpenTargetOptions {
   /** The plugin settings; they belong to targets by their address. */
   settings?: PluginSettings;
   /**
-   * The password store of the operating system. Credentials in the plugin settings and in the environment win over
+   * The password store of the operating system. A whole login in the plugin settings or in the environment wins over
    * it; the setup stores a password there after the user approved the connection in WordPress.
    */
   store?: SecretStore;
@@ -546,7 +546,9 @@ function failure(error: unknown, language: Language, client: ClientKind, writes 
   const code = error instanceof WorkflowError || error instanceof WpError ? error.code : 'internal';
 
   // A call that writes nothing to WordPress changed nothing there, also when the site did not answer in time.
-  const next = localize(message(code === 'timeout' && !writes ? 'next.error-timeout-read' : nextAfterError(code, client, packaged)), language);
+  const half = error instanceof WpError && (error.text.key === 'credentials.half-password' || error.text.key === 'credentials.half-user');
+  const key = half ? 'next.error-credentials-half' : code === 'timeout' && !writes ? 'next.error-timeout-read' : nextAfterError(code, client, packaged);
+  const next = localize(message(key), language);
   return { ok: false, data: { error: localize(error, language), code, next_step: next } };
 }
 
@@ -594,6 +596,8 @@ function until<T>(promise: Promise<T>, deadline: number): Promise<T | undefined>
 /** One call of a tool. */
 class Run {
   private readonly project: string;
+  /** Half a login in the settings that gave way to a stored one; the result of the call says it. */
+  private notice: Message | undefined;
 
   constructor(
     private readonly context: ToolContext,
@@ -611,7 +615,7 @@ class Run {
     this.runCall.progress.language = language;
   }
 
-  call(name: string): Promise<Result> {
+  async call(name: string): Promise<Result> {
     const tools: Record<string, () => Promise<Result>> = {
       setup: () => this.setup(),
       check_connection: () => this.checkConnection(),
@@ -629,7 +633,8 @@ class Run {
     };
     const tool = tools[name];
     if (!tool) throw new Error(`Tool ${name} is not implemented.`);
-    return tool();
+    const { next_step, ...result } = await tool();
+    return { ...result, ...(this.notice && { notice: this.notice }), next_step };
   }
 
   private text(name: string): string | undefined {
@@ -667,29 +672,39 @@ class Run {
   }
 
   /**
-   * The context of one target. Its plugin settings become its variables and win over the environment; without
-   * either, the password store of the system gives the login stored for the address of the target.
+   * The context of one target. Its plugin settings become its variables and win over the environment; without a
+   * whole login there, the password store of the system gives the one stored for the address of the target.
    */
   private async contextFor(name: string | undefined, site: Pick<TargetProfile, 'url' | 'test'> | undefined): Promise<ToolContext> {
     const { settings, env = process.env, store } = this.context;
     const context = settings && name !== undefined ? { ...this.context, env: withSettings(env, name, settingsFor(settings, site)) } : this.context;
     if (!store || name === undefined || site === undefined || !isTargetName(name)) return context;
-    const { user, password } = credentialVariables(name);
-    const variables = context.env ?? process.env;
-    if (variables[user]?.trim() || variables[password]?.trim()) return context; // a half login gets its own message
+    const filled = this.filledIn(context, name);
+    if (filled.user && filled.password) return context;
     // A store that fails counts as empty here; the setup reports the failure when it stores a password.
     const stored = await store.read(site.url).catch(() => undefined);
     // A password checked in this process that the store could not keep is used from memory.
     const kept = this.context.approvals?.received(siteAddress(site.url));
     const login = stored ?? (kept?.checked ? kept.login : undefined);
-    return login ? withLogin(context, name, site.url, login) : context;
+    if (!login) return context;
+    // Half a login gives way to a whole one, but an account the user named is never replaced by another.
+    const half = halfLogin(filled, login);
+    if (half?.key === 'login.half-other') return context; // the error says what is missing
+    this.notice = half;
+    return withLogin(context, name, site.url, login);
+  }
+
+  /** What the plugin settings and the environment say about the login of a target. */
+  private filledIn(context: ToolContext, name: string): { user: string | undefined; password: boolean } {
+    const names = credentialVariables(name);
+    const variables = context.env ?? process.env;
+    return { user: variables[names.user]?.trim() || undefined, password: Boolean(variables[names.password]?.trim()) };
   }
 
   private hasLogin(context: ToolContext, name: string): boolean {
     if (!isTargetName(name)) return false;
-    const { user, password } = credentialVariables(name);
-    const variables = context.env ?? process.env;
-    return Boolean(variables[user]?.trim() && variables[password]?.trim());
+    const { user, password } = this.filledIn(context, name);
+    return user !== undefined && password;
   }
 
   private folder({ profile }: LoadedProfile): Promise<string> {
@@ -720,6 +735,7 @@ class Run {
       const approval = await this.approval(name, url, notes);
       if ('result' in approval) return approval.result;
       if (approval.login) {
+        this.notice = halfLogin(this.filledIn(context, name), approval.login);
         context = withLogin(context, name, url, approval.login);
         fresh = { stored: approval.stored };
       }
@@ -1397,6 +1413,13 @@ function withLogin(context: ToolContext, name: string, url: string, login: Store
   const { user, password } = credentialVariables(name);
   const env = { ...(context.env ?? process.env), [user]: login.user, [password]: login.password, [siteVariable(name)]: url };
   return { ...context, env };
+}
+
+/** What to say when the settings have only half a login and `login` is used; nothing when they are empty. */
+function halfLogin(filled: { user: string | undefined; password: boolean }, login: StoredLogin): Message | undefined {
+  if (filled.user === undefined) return filled.password ? message('login.half-password', { user: login.user }) : undefined;
+  const same = filled.user.toLowerCase() === login.user.toLowerCase();
+  return same ? message('login.half-user', { user: login.user }) : message('login.half-other', { user: login.user, wanted: filled.user });
 }
 
 function nextAfterError(code: string, client: ClientKind = 'claude', packaged = false): Extract<MessageKey, `next.error${string}`> {

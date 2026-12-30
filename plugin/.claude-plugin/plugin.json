@@ -30,7 +30,7 @@
     "main_app_password": {
       "type": "string",
       "title": "Main site: application password (optional)",
-      "description": "Leave empty to approve the connection in WordPress during the setup. Otherwise the application password of the account above (Users > Profile > Application Passwords), not the password you sign in with. A password here wins over the stored one.",
+      "description": "Leave empty to approve the connection in WordPress during the setup. Otherwise the application password of the account above (Users > Profile > Application Passwords), not the password you sign in with. Together with the account it wins over the stored login; without the account it is not used.",
       "sensitive": true
     },
     "main_author": {

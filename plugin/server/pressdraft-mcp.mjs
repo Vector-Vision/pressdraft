@@ -19641,6 +19641,8 @@ var cs = {
   "credentials.password-empty": "Heslo aplikace nesmí být prázdné.",
   "credentials.target-invalid": "Neplatný název cíle „{target}“; použijte písmena, číslice, - a _.",
   "credentials.missing": "Chybí přihlašovací údaje k cíli „{target}“: nastavte {variables}. Použijte heslo aplikace (WordPress: Uživatelé > Profil > Hesla aplikací), ne přihlašovací heslo.",
+  "credentials.half-password": "Přihlášení k cíli „{target}“ je vyplněné jen napůl: v nastavení pluginu nebo v proměnných prostředí je heslo aplikace, ale chybí účet (v nastavení pole „account for the upload“, jako proměnná {variable}). Co je vyplněné tam, má přednost před úložištěm hesel systému, a žádné přihlášení z úložiště se místo toho nepoužilo. Doplňte i účet, nebo připojte web nastavením pluginu (setup): přihlášení, které uloží, se pak použije místo toho polovičního.",
+  "credentials.half-user": "Přihlášení k cíli „{target}“ je vyplněné jen napůl: v nastavení pluginu nebo v proměnných prostředí je účet {user}, ale chybí heslo aplikace (v nastavení pole „application password“, jako proměnná {variable}). Co je vyplněné tam, má přednost před úložištěm hesel systému; přihlášení z úložiště se místo toho použije, jen když patří stejnému účtu. Doplňte i heslo, nebo účet vymažte, nebo připojte web nastavením pluginu (setup) jako {user}.",
   "credentials.site-missing": "Heslo cíle „{target}“ se na {url} neodeslalo: {variable} neříká, ke kterému webu patří.",
   "credentials.site-differs": "Heslo cíle „{target}“ patří k {site}, ne k {url}. Neodeslalo se.",
   "wp.url-invalid": "Adresa webu není platná URL.",
@@ -19967,6 +19969,9 @@ var cs = {
   "setup.admin-not-revoked": "Schválené heslo patří účtu {user}, administrátorovi webu {site}. Nástroj s účtem administrátora nepracuje a nic neuložil. Zrušte heslo „PressDraft“ v profilu toho účtu (Uživatelé > Profil > Hesla aplikací).",
   "setup.store-none": "Tento systém nemá úložiště hesel, které nástroj umí použít, proto se heslo použilo jen pro toto nastavení. Nastavte ho v nastavení pluginu nebo v proměnných prostředí.",
   "setup.store-failed": "Heslo se nepodařilo uložit: {reason} Použilo se jen pro toto nastavení. Nastavte ho v nastavení pluginu nebo v proměnných prostředí, nebo spusťte nastavení znovu.",
+  "login.half-password": "V nastavení pluginu nebo v proměnných prostředí je pro tento web heslo aplikace bez účtu. Nepoužilo se; použilo se přihlášení účtu {user} schválené ve WordPressu. Aby se upozornění neopakovalo, doplňte i účet, nebo to heslo odstraňte; postup je v návodu „Začínáme“ v části „Když něco nejde“.",
+  "login.half-user": "V nastavení pluginu nebo v proměnných prostředí je pro tento web účet {user} bez hesla aplikace. Použilo se přihlášení stejného účtu schválené ve WordPressu. Aby se upozornění neopakovalo, účet tam vymažte, nebo doplňte i jeho heslo.",
+  "login.half-other": "V nastavení pluginu nebo v proměnných prostředí je účet {wanted} bez hesla aplikace, ale připojení je schválené jako {user}. Ostatní nástroje budou odmítat pracovat, dokud tam ten účet nevymažete, nebo dokud připojení neschválíte jako {wanted}.",
   "setup.stored": "Heslo je uložené v úložišti hesel systému ({store}) jako {item}, jen pro tento web. Nastavení pluginu a proměnné prostředí mají přednost. Smaže ho nástroj forget_password.",
   "forget.which": "Který web? Zadejte target nebo url.",
   "forget.removed": "Heslo bylo smazáno z úložiště hesel systému ({store}, {item}). Ve WordPressu platí, dokud ho nezrušíte v profilu účtu: {profile}",
@@ -20014,6 +20019,7 @@ var cs = {
   "next.tags-unknown": "plan_upload odmítne štítky, které web nemá: změňte je teď na existující nebo je vynechte, pokud je uživatel předtím nezaloží ve WordPressu.",
   "next.error-profile": "Projekt není nastavený. Nabídněte uživateli nástroj setup.",
   "next.error-site-other": "Heslo se neodeslalo. Uložené heslo patří k adrese, pro kterou bylo schváleno. Zeptejte se uživatele, jestli je adresa v profilu správná; pokud se web přestěhoval, zavolejte setup s novou adresou (url), který požádá o nové schválení. Ani jednu adresu neměňte sami.",
+  "next.error-credentials-half": "Řekněte uživateli, která polovina přihlášení chybí, jak to říká chyba. Buď ji doplní tam, kde je ta druhá, a začne novou relaci, nebo zavolejte setup s tímto cílem a adresou webu (url): požádá o schválení ve WordPressu a uloží celé přihlášení. Heslo nikdy nechtějte v konverzaci.",
   "next.error-credentials-other": "Zavolejte setup s tímto cílem a adresou webu (url): požádá o heslo schválením ve WordPressu a uloží ho. Pokud nastavení řekne, proč to nejde, řekněte to uživateli. Heslo nikdy nechtějte v konverzaci.",
   "next.error-project-package": "Řekni uživateli, že PressDraft nemůže použít svou složku pro články, a proč. Nevolej nástroje s jinou složkou: složka je nastavení aplikace. V Claude Desktop ji uživatel změní v nastavení rozšíření PressDraft; v NEXI Studiu balíček importuje znovu (MCP servery, Importovat .mcpb…, se zaškrtnutým „nahradit novou verzí“) a složku vybere tlačítkem Vybrat…. Použije ji nová konverzace.",
   "next.error-project": "Řekněte uživateli, která složka byla odmítnuta a proč. Zavolejte nástroj znovu s project nastaveným na složku projektu uživatele, pokud ji znáte; jinak se na ni zeptejte.",
@@ -20085,6 +20091,8 @@ var en = {
   "credentials.password-empty": "The application password must not be empty.",
   "credentials.target-invalid": 'Invalid target name "{target}"; use letters, digits, - and _.',
   "credentials.missing": 'No credentials for the target "{target}": set {variables}. Use an application password (WordPress: Users > Profile > Application Passwords), not the login password.',
+  "credentials.half-password": 'The login for the target "{target}" is only half filled in: the plugin settings or the environment variables have an application password, but no account (in the settings "account for the upload", as a variable {variable}). What is filled in there goes before the password store of the system, and no login from the store was used instead. Fill in the account too, or connect the site with the setup of the plugin: the login it stores is then used instead of the half one.',
+  "credentials.half-user": 'The login for the target "{target}" is only half filled in: the plugin settings or the environment variables have the account {user}, but no application password (in the settings "application password", as a variable {variable}). What is filled in there goes before the password store of the system; a login from the store is used instead only when it belongs to the same account. Fill in the password too, or clear the account, or connect the site as {user} with the setup of the plugin.',
   "credentials.site-missing": 'The password of the target "{target}" was not sent to {url}: {variable} does not say which site it belongs to.',
   "credentials.site-differs": 'The password of the target "{target}" belongs to {site}, not to {url}. It was not sent.',
   // --- REST client ---
@@ -20423,6 +20431,9 @@ var en = {
   "setup.admin-not-revoked": 'The approved password belongs to {user}, an administrator of {site}. The tool does not work with an administrator account and stored nothing. Revoke the password "PressDraft" in the profile of that account (Users > Profile > Application Passwords).',
   "setup.store-none": "This system has no password store the tool can use, so the password was used for this setup only. Set it in the plugin settings or in environment variables.",
   "setup.store-failed": "The password could not be stored: {reason} It was used for this setup only. Set it in the plugin settings or in environment variables, or try the setup again.",
+  "login.half-password": 'The plugin settings or the environment variables have an application password without an account for this site. It was ignored, and the login of {user} approved in WordPress was used. To get rid of this notice, fill in the account too or remove that password; how is in the troubleshooting of the guide "Getting started".',
+  "login.half-user": "The plugin settings or the environment variables have the account {user} for this site without an application password. The login of the same account approved in WordPress was used. To get rid of this notice, clear the account there or fill in its password too.",
+  "login.half-other": "The plugin settings or the environment variables name the account {wanted} without an application password, but the connection was approved as {user}. The other tools will refuse to work until that account is cleared there, or the setup is approved as {wanted}.",
   "setup.stored": "The password is stored in {store} as {item}, only for this site. The plugin settings and environment variables win over it. Delete it with the tool forget_password.",
   "forget.which": "Which site? Give target or url.",
   "forget.removed": "The password was deleted from {store} ({item}). In WordPress it stays valid until you revoke it in the profile of the account: {profile}",
@@ -20470,6 +20481,7 @@ var en = {
   "next.tags-unknown": "plan_upload refuses tags the site does not have: change them to existing ones or leave them out now, unless the user creates them in WordPress first.",
   "next.error-profile": "The project is not set up. Offer the user the tool setup.",
   "next.error-site-other": "The password was not sent. A stored password belongs to the address it was approved for. Ask the user whether the address in the profile is right; if the site moved, call setup with the new address (url), which asks for a new approval. Do not change either address on your own.",
+  "next.error-credentials-half": "Tell the user which half of the login is missing, as the error says. Either they fill it in where the other half is and start a new session, or you call setup with this target and the address of the site (url): it asks for an approval in WordPress and stores a whole login. Never ask for the password in the conversation.",
   "next.error-credentials-other": "Call setup with this target and the address of the site (url): it asks for the password by an approval in WordPress and stores it. If the setup says why that is not possible, tell the user. Never ask for the password in the conversation.",
   "next.error-project-package": 'Tell the user that PressDraft cannot use its folder for articles, and why. Do not call the tools with another folder: the folder is a setting of the app. In Claude Desktop the user changes it in the settings of the extension PressDraft; in NEXI Studio the user imports the package again (MCP servery, Importovat .mcpb…, with "nahradit novou verzí") and chooses the folder with Vybrat…. A new conversation then uses it.',
   "next.error-project": "Tell the user which folder was refused and why. Call the tool again with project set to the folder of the user's project, if you know it; otherwise ask the user for it.",
@@ -20626,10 +20638,12 @@ function credentialsFromEnv(target2, env2 = process.env) {
   const names = credentialVariables(target2);
   const user = env2[names.user]?.trim();
   const password = env2[names.password]?.trim();
-  if (!user || !password) {
-    const variables = user || password ? user ? names.password : names.user : message("text.and", { first: names.user, second: names.password });
+  if (!user && !password) {
+    const variables = message("text.and", { first: names.user, second: names.password });
     throw new WpError("credentials-missing", message("credentials.missing", { target: target2, variables }));
   }
+  if (!user) throw new WpError("credentials-missing", message("credentials.half-password", { target: target2, variable: names.user }));
+  if (!password) throw new WpError("credentials-missing", message("credentials.half-user", { target: target2, variable: names.password, user }));
   return new Credentials(user, password);
 }
 
@@ -24110,6 +24124,7 @@ var DEFAULT_EXCEPTIONS = [
   "127.0.0.1",
   "0.0.0.0"
 ];
+var PUBLIC_GUID = /(?<![\w.@/-])https:\/\/support\.(?:microsoft|office)\.com\/(?:[^\s?#"'<>()[\]{}\\|`=&;]*[-/])?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?!\/?[\w%=-])/dgi;
 var SCRIPT_FOLDERS = ["scripts", "skripty"];
 var ALIASES = {
   nahrady: "replacements",
@@ -24167,9 +24182,10 @@ function scanText(text2, rules, file) {
       findings.push({ file, line, rule: number3 });
       rest = parts.join("\n");
     }
+    const open2 = new Map([...rest.matchAll(PUBLIC_GUID)].map((match) => [match.indices?.[1]?.[0], match[1]]));
     for (const { name, regex } of rules.patterns) {
       const found = [...rest.matchAll(regex)].some(
-        ([value]) => value !== "" && !isException(value.toLowerCase(), rules.exceptions) && !harmless.some((shape) => shape.test(value))
+        ({ 0: value, index: at }) => value !== "" && open2.get(at) !== value && !isException(value.toLowerCase(), rules.exceptions) && !harmless.some((shape) => shape.test(value))
       );
       if (found) findings.push({ file, line, rule: name });
     }
@@ -26355,6 +26371,7 @@ var Setup = class {
       return siteClient(name, { url }, this.trusted());
     } catch (error2) {
       if (!(error2 instanceof WpError && error2.code === "credentials-missing")) throw error2;
+      if (error2.text.key !== "credentials.missing") this.tell(error2.text);
     }
     const link = await this.passwordLink(url);
     if (this.options.credentialsHelp) {
@@ -27431,7 +27448,9 @@ var ToolRunner = class {
 };
 function failure2(error2, language, client, writes = true, packaged = false) {
   const code = error2 instanceof WorkflowError || error2 instanceof WpError ? error2.code : "internal";
-  const next = localize(message(code === "timeout" && !writes ? "next.error-timeout-read" : nextAfterError(code, client, packaged)), language);
+  const half = error2 instanceof WpError && (error2.text.key === "credentials.half-password" || error2.text.key === "credentials.half-user");
+  const key = half ? "next.error-credentials-half" : code === "timeout" && !writes ? "next.error-timeout-read" : nextAfterError(code, client, packaged);
+  const next = localize(message(key), language);
   return { ok: false, data: { error: localize(error2, language), code, next_step: next } };
 }
 function busy(job, tool, language) {
@@ -27479,13 +27498,15 @@ var Run = class {
   args;
   runCall;
   project;
+  /** Half a login in the settings that gave way to a stored one; the result of the call says it. */
+  notice;
   get language() {
     return this.runCall.progress.language;
   }
   set language(language) {
     this.runCall.progress.language = language;
   }
-  call(name) {
+  async call(name) {
     const tools = {
       setup: () => this.setup(),
       check_connection: () => this.checkConnection(),
@@ -27503,7 +27524,8 @@ var Run = class {
     };
     const tool = tools[name];
     if (!tool) throw new Error(`Tool ${name} is not implemented.`);
-    return tool();
+    const { next_step, ...result } = await tool();
+    return { ...result, ...this.notice && { notice: this.notice }, next_step };
   }
   text(name) {
     const value = this.args[name];
@@ -27534,26 +27556,34 @@ var Run = class {
     return name !== void 0 && Object.hasOwn(profile.targets, name) ? profile.targets[name] : void 0;
   }
   /**
-   * The context of one target. Its plugin settings become its variables and win over the environment; without
-   * either, the password store of the system gives the login stored for the address of the target.
+   * The context of one target. Its plugin settings become its variables and win over the environment; without a
+   * whole login there, the password store of the system gives the one stored for the address of the target.
    */
   async contextFor(name, site) {
     const { settings, env: env2 = process.env, store } = this.context;
     const context = settings && name !== void 0 ? { ...this.context, env: withSettings(env2, name, settingsFor(settings, site)) } : this.context;
     if (!store || name === void 0 || site === void 0 || !isTargetName(name)) return context;
-    const { user, password } = credentialVariables(name);
-    const variables = context.env ?? process.env;
-    if (variables[user]?.trim() || variables[password]?.trim()) return context;
+    const filled = this.filledIn(context, name);
+    if (filled.user && filled.password) return context;
     const stored = await store.read(site.url).catch(() => void 0);
     const kept = this.context.approvals?.received(siteAddress(site.url));
     const login = stored ?? (kept?.checked ? kept.login : void 0);
-    return login ? withLogin(context, name, site.url, login) : context;
+    if (!login) return context;
+    const half = halfLogin(filled, login);
+    if (half?.key === "login.half-other") return context;
+    this.notice = half;
+    return withLogin(context, name, site.url, login);
+  }
+  /** What the plugin settings and the environment say about the login of a target. */
+  filledIn(context, name) {
+    const names = credentialVariables(name);
+    const variables = context.env ?? process.env;
+    return { user: variables[names.user]?.trim() || void 0, password: Boolean(variables[names.password]?.trim()) };
   }
   hasLogin(context, name) {
     if (!isTargetName(name)) return false;
-    const { user, password } = credentialVariables(name);
-    const variables = context.env ?? process.env;
-    return Boolean(variables[user]?.trim() && variables[password]?.trim());
+    const { user, password } = this.filledIn(context, name);
+    return user !== void 0 && password;
   }
   folder({ profile }) {
     return findArticle(this.project, this.text("article") ?? "", profile.folders);
@@ -27581,6 +27611,7 @@ var Run = class {
       const approval = await this.approval(name, url, notes);
       if ("result" in approval) return approval.result;
       if (approval.login) {
+        this.notice = halfLogin(this.filledIn(context, name), approval.login);
         context = withLogin(context, name, url, approval.login);
         fresh = { stored: approval.stored };
       }
@@ -28196,6 +28227,11 @@ function withLogin(context, name, url, login) {
   const { user, password } = credentialVariables(name);
   const env2 = { ...context.env ?? process.env, [user]: login.user, [password]: login.password, [siteVariable(name)]: url };
   return { ...context, env: env2 };
+}
+function halfLogin(filled, login) {
+  if (filled.user === void 0) return filled.password ? message("login.half-password", { user: login.user }) : void 0;
+  const same2 = filled.user.toLowerCase() === login.user.toLowerCase();
+  return same2 ? message("login.half-user", { user: login.user }) : message("login.half-other", { user: login.user, wanted: filled.user });
 }
 function nextAfterError(code, client = "claude", packaged = false) {
   if (packaged && code.startsWith("project-")) return "next.error-project-package";

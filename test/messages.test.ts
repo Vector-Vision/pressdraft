@@ -63,6 +63,9 @@ describe('errors', () => {
     assert.equal(thrown.message, 'Line 3: Heading level H1 is not allowed; use H2 to H4.');
     assert.equal(localize(thrown, 'cs'), 'Řádek 3: Nadpis úrovně H1 není povolený; použijte H2 až H4.');
     assert.match(localize(error(() => credentialsFromEnv('a', {})), 'cs'), /^Chybí přihlašovací údaje k cíli „a“: nastavte PRESSDRAFT_A_USER i PRESSDRAFT_A_PASSWORD\./);
+    const half = localize(error(() => credentialsFromEnv('a', { PRESSDRAFT_A_PASSWORD: 'top-secret' })), 'cs');
+    assert.match(half, /vyplněné jen napůl: .*je heslo aplikace, ale chybí účet .*má přednost před úložištěm hesel.*Doplňte i účet/);
+    assert.doesNotMatch(half, /top-secret/);
   });
 
   it('from elsewhere stay as they are', () => {

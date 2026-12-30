@@ -43,6 +43,14 @@ export const DEFAULT_EXCEPTIONS: readonly string[] = [
   '0.0.0.0',
 ];
 
+/**
+ * Articles of the support of Microsoft have a GUID at the end of their public address. Only there it is harmless: at
+ * the end of the path, on these hosts. Not in a query (`?tenantId=…`) and on no other host, where a GUID in an address
+ * usually names a tenant, an app or a file.
+ */
+const PUBLIC_GUID =
+  /(?<![\w.@/-])https:\/\/support\.(?:microsoft|office)\.com\/(?:[^\s?#"'<>()[\]{}\\|`=&;]*[-/])?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?!\/?[\w%=-])/dgi;
+
 /** Folders with the scripts of an article, next to its text. */
 const SCRIPT_FOLDERS = ['scripts', 'skripty'];
 
@@ -120,9 +128,12 @@ export function scanText(text: string, rules: AnonymizationRules, file: string):
       findings.push({ file, line, rule: number });
       rest = parts.join('\n');
     }
+    // Where a public GUID starts, with its value: a pattern that finds more than the GUID still counts.
+    const open = new Map([...rest.matchAll(PUBLIC_GUID)].map((match) => [match.indices?.[1]?.[0], match[1]]));
     for (const { name, regex } of rules.patterns) {
       const found = [...rest.matchAll(regex)].some(
-        ([value]) => value !== '' && !isException(value.toLowerCase(), rules.exceptions) && !harmless.some((shape) => shape.test(value)),
+        ({ 0: value, index: at }) =>
+          value !== '' && open.get(at) !== value && !isException(value.toLowerCase(), rules.exceptions) && !harmless.some((shape) => shape.test(value)),
       );
       if (found) findings.push({ file, line, rule: name });
     }

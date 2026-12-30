@@ -108,7 +108,7 @@ e.g. with the second set of commands.
 |---|---|---|
 | Main site: address | yes | the address of your site exactly as it appears in the browser, e.g. `https://blog.example.org` |
 | Main site: account for the upload | no | leave empty; the approval in step 6 brings it |
-| Main site: application password | no | leave empty; the approval in step 6 brings it. Filled in, it wins over the stored one |
+| Main site: application password | no | leave empty; the approval in step 6 brings it. Filled in together with the account, it wins over the stored one; without the account it is not used |
 | Main site: author of new drafts | no | the user name (slug) of the WordPress user who should be the author |
 | Test site: … | no | the same for a test site |
 
@@ -294,12 +294,40 @@ Publish the post in WordPress. PressDraft never publishes.
 | The setup refused an administrator | Sign in as the account for the tool, e.g. in a private window, and run the setup again. |
 | The setup says that the password could not be stored | Your system has no password store PressDraft can use (on Linux: install `secret-tool` and a keyring). Enter the account and the application password in the settings (step 4) instead. |
 | 401, "not signed in", "credentials invalid" | The password was revoked in WordPress, or the settings hold a wrong one. Say "Forget the stored password" and run the setup again, or correct the settings (the **application** password, not the login password). Check that a security plugin has not switched application passwords off. If both are right, the hosting drops the header `Authorization` (step 2). |
+| The login is "only half filled in", or a result has a notice about an application password without an account | The settings have only the password, or only the account. See [A password in the settings that cannot be cleared](#a-password-in-the-settings-that-cannot-be-cleared). |
 | 403, "not allowed" | The role of the account is too low (Contributor or Subscriber), or a security plugin blocks the REST API. |
 | The site does not answer, or the REST API is not found | Check the address: exactly as in the browser, with or without `www`, with `https`. PressDraft does not follow redirects. Open `https://<your site>/?rest_route=/` in the browser. |
 | "The password belongs to another site" | The address in the profile and in the settings differ, e.g. with and without `www`. Nothing was sent. Make them the same. |
 | A category is missing | Create it in WordPress, then say "Read the categories of my site again." |
 | The plan says `edited-in-wordpress` | Not an error: somebody edited the draft in WordPress, and that version counts. Nothing is uploaded. |
 | An image is refused (WebP, GIF, HEIC) | Save it as PNG (screenshots) or JPEG (photos) and put it into `source/` again. |
+
+### A password in the settings that cannot be cleared
+
+In the Claude app the password field looks empty even when a password is saved in it. It cannot be cleared there: an
+empty field keeps the old password, and a space is not saved (tried on Windows in December 2026). When the account next
+to it is empty, half a login is left in the settings. Take the first of these that suits you:
+
+1. **Leave it.** When you approved the connection in WordPress (step 6), PressDraft uses the stored login, sends the old
+   password nowhere and only gives a notice in the result. When it is not approved yet, say "Set up my site" and approve
+   it. If it is the account alone that is filled in, it must be the approved one; otherwise clear it in the settings.
+2. **Fill in the whole login.** Enter the account and its valid application password in the settings. Then it wins over
+   the stored one.
+3. **Remove only that old password.** On Windows it is in the file `.credentials.json` in the folder `.claude` of your
+   home folder (`%USERPROFILE%\.claude\.credentials.json`). The documentation of Claude Code does not describe this way;
+   we have only tried it. The file also holds your sign-in to Claude and to other services, so send it to nobody, do not
+   paste it into a conversation, and edit it yourself:
+   1. Quit the Claude app completely (in the notification area too), and Claude Code in the terminals.
+   2. Copy the file as a backup into the same folder.
+   3. In a text editor find `pluginSecrets`, in it `pressdraft@pressdraft`, and delete only the entry
+      `main_app_password` (for a test site `test_app_password`), with a comma that would be left over. Change nothing else.
+   4. Save, start the app and say "Check the connection to my site."
+   5. When everything works, delete the backup: it holds the same sign-ins. When the app does not start or signed you
+      out, quit it and put the backup back.
+
+   On macOS these passwords are usually in the Keychain, not in the file; take the first or the second way there.
+
+Revoke a password you no longer use in WordPress too (**Users → Profile → Application Passwords**).
 
 ## Update and uninstall
 

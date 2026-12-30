@@ -87,10 +87,12 @@ export function credentialsFromEnv(
   const names = credentialVariables(target);
   const user = env[names.user]?.trim();
   const password = env[names.password]?.trim();
-  if (!user || !password) {
-    const variables =
-      user || password ? (user ? names.password : names.user) : message('text.and', { first: names.user, second: names.password });
+  if (!user && !password) {
+    const variables = message('text.and', { first: names.user, second: names.password });
     throw new WpError('credentials-missing', message('credentials.missing', { target, variables }));
   }
+  // Half a login: naming the missing variable alone does not tell a user of the plugin settings what happened.
+  if (!user) throw new WpError('credentials-missing', message('credentials.half-password', { target, variable: names.user }));
+  if (!password) throw new WpError('credentials-missing', message('credentials.half-user', { target, variable: names.password, user }));
   return new Credentials(user, password);
 }

@@ -277,6 +277,7 @@ class Setup {
       return siteClient(name, { url }, this.trusted());
     } catch (error) {
       if (!(error instanceof WpError && error.code === 'credentials-missing')) throw error;
+      if (error.text.key !== 'credentials.missing') this.tell(error.text); // half a login: say what is there
     }
     const link = await this.passwordLink(url);
     if (this.options.credentialsHelp) {

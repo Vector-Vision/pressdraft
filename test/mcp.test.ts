@@ -627,9 +627,77 @@ describe('the password from an approval in WordPress', () => {
     assert.equal(await used({}), 'stored');
     assert.equal(await used({ env: ENV }), 'writer');
     assert.equal(await used({ env: ENV, settings: { main: { site: SITE, user: 'from-settings', password: 'x' }, test: {} } }), 'from-settings');
-    // A half login in the environment is not completed from the store: its own message says what is missing.
-    tools = approving({ env: { PRESSDRAFT_PRODUCTION_USER: 'writer' } });
-    assert.equal((await tools.run('check_connection', {})).data['code'], 'credentials-missing');
+  });
+
+  describe('half a login in the plugin settings', () => {
+    const settings = (main: object): Partial<ToolContext> => ({ settings: { main: { site: SITE, ...main }, test: {} } });
+    beforeEach(() => writeFile(path.join(project, PROFILE_FILE), JSON.stringify({ language: 'cs', targets: { production: { url: SITE } } })));
+
+    it('gives way to the stored login of the site, and the result says so', async () => {
+      store.items.set(itemName(SITE), { user: 'writer', password: SECRET });
+      const cases: [Partial<ToolContext>, RegExp][] = [
+        [settings({ password: 'old-secret' }), /heslo aplikace bez účtu\. Nepoužilo se; použilo se přihlášení účtu writer/],
+        [settings({ user: 'Writer' }), /účet writer bez hesla aplikace/],
+        [{ env: { PRESSDRAFT_PRODUCTION_PASSWORD: 'old-secret' } }, /heslo aplikace bez účtu/],
+      ];
+      for (const [context, notice] of cases) {
+        tools = approving(context);
+        wordpress.logins.length = 0;
+        const data = await call('check_connection');
+        assert.match(data['notice'], notice);
+        assert.doesNotMatch(JSON.stringify(data), /old-secret/);
+        assert.ok(wordpress.logins.length > 0 && wordpress.logins.every((login) => login === 'writer'));
+      }
+      for (const context of [settings({}), settings({ user: 'writer', password: SECRET })]) {
+        tools = approving(context);
+        assert.equal((await call('check_connection'))['notice'], undefined);
+      }
+    });
+
+    it('is an error that names the missing half when no stored login can take its place', async () => {
+      const refusedWith = async (context: Partial<ToolContext>, pattern: RegExp): Promise<void> => {
+        tools = approving(context);
+        const { data } = await tools.run('check_connection', {});
+        assert.equal(data['code'], 'credentials-missing');
+        assert.match(String(data['error']), pattern);
+        assert.match(String(data['next_step']), /která polovina přihlášení chybí/);
+        assert.doesNotMatch(JSON.stringify(data), /old-secret|top-secret/);
+      };
+      await refusedWith(settings({ password: 'old-secret' }), /je heslo aplikace, ale chybí účet/);
+      // The account the user named is never replaced by another one; nor is a login of another site used.
+      store.items.set(itemName(SITE), { user: 'other', password: SECRET });
+      await refusedWith(settings({ user: 'writer' }), /je účet writer, ale chybí heslo aplikace/);
+      store.items.clear();
+      store.items.set(itemName('https://other.example.invalid'), { user: 'writer', password: SECRET });
+      await refusedWith(settings({ password: 'old-secret' }), /je heslo aplikace, ale chybí účet/);
+      assert.deepEqual(wordpress.logins, []);
+    });
+
+    it('does not stop the setup: the approved login is used by the other tools too', async () => {
+      tools = approving(settings({ password: 'old-secret' }));
+      await approve((await call('setup', { target: 'production' }))['approval_link']);
+      const done = await call('setup', { target: 'production' });
+      assert.equal(done['status'], 'done');
+      assert.match(done['notice'], /heslo aplikace bez účtu/);
+      assert.equal((await call('check_connection'))['user']['slug'], 'writer');
+    });
+
+    it('with another account than the approved one: the setup says that the other tools will refuse', async () => {
+      tools = approving(settings({ user: 'eva' }));
+      await approve((await call('setup', { target: 'production' }))['approval_link']);
+      const done = await call('setup', { target: 'production' });
+      assert.equal(done['status'], 'done');
+      assert.match(done['notice'], /je účet eva bez hesla aplikace, ale připojení je schválené jako writer/);
+      assert.equal((await tools.run('check_connection', {})).data['code'], 'credentials-missing');
+    });
+
+    it('is named by the setup when the site offers no approval', async () => {
+      wordpress.passwordApproval = null;
+      tools = approving(settings({ password: 'old-secret' }));
+      const data = await call('setup', { target: 'production' });
+      assert.equal(data['status'], 'credentials-missing');
+      assert.match(data['summary'], /vyplněné jen napůl/);
+    });
   });
 
   it('never gives a stored password to another site', async () => {

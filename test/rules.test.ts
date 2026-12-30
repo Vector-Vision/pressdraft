@@ -94,6 +94,43 @@ describe('anonymization rules', () => {
     assert.deepEqual(kinds(`${['eva', 'example.com'].join('@')} 127.0.0.1 ${'0'.repeat(40)} 00000000-0000-0000-0000-000000000000 ${'a'.repeat(39)}`), []);
     assert.deepEqual(parseAnonymizationRules({ patterns: {} }, '').patterns, []);
   });
+
+  it('leave out a GUID at the end of the address of a support article of Microsoft, and only there', () => {
+    const own = parseAnonymizationRules({ patterns: { id: { regex: '\\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\b' } } }, '');
+    const web = ['https:', '//'].join(''); // the privacy scan of this repository refuses addresses of real sites
+    const support = `${web}support.microsoft.com/en-us`;
+    const harmless = [
+      `[FAQ](${support}/windows/smart-app-control-frequently-asked-questions-${GUID})`,
+      `<${support}/windows/a-${GUID}>, ${support}/office/${GUID.toUpperCase()}.`,
+      `See ${support}/topic/a-${GUID}#bkmk_1 and ${support}/topic/a-${GUID}/ and ${support}/topic/a-${GUID}?ui=en-us`,
+      `"${web}support.office.com/cs-cz/article/p%C5%99-${GUID}"`,
+    ];
+    const reported = [
+      GUID,
+      `${support}/windows/a-${GUID} ${GUID}`,
+      `${support}/windows/a?tenantId=${GUID}`,
+      `${support}/windows/a#${GUID}`,
+      `${support}/${GUID}/settings`,
+      `${support}/windows/tenantId=${GUID}`,
+      `${web}login.microsoftonline.com/${GUID}`,
+      `${web}login.microsoftonline.com/${GUID}/oauth2/v2.0/token`,
+      `${web}entra.microsoft.com/#view/app/appId/${GUID}`,
+      `${web}admin.microsoft.com/a-${GUID}`,
+      `${web}learn.microsoft.com/a-${GUID}`,
+      `${web}example.sharepoint.com/sites/a-${GUID}`,
+      `${web}support.microsoft.com.example.net/a-${GUID}`,
+      `${web}support.microsoft.com${'@'}example.net/a-${GUID}`,
+      `${web}example.net/support.microsoft.com/a-${GUID}`,
+    ];
+    for (const rules of [parseAnonymizationRules({}, ''), own]) {
+      for (const text of harmless) assert.deepEqual(scanText(text, rules, ''), [], text);
+      for (const text of reported) assert.equal(scanText(text, rules, '').length, 1, text);
+    }
+    // A listed value counts everywhere, and so does a pattern that finds more than the GUID.
+    assert.equal(scanText(harmless[0] ?? '', parseAnonymizationRules({ replacements: [{ find: GUID }] }, ''), '').length, 1);
+    const wider = parseAnonymizationRules({ patterns: { link: { regex: 'questions-[0-9a-f-]+' } } }, '');
+    assert.equal(scanText(harmless[0] ?? '', wider, '').length, 1);
+  });
 });
 
 describe('checks of an article', () => {

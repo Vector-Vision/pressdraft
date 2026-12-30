@@ -20,7 +20,9 @@ Only the latest version gets fixes.
   that address for every site that is not on your computer. So a project from somebody else cannot redirect your
   password with its own profile.
 - **Passwords are not printed or written to files.** They come from the plugin settings, the environment or the
-  password store of the system, in this order; they are removed from error messages, and a profile that contains one is
+  password store of the system, in this order; half a login (a password without an account, or the reverse) is not used,
+  the stored one of the same site takes its place with a notice, but never one of another account than the one named.
+  Passwords are removed from error messages, and a profile that contains one is
   refused.
 - **Where the setup keeps a password, and why.** Without a password in the settings, the setup asks WordPress for one:
   the user approves the connection on the page of the site, and WordPress 7.0 or newer sends the password to a
