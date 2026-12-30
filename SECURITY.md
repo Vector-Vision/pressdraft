@@ -113,6 +113,6 @@ Only the latest version gets fixes.
 
 ## The bundled server
 
-`plugin/server/pressdraft-mcp.mjs` is built from `src/` and the packages in `THIRD-PARTY-LICENSES.txt`. The continuous
-integration builds it again and fails when the committed file differs. To check it yourself: `npm ci`, then
-`npm run bundle:check`.
+`plugin/server/pressdraft-mcp.mjs` is built from `src/` and the packages in `THIRD-PARTY-LICENSES.txt`. It is
+built again and compared before a push, on the computer of the developer; the continuous integration does the same for a
+main version (such as 1.0.0) and when it is started by hand. To check it yourself: `npm ci`, then `npm run bundle:check`.

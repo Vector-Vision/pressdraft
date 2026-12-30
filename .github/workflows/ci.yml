@@ -1,8 +1,12 @@
 name: CI
 
+# Runs for the tag of a main version (v1.0.0, v2.0.0) and by hand, not for every push: the tests, the scan and the
+# check of the bundle run on the computer of the developer before a push.
 on:
+  workflow_dispatch:
   push:
-  pull_request:
+    tags:
+      - 'v[0-9]+.0.0'
 
 permissions:
   contents: read

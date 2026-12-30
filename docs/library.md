@@ -149,8 +149,12 @@ The integration tests are skipped unless `PRESSDRAFT_TEST_URL`, `PRESSDRAFT_TEST
 images, publish one of the posts, and delete them all. Run them as an Author, and on an older WordPress too.
 
 The MCP server is in `src/mcp`, its bundle in `plugin/server`. The bundle is committed, because an installed plugin gets no
-`npm install`; the CI fails when it does not match the source. `claude plugin validate .` checks the marketplace and
-`claude plugin validate plugin` the plugin.
+`npm install`; `npm run bundle:check` fails when it does not match the source. `claude plugin validate .` checks the
+marketplace and `claude plugin validate plugin` the plugin.
+
+The CI (`.github/workflows/ci.yml`) runs only for the tag of a main version, such as `v1.0.0`, and when it is started by
+hand: **Actions → CI → Run workflow**, or `gh workflow run ci.yml`. So run `npm test`, `npm run scan` and
+`npm run bundle:check` before every push.
 
 The profile schema has one source, `src/profile/schema.ts`; `npm run schema` writes the JSON copy. Every text a user
 can see is in `src/messages`, in both languages.
