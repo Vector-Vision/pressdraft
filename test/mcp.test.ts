@@ -113,7 +113,7 @@ describe('the tools', () => {
     }
     // A code of the wrong form is refused before the site is asked.
     const before = wordpress.requests;
-    await refused('upload_draft', { article: 'stations', plan_code: 'plan_7h9gk' }, 'plan-code-invalid', /not made by pressdraft[\s\S]*must never be invented/);
+    await refused('upload_draft', { article: 'stations', plan_code: 'plan_7h9gk' }, 'plan-code-invalid', /not made by PressDraft[\s\S]*must never be invented/);
     assert.equal(wordpress.requests, before);
     await refused('upload_draft', { article: 'stations' }, 'arguments-invalid', /plan_code is missing/);
 
@@ -298,7 +298,7 @@ describe('credentials', () => {
     assert.doesNotMatch(other['summary'], /\/plugin configure|Claude Code/);
     assert.match(other['summary'], /environment variables/);
     assert.doesNotMatch(data['summary'], /npx|Read-Host/);
-    assert.match(data['summary'], /authorize-application\.php\?app_name=pressdraft/);
+    assert.match(data['summary'], /authorize-application\.php\?app_name=PressDraft/);
     assert.match(data['next_step'], /Never ask for the password/);
     await assert.rejects(readFile(path.join(project, PROFILE_FILE)), { code: 'ENOENT' });
   });
@@ -411,7 +411,7 @@ describe('the password from an approval in WordPress', () => {
     assert.equal(waiting['status'], 'awaiting-approval');
     assert.equal(waiting['browser_opened'], true);
     assert.deepEqual(opened, [waiting['approval_link']]);
-    assert.ok(waiting['approval_link'].startsWith(`${SITE}/wp-admin/authorize-application.php?app_name=pressdraft&app_id=`));
+    assert.ok(waiting['approval_link'].startsWith(`${SITE}/wp-admin/authorize-application.php?app_name=PressDraft&app_id=`));
     assert.match(waiting['form_link'], /^http:\/\/127\.0\.0\.1:\d+\/\?state=/);
     assert.match(waiting['next_step'], /call setup again/);
     await assert.rejects(readFile(path.join(project, PROFILE_FILE)), { code: 'ENOENT' });
@@ -575,11 +575,11 @@ describe('the password from an approval in WordPress', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     const expired = await call('setup', { target: 'production', url: SITE });
     assert.equal(expired['status'], 'approval-expired');
-    assert.match(expired['summary'], /unused password "pressdraft"/);
+    assert.match(expired['summary'], /unused password "PressDraft"/);
     tools = approving({ approvals });
     const again = await call('setup', { target: 'production', url: SITE });
     assert.equal(again['status'], 'awaiting-approval');
-    assert.match(again['summary'], /unused password "pressdraft".*profile\.php#application-passwords-section/s);
+    assert.match(again['summary'], /unused password "PressDraft".*profile\.php#application-passwords-section/s);
   });
 
   it('waits 30 minutes for an approval, and says that signing in alone is not enough', async () => {

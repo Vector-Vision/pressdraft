@@ -1,6 +1,6 @@
 {
   "name": "pressdraft",
-  "interface": { "displayName": "pressdraft" },
+  "interface": { "displayName": "PressDraft" },
   "plugins": [
     {
       "name": "pressdraft",

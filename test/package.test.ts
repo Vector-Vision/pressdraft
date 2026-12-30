@@ -599,7 +599,7 @@ describe('the folder for articles of the package', () => {
     assert.equal(of('${DESKTOP}${/}a'), path.join(home, 'Desktop', 'a'));
     assert.equal(of('${DOWNLOADS}${pathSeparator}a'), path.join(home, 'Downloads', 'a'));
     assert.equal(of(` ${path.join(root, 'x')} `), path.join(root, 'x'));
-    assert.match(of(''), /problem: The folder for articles of pressdraft is not set/);
+    assert.match(of(''), /problem: The folder for articles of PressDraft is not set/);
     assert.match(of(undefined), /not set/);
     assert.match(of('${user_config.project}'), /problem: .*contains a variable that is not known/);
     assert.match(of('${APPDATA}/x'), /not known/);

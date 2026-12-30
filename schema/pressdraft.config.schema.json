@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "pressdraft profile",
+  "title": "PressDraft profile",
   "type": "object",
   "description": "Settings of a project that writes drafts for one or more WordPress sites. Passwords never belong here.",
   "properties": {

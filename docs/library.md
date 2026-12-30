@@ -1,6 +1,6 @@
-# pressdraft for programmers
+# PressDraft for programmers
 
-The Node.js library, the command line program, the MCP server outside Claude Code, and the development of pressdraft.
+The Node.js library, the command line program, the MCP server outside Claude Code, and the development of PressDraft.
 To use the plugin, read [getting started](getting-started.md).
 
 ## The library

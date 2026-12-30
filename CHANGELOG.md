@@ -2,6 +2,13 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
+## 0.6.1 – not released yet
+
+- **The name is written PressDraft** in the apps, the guides, the messages and on the approval page of WordPress. A new
+  application password is therefore listed there as "PressDraft"; older ones keep the name "pressdraft" and work as
+  before. Nothing to do after the update: the commands, the name of the plugin, the files, the items in the password
+  store and the address of the repository stay `pressdraft`.
+
 ## 0.6.0 – 2026-12-29 (the first release on GitHub, with the package `pressdraft-0.6.0.mcpb`)
 
 - **A package for Claude Desktop and NEXI Studio:** `npm run mcpb` builds `dist-mcpb/pressdraft-<version>.mcpb` from

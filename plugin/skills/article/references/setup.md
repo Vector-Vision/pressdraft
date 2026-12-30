@@ -9,7 +9,7 @@ Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a
 2. Call `setup` with `target`, and with `url`, `language` (`en` or `cs`) and `approver` as far as the user gave them.
    Pass on what the setup says about the role of the account and about the author from the settings.
 3. Status `awaiting-approval`: the browser shows the approval of an application password in WordPress (or, for an
-   older WordPress, a page of pressdraft with a form). Tell the user to sign in there as the account for the tool, not
+   older WordPress, a page of PressDraft with a form). Tell the user to sign in there as the account for the tool, not
    as an administrator (in a private window if the browser is signed in as somebody else), and to approve. If
    `browser_opened` is false, give them `approval_link`, or `form_link` for an older WordPress. When they say it is
    done, call `setup` again with the same arguments; it waits for the approval and goes on, and stores the password in
@@ -17,7 +17,7 @@ Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a
    revoked; repeat with the right account. `approval-rejected`, `approval-expired`: ask whether to try again.
    `password-kept`, `password-stored`, `password-checked`: the password arrived, but the site was slow; tell the user not
    to approve again and call `setup` again with the same arguments. `password-invalid`: WordPress did not accept it;
-   ask whether to try again. Pass on a warning about an unused password "pressdraft" left in WordPress.
+   ask whether to try again. Pass on a warning about an unused password "PressDraft" left in WordPress.
    The role of the account is the user's choice: Editor can make another user the author but may edit the posts of
    others; Author is safer, and the author is then set in WordPress. Never ask for the password in the conversation.
    Status `credentials-missing` (the site offers no approval): give the user the instructions from the result.

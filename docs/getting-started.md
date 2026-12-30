@@ -1,10 +1,10 @@
-# Getting started with pressdraft
+# Getting started with PressDraft
 
 From the installation to your first published article. Czech version: [Začínáme](zaciname.md).
 
 ## How it works
 
-pressdraft lets Claude write articles for your WordPress site and store them there as **drafts**. You work in one
+PressDraft lets Claude write articles for your WordPress site and store them there as **drafts**. You work in one
 folder on your computer, the **project**. You put your notes, scripts and screenshots into it; Claude writes the article
 next to them, anonymizes what must not be published, and uploads the draft after you have approved a plan. You read the
 draft in WordPress, correct it there if you like, and publish it yourself.
@@ -13,7 +13,7 @@ draft in WordPress, correct it there if you like, and publish it yourself.
 |---|---|
 | you | gives the source material, approves the outline and every plan, looks at the images, publishes in WordPress |
 | Claude | reads the material, writes the article in your style, anonymizes, checks, plans and uploads the draft |
-| pressdraft | converts the article to WordPress blocks, writes drafts only, never overwrites edits made in WordPress |
+| PressDraft | converts the article to WordPress blocks, writes drafts only, never overwrites edits made in WordPress |
 
 The project looks like this once the first article is under way:
 
@@ -61,8 +61,8 @@ my-blog/                       ← the project: open Claude in this folder
   SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
   ```
 
-- **The categories exist.** pressdraft never creates a category; create them in WordPress first. New tags are created
-  in WordPress too; pressdraft uses existing ones.
+- **The categories exist.** PressDraft never creates a category; create them in WordPress first. New tags are created
+  in WordPress too; PressDraft uses existing ones.
 
 **An account for the tool.** Best is a WordPress user of its own, e.g. `writer-bot`, so that you can revoke its
 password alone. Choose its role:
@@ -74,7 +74,7 @@ password alone. Choose its role:
 
 Never use an administrator.
 
-**The password: nothing to do now.** pressdraft signs in with an *application password* of this account, which works
+**The password: nothing to do now.** PressDraft signs in with an *application password* of this account, which works
 only for programs and can be revoked at any time. You do not make it by hand: in step 6 the setup opens WordPress in
 your browser, you click **Approve**, and the password goes straight to the password store of your system. Just know
 the user name and password you sign in with as that account.
@@ -94,14 +94,14 @@ In older versions, two commands:
 /plugin install pressdraft@pressdraft
 ```
 
-In the Claude app you can also use **+** → **Add plugins**; pressdraft appears there once its marketplace was added,
+In the Claude app you can also use **+** → **Add plugins**; PressDraft appears there once its marketplace was added,
 e.g. with the second set of commands.
 
 ## 4. Fill in the address
 
-- **Claude app:** the installation opens no form. Open **Settings → Plugins → pressdraft → Settings** (marked **Needs
+- **Claude app:** the installation opens no form. Open **Settings → Plugins → PressDraft → Settings** (marked **Needs
   setup**), enter the address and click **Save**.
-- **Terminal:** `/plugin install` asks for the address. Later: `/plugin` → **Installed** → pressdraft →
+- **Terminal:** `/plugin install` asks for the address. Later: `/plugin` → **Installed** → PressDraft →
   **Configure options**, or `/plugin configure pressdraft@pressdraft`.
 
 | Field | Required | What to enter |
@@ -113,7 +113,7 @@ e.g. with the second set of commands.
 | Test site: … | no | the same for a test site |
 
 **The settings apply to sessions started after you saved them.** Start a new session after a change. Without the
-address, Claude Code does not start the tools of pressdraft at all, and the plugin stays marked **Needs setup**.
+address, Claude Code does not start the tools of PressDraft at all, and the plugin stays marked **Needs setup**.
 
 Claude never asks for the password, and you should never type it into the conversation.
 
@@ -130,7 +130,7 @@ Every time you work on articles, open Claude in this folder.
 
 Say:
 
-> Set up my WordPress site with pressdraft.
+> Set up my WordPress site with PressDraft.
 
 **The first time, WordPress asks for your approval.** The setup opens a page of your site in the browser:
 
@@ -138,12 +138,12 @@ Say:
    private window. The password is made for whoever is signed in.
 2. Sign in as the account from step 2 and click **Yes, I approve of this connection**. Signing in alone is not
    enough. The approval stays open for 30 minutes.
-3. The page says that pressdraft received the password. Go back to the conversation and say "Go on." The setup checks
+3. The page says that PressDraft received the password. Go back to the conversation and say "Go on." The setup checks
    the account and stores the password in the password store of your system (Windows Credential Manager, the macOS
    keychain, the Secret Service on Linux), only for this site. You never see or copy it.
 
-WordPress 7.0 and newer send the password back to pressdraft by themselves. With an older WordPress, the setup opens a
-page of pressdraft instead: approve on the page it links to, copy the password WordPress shows and paste it there.
+WordPress 7.0 and newer send the password back to PressDraft by themselves. With an older WordPress, the setup opens a
+page of PressDraft instead: approve on the page it links to, copy the password WordPress shows and paste it there.
 An administrator account is refused: its password is revoked at once.
 
 Claude asks a few questions (the language of the messages, whether it is a test site, who approves the plans) and then
@@ -203,7 +203,7 @@ There are two ways to work with pressdraft:
 - **The skill `/pressdraft:article`** goes the whole way: from source material to a draft. Claude uses it by itself when
   you ask for an article; you can also type `/pressdraft:article`.
 - **The agent `pressdraft:editor`** is for finished articles: checking, uploading, a link to the next part, a change in
-  one place. Ask for it by name: "Let the pressdraft editor check and upload the article …".
+  one place. Ask for it by name: "Let the PressDraft editor check and upload the article …".
 
 Say, for example:
 
@@ -229,7 +229,7 @@ More sentences that work:
 
 ## 10. Images: anonymized copies
 
-The checks of pressdraft look for private data in the text and the scripts, **not in images**. For every image Claude
+The checks of PressDraft look for private data in the text and the scripts, **not in images**. For every image Claude
 uses the tool `redact_image`: it covers the areas Claude names with a solid colour, can crop and shrink the image, and
 writes a copy without metadata (location, camera, author) to `images/`. The original in `source/` stays as it is and
 is never uploaded.
@@ -268,10 +268,10 @@ After the upload Claude reports the status (`draft`), the ID and the link to the
 ## 12. Proofread and publish in WordPress
 
 Open the draft in WordPress, read it, and correct whatever you like right there. **Edits made in WordPress are kept**:
-pressdraft never overwrites them. If you upload the article again, the plan says `edited-in-wordpress`, shows the
+PressDraft never overwrites them. If you upload the article again, the plan says `edited-in-wordpress`, shows the
 differences and writes nothing. Claude takes the changes into `article.md` only when you ask for it.
 
-Publish the post in WordPress. pressdraft never publishes.
+Publish the post in WordPress. PressDraft never publishes.
 
 ## 13. After publishing
 
@@ -284,18 +284,18 @@ Publish the post in WordPress. pressdraft never publishes.
 
 | Problem | What to do |
 |---|---|
-| Claude has no pressdraft tools, or says the plugin did not start | Is the address filled in (step 4)? Without it Claude Code does not start the tools; then start a new session. Ask Claude: "Is Node.js 22 or newer installed?" If not, install it (step 1). Check that the plugin is enabled (Settings → Plugins, or `/plugin` → Installed). After installing or changing the settings, start a new session. |
+| Claude has no PressDraft tools, or says the plugin did not start | Is the address filled in (step 4)? Without it Claude Code does not start the tools; then start a new session. Ask Claude: "Is Node.js 22 or newer installed?" If not, install it (step 1). Check that the plugin is enabled (Settings → Plugins, or `/plugin` → Installed). After installing or changing the settings, start a new session. |
 | The setup says that the password was received but the site did not answer in time | Do not approve again. Say "Go on": the setup goes on with the same password. A slow site may need a few such steps. |
-| The setup says that an unused password "pressdraft" may be left in WordPress | An earlier approval did not end in a stored password. In WordPress, under Users → Profile → Application passwords, revoke the "pressdraft" password that is not used (the stored one shows a recent "Last used"). |
+| The setup says that an unused password "PressDraft" may be left in WordPress | An earlier approval did not end in a stored password. In WordPress, under Users → Profile → Application passwords, revoke the "PressDraft" password that is not used (the stored one shows a recent "Last used"). |
 | Codex: a tool says that it does not know the folder of the project | Start the conversation in the folder of your site. Codex then gives that folder to the tool; otherwise the tool asks for it. |
 | The answer is "working" | The site answers slowly. In Claude Code and Codex the work goes on: say "Go on". In NEXI Studio there is no result yet: the agent should call again in the same answer; if it ends the answer instead, say "Go on". Nothing is written twice. |
 | The setup waits for an approval, but no browser opened | Ask Claude for the approval link and open it yourself (in a private window if you are signed in as somebody else). |
 | The setup says that the site does not offer application passwords | A security plugin switched them off, or the site has no https. Ask the administrator of the site to allow them. |
 | The setup refused an administrator | Sign in as the account for the tool, e.g. in a private window, and run the setup again. |
-| The setup says that the password could not be stored | Your system has no password store pressdraft can use (on Linux: install `secret-tool` and a keyring). Enter the account and the application password in the settings (step 4) instead. |
+| The setup says that the password could not be stored | Your system has no password store PressDraft can use (on Linux: install `secret-tool` and a keyring). Enter the account and the application password in the settings (step 4) instead. |
 | 401, "not signed in", "credentials invalid" | The password was revoked in WordPress, or the settings hold a wrong one. Say "Forget the stored password" and run the setup again, or correct the settings (the **application** password, not the login password). Check that a security plugin has not switched application passwords off. If both are right, the hosting drops the header `Authorization` (step 2). |
 | 403, "not allowed" | The role of the account is too low (Contributor or Subscriber), or a security plugin blocks the REST API. |
-| The site does not answer, or the REST API is not found | Check the address: exactly as in the browser, with or without `www`, with `https`. pressdraft does not follow redirects. Open `https://<your site>/?rest_route=/` in the browser. |
+| The site does not answer, or the REST API is not found | Check the address: exactly as in the browser, with or without `www`, with `https`. PressDraft does not follow redirects. Open `https://<your site>/?rest_route=/` in the browser. |
 | "The password belongs to another site" | The address in the profile and in the settings differ, e.g. with and without `www`. Nothing was sent. Make them the same. |
 | A category is missing | Create it in WordPress, then say "Read the categories of my site again." |
 | The plan says `edited-in-wordpress` | Not an error: somebody edited the draft in WordPress, and that version counts. Nothing is uploaded. |
@@ -304,9 +304,9 @@ Publish the post in WordPress. pressdraft never publishes.
 ## Update and uninstall
 
 **Updates.** Plugins from other marketplaces than Anthropic's are not updated automatically unless you switch that on.
-To update now: `/plugin` → **Installed** → pressdraft → **Update now**, or `claude plugin update pressdraft@pressdraft`
+To update now: `/plugin` → **Installed** → PressDraft → **Update now**, or `claude plugin update pressdraft@pressdraft`
 in a terminal. The new version is used from the next session on. To update automatically: `/plugin` →
-**Marketplaces** → pressdraft → switch auto-update on. Read the [changelog](../CHANGELOG.md) after an update: a new
+**Marketplaces** → PressDraft → switch auto-update on. Read the [changelog](../CHANGELOG.md) after an update: a new
 version may have new settings. Source:
 [Claude Code documentation, Discover and install plugins](https://code.claude.com/docs/en/discover-plugins).
 
@@ -318,7 +318,7 @@ then it is useless wherever it is left. Your project folder and your articles ar
 
 ## ChatGPT (Codex)
 
-pressdraft works with Codex in the ChatGPT app too: the same tools and the same skill, with a manifest of its own.
+PressDraft works with Codex in the ChatGPT app too: the same tools and the same skill, with a manifest of its own.
 Tried in the ChatGPT app on Windows: on 2026-12-27 from a local folder, on 2026-12-28 added from GitHub, including
 the question who the author is, both against a local test site. Not tried yet: the approval page of WordPress from
 the app (the password was stored already), macOS and Linux.
@@ -326,8 +326,8 @@ the app (the password was stored already), macOS and Linux.
 1. **Node.js 22 or newer** and **WordPress** as in steps 1 and 2.
 2. **Install in the app:** on the page of plugins, add a marketplace of plugins with the source
    `Vector-Vision/pressdraft`; the app accepts a GitHub repository, a Git URL or a local folder, and the other fields
-   stay empty. Then install pressdraft from the catalog of that marketplace. The detail of the installed plugin shows
-   the MCP server pressdraft, the skill Article and the version.
+   stay empty. Then install PressDraft from the catalog of that marketplace. The detail of the installed plugin shows
+   the MCP server PressDraft, the skill Article and the version.
 
    **Or in a terminal**, where the command `codex` works:
 
@@ -338,12 +338,12 @@ the app (the password was stored already), macOS and Linux.
 
    `codex plugin list` then shows `pressdraft@pressdraft  installed, enabled`. The tools are there in conversations
    started after the installation.
-3. **The project:** start the conversation in the folder of your site, as in step 5. pressdraft takes the working
+3. **The project:** start the conversation in the folder of your site, as in step 5. PressDraft takes the working
    folder of the conversation as the project; it never works in the folder of the plugin, the home folder or the root
    of a drive.
 4. **Set up the site:** there are no plugin settings in Codex, so name the address in the conversation:
 
-   > Set up my WordPress site https://blog.example.org for pressdraft.
+   > Set up my WordPress site https://blog.example.org for PressDraft.
 
    The approval in WordPress is the same as in step 6, and the password goes to the password store of your system,
    for that address only. If the account may make another user the author, Codex then asks you who the author of new
@@ -400,7 +400,7 @@ site was already in the password store, so the approval in WordPress was not tri
    ([Claude Help Center: Getting started with local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop),
    read 2026-12-28). The package is not signed; Claude Desktop installs it all the same. Fill in the two settings and
    check that the extension is on: while a required setting is missing, Claude Desktop does not turn it on by itself.
-3. **Set up the site:** in a new conversation say "Set up my WordPress site for pressdraft." The approval page of
+3. **Set up the site:** in a new conversation say "Set up my WordPress site for PressDraft." The approval page of
    WordPress opens in the browser; approve it, then say "Go on". If the account may make another user the author,
    Claude asks you who it is.
 4. **The first article:** put the source material into the folder `inbox/<topic>/` of the folder for articles, then
@@ -426,7 +426,7 @@ author.
 A small local model writes a weaker text than a large one and gets lost more easily. It helps to send the steps one by
 one (setup, article, plan, approval) and to read the article before you approve.
 
-NEXI Studio starts the server for each answer of the agent and ends it after the answer. pressdraft is made for that:
+NEXI Studio starts the server for each answer of the agent and ends it after the answer. PressDraft is made for that:
 the approval waits in a small process of its own, and an upload cut off in the middle is found and finished by the next
 plan, never made twice.
 
@@ -436,9 +436,9 @@ plan, never made twice.
    and click **Importovat a přidat**. The server appears among the external
    servers.
 3. **In a conversation:** choose the server under **+ → 🔌 MCP servery…** in the Chat, or in the tab **Nástroje** of an
-   agent. Every call of a tool is allowed according to **Nastavení → Agenti**; allow the tools of pressdraft when the
+   agent. Every call of a tool is allowed according to **Nastavení → Agenti**; allow the tools of PressDraft when the
    app asks.
-4. **Set up the site:** "Set up my WordPress site for pressdraft." The answer gives the approval link; if no browser
+4. **Set up the site:** "Set up my WordPress site for PressDraft." The answer gives the approval link; if no browser
    opened, open it yourself. Approve it in WordPress, then say "Go on" in a new message. If the account may make another user the
    author, the agent asks you who it is.
 5. **The first article:** as in Claude Desktop, step 4. The agent calls `guide` and works through `read_file` and
@@ -458,10 +458,10 @@ Good to know about NEXI Studio:
   the colon or equals sign, e.g. `-Password <password>`, or edit that part of the file yourself.
 - If a tool says that the folder for articles cannot be used, import the package again with "nahradit novou verzí"
   and choose the folder with **Vybrat…**; a new conversation then uses it.
-- A call may take at most 2 minutes; pressdraft answers "working" after 100 seconds and the agent should call again in
+- A call may take at most 2 minutes; PressDraft answers "working" after 100 seconds and the agent should call again in
   the same answer. "working" means that there is no result yet: no plan, nothing uploaded. If the answer ends first
   (a small model may do that), the next call starts again from the beginning; on a slow site say "Go on" once more.
-  pressdraft reads the site several requests at a time, and an upload starts no write in the last quarter of a call,
+  PressDraft reads the site several requests at a time, and an upload starts no write in the last quarter of a call,
   so that no write is cut off.
 - If nobody has chosen the author of new drafts and the account may choose one, the plan warns about it. Say who the
   author is (also your own account) and the agent saves it with `setup`.

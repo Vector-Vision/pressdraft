@@ -1,10 +1,10 @@
-# Začínáme s pressdraftem
+# Začínáme s PressDraftem
 
 Od instalace po první zveřejněný článek. English version: [Getting started](getting-started.md).
 
 ## Jak to funguje
 
-pressdraft nechá Clauda psát články pro váš web s WordPressem a ukládat je tam jako **koncepty**. Pracujete v jedné
+PressDraft nechá Clauda psát články pro váš web s WordPressem a ukládat je tam jako **koncepty**. Pracujete v jedné
 složce na svém počítači, v **projektu**. Dáte do ní poznámky, skripty a screenshoty; Claude vedle nich napíše článek,
 anonymizuje, co se nesmí zveřejnit, a po schválení plánu nahraje koncept. Koncept si přečtete ve WordPressu, případně
 ho tam opravíte, a zveřejníte ho sami.
@@ -13,7 +13,7 @@ ho tam opravíte, a zveřejníte ho sami.
 |---|---|
 | vy | dodáte podklady, schválíte osnovu a každý plán, prohlédnete obrázky, zveřejníte ve WordPressu |
 | Claude | přečte podklady, napíše článek vaším stylem, anonymizuje, zkontroluje, naplánuje a nahraje koncept |
-| pressdraft | převede článek na bloky WordPressu, zapisuje jen koncepty, nikdy nepřepíše úpravy udělané ve WordPressu |
+| PressDraft | převede článek na bloky WordPressu, zapisuje jen koncepty, nikdy nepřepíše úpravy udělané ve WordPressu |
 
 Projekt vypadá po rozběhnutí prvního článku takhle:
 
@@ -60,8 +60,8 @@ muj-blog/                      ← projekt: v této složce otevírejte Clauda
   SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
   ```
 
-- **Kategorie existují.** pressdraft nikdy kategorii nezakládá; vytvořte je nejdřív ve WordPressu. Nové štítky se
-  zakládají také ve WordPressu; pressdraft používá existující.
+- **Kategorie existují.** PressDraft nikdy kategorii nezakládá; vytvořte je nejdřív ve WordPressu. Nové štítky se
+  zakládají také ve WordPressu; PressDraft používá existující.
 
 **Účet pro nástroj.** Nejlepší je samostatný uživatel WordPressu, třeba `writer-bot`, abyste mohli jeho heslo kdykoli
 zrušit zvlášť. Zvolte jeho roli:
@@ -73,7 +73,7 @@ zrušit zvlášť. Zvolte jeho roli:
 
 Nikdy nepoužívejte administrátora.
 
-**Heslo: teď nic nedělejte.** pressdraft se přihlašuje *heslem aplikace* tohoto účtu; funguje jen pro programy a dá se
+**Heslo: teď nic nedělejte.** PressDraft se přihlašuje *heslem aplikace* tohoto účtu; funguje jen pro programy a dá se
 kdykoli zrušit. Ručně ho nevytváříte: v kroku 6 nastavení otevře WordPress v prohlížeči, vy kliknete na **Schválit**
 a heslo půjde rovnou do úložiště hesel vašeho systému. Stačí znát jméno a heslo, kterými se jako tento účet
 přihlašujete.
@@ -93,14 +93,14 @@ Ve starších verzích dva příkazy:
 /plugin install pressdraft@pressdraft
 ```
 
-V aplikaci Claude jde také **+** → **Add plugins**; pressdraft se tam objeví, až bude přidaný jeho marketplace, třeba
+V aplikaci Claude jde také **+** → **Add plugins**; PressDraft se tam objeví, až bude přidaný jeho marketplace, třeba
 druhou dvojicí příkazů.
 
 ## 4. Vyplňte adresu
 
-- **Aplikace Claude:** instalace žádný formulář neotevře. Otevřete **Settings → Plugins → pressdraft → Settings**
+- **Aplikace Claude:** instalace žádný formulář neotevře. Otevřete **Settings → Plugins → PressDraft → Settings**
   (s označením **Needs setup**), zadejte adresu a klikněte na **Save**.
-- **Terminál:** `/plugin install` se na adresu zeptá. Později: `/plugin` → **Installed** → pressdraft →
+- **Terminál:** `/plugin install` se na adresu zeptá. Později: `/plugin` → **Installed** → PressDraft →
   **Configure options**, nebo `/plugin configure pressdraft@pressdraft`.
 
 | Pole | Povinné | Co zadat |
@@ -112,7 +112,7 @@ druhou dvojicí příkazů.
 | Test site: … | ne | totéž pro testovací web |
 
 **Nastavení platí pro relace spuštěné po uložení.** Po změně začněte novou relaci. Bez adresy Claude Code nástroje
-pressdraftu vůbec nespustí a plugin zůstane označený **Needs setup**.
+PressDraftu vůbec nespustí a plugin zůstane označený **Needs setup**.
 
 Claude se na heslo nikdy neptá a vy ho do konverzace nikdy nepište.
 
@@ -129,7 +129,7 @@ Kdykoli pracujete na článcích, otevírejte Clauda v této složce.
 
 Řekněte:
 
-> Nastav můj web s WordPressem pro pressdraft.
+> Nastav můj web s WordPressem pro PressDraft.
 
 **Napoprvé WordPress požádá o schválení.** Nastavení otevře v prohlížeči stránku vašeho webu:
 
@@ -137,11 +137,11 @@ Kdykoli pracujete na článcích, otevírejte Clauda v této složce.
    anonymního okna. Heslo vznikne tomu, kdo je přihlášený.
 2. Přihlaste se jako účet z kroku 2 a potvrďte schválení připojení (anglicky **Yes, I approve of this connection**).
    Samotné přihlášení nestačí. Schválení platí 30 minut.
-3. Stránka ukáže, že pressdraft heslo převzal. Vraťte se do konverzace a řekněte „Pokračuj.“ Nastavení ověří účet a
+3. Stránka ukáže, že PressDraft heslo převzal. Vraťte se do konverzace a řekněte „Pokračuj.“ Nastavení ověří účet a
    heslo uloží do úložiště hesel systému (Správce pověření Windows, Klíčenka macOS, Secret Service v Linuxu), jen pro
    tento web. Heslo nikdy neuvidíte ani nekopírujete.
 
-WordPress 7.0 a novější pošle heslo pressdraftu sám. U staršího WordPressu otevře nastavení místo toho stránku
+WordPress 7.0 a novější pošle heslo PressDraftu sám. U staršího WordPressu otevře nastavení místo toho stránku
 pressdraftu: připojení schvalte na stránce, na kterou odkazuje, heslo, které WordPress ukáže, zkopírujte a vložte tam.
 Účet administrátora se odmítne a jeho heslo se hned zruší.
 
@@ -194,12 +194,12 @@ Co Claude umí přečíst, popisuje [dokumentace Claude Code](https://code.claud
 
 ## 9. Nechte Clauda napsat článek
 
-S pressdraftem jde pracovat dvěma způsoby:
+S PressDraftem jde pracovat dvěma způsoby:
 
 - **Skill `/pressdraft:article`** projde celou cestu: od podkladů po koncept. Claude ho použije sám, když požádáte
   o článek; můžete také napsat `/pressdraft:article`.
 - **Agent `pressdraft:editor`** je na hotové články: kontrolu, nahrání, odkaz na další díl, změnu na jednom místě.
-  Požádejte o něj jménem: „Ať pressdraft editor zkontroluje a nahraje článek …“.
+  Požádejte o něj jménem: „Ať PressDraft editor zkontroluje a nahraje článek …“.
 
 Řekněte například:
 
@@ -224,7 +224,7 @@ Další věty, které fungují:
 
 ## 10. Obrázky: anonymizované kopie
 
-Kontroly pressdraftu hledají soukromé údaje v textu a ve skriptech, **ne v obrázcích**. Na každý obrázek Claude použije
+Kontroly PressDraftu hledají soukromé údaje v textu a ve skriptech, **ne v obrázcích**. Na každý obrázek Claude použije
 nástroj `redact_image`: zakryje oblasti, které určí, plnou barvou, umí obrázek oříznout a zmenšit a kopii zapíše bez
 metadat (poloha, fotoaparát, autor) do `images/`. Originál ve `source/` zůstane, jak je, a nikdy se nenahraje.
 
@@ -262,10 +262,10 @@ Po nahrání Claude ohlásí stav (`draft`), ID a odkaz na koncept.
 ## 12. Korektura a zveřejnění ve WordPressu
 
 Otevřete koncept ve WordPressu, přečtěte ho a opravte, co chcete, rovnou tam. **Úpravy ve WordPressu zůstanou**:
-pressdraft je nikdy nepřepíše. Když článek nahrajete znovu, plán řekne `edited-in-wordpress` (upraveno ve WordPressu),
+PressDraft je nikdy nepřepíše. Když článek nahrajete znovu, plán řekne `edited-in-wordpress` (upraveno ve WordPressu),
 ukáže rozdíly a nic nezapíše. Claude změny převezme do `article.md`, jen když o to požádáte.
 
-Příspěvek zveřejněte ve WordPressu. pressdraft nikdy nezveřejňuje.
+Příspěvek zveřejněte ve WordPressu. PressDraft nikdy nezveřejňuje.
 
 ## 13. Po zveřejnění
 
@@ -278,18 +278,18 @@ Příspěvek zveřejněte ve WordPressu. pressdraft nikdy nezveřejňuje.
 
 | Problém | Co dělat |
 |---|---|
-| Claude nemá nástroje pressdraftu nebo říká, že se plugin nespustil | Je vyplněná adresa (krok 4)? Bez ní Claude Code nástroje nespustí; pak začněte novou relaci. Zeptejte se Clauda: „Je nainstalovaný Node.js 22 nebo novější?“ Pokud ne, nainstalujte ho (krok 1). Ověřte, že je plugin zapnutý (Settings → Plugins, nebo `/plugin` → Installed). Po instalaci nebo změně nastavení začněte novou relaci. |
+| Claude nemá nástroje PressDraftu nebo říká, že se plugin nespustil | Je vyplněná adresa (krok 4)? Bez ní Claude Code nástroje nespustí; pak začněte novou relaci. Zeptejte se Clauda: „Je nainstalovaný Node.js 22 nebo novější?“ Pokud ne, nainstalujte ho (krok 1). Ověřte, že je plugin zapnutý (Settings → Plugins, nebo `/plugin` → Installed). Po instalaci nebo změně nastavení začněte novou relaci. |
 | Nastavení říká, že heslo přišlo, ale web neodpověděl včas | Neschvalujte znovu. Řekněte „Pokračuj“: nastavení pokračuje se stejným heslem. Pomalý web může potřebovat několik takových kroků. |
-| Nastavení říká, že ve WordPressu mohlo zůstat nepoužité heslo „pressdraft“ | Dřívější schválení neskončilo uloženým heslem. Ve WordPressu v části Uživatelé → Profil → Hesla aplikací zrušte to heslo „pressdraft“, které se nepoužívá (uložené má nedávné „Naposledy použito“). |
+| Nastavení říká, že ve WordPressu mohlo zůstat nepoužité heslo „PressDraft“ | Dřívější schválení neskončilo uloženým heslem. Ve WordPressu v části Uživatelé → Profil → Hesla aplikací zrušte to heslo „PressDraft“, které se nepoužívá (uložené má nedávné „Naposledy použito“). |
 | Codex: nástroj říká, že nezná složku projektu | Začněte konverzaci ve složce svého webu. Codex pak tu složku nástroji předá; jinak se na ni nástroj zeptá. |
 | Odpověď je „working“ | Web odpovídá pomalu. V Claude Code a Codexu práce pokračuje: řekněte „Pokračuj“. V NEXI Studiu výsledek zatím není: agent má v téže odpovědi zavolat znovu; když odpověď místo toho ukončí, řekněte „Pokračuj“. Nic se nezapíše dvakrát. |
 | Nastavení čeká na schválení, ale prohlížeč se neotevřel | Řekněte si Claudovi o odkaz na schválení a otevřete ho sami (v anonymním okně, jste-li přihlášení jako někdo jiný). |
 | Nastavení hlásí, že web hesla aplikací nenabízí | Vypnul je bezpečnostní plugin, nebo web nemá https. Požádejte správce webu, aby je povolil. |
 | Nastavení odmítlo administrátora | Přihlaste se jako účet pro nástroj, třeba v anonymním okně, a spusťte nastavení znovu. |
-| Nastavení hlásí, že heslo nejde uložit | Systém nemá úložiště hesel, které pressdraft umí použít (v Linuxu nainstalujte `secret-tool` a klíčenku). Zadejte místo toho účet a heslo aplikace do nastavení (krok 4). |
+| Nastavení hlásí, že heslo nejde uložit | Systém nemá úložiště hesel, které PressDraft umí použít (v Linuxu nainstalujte `secret-tool` a klíčenku). Zadejte místo toho účet a heslo aplikace do nastavení (krok 4). |
 | 401, „nepřihlášeno“, „neplatné údaje“ | Heslo bylo ve WordPressu zrušeno, nebo je v nastavení špatné. Řekněte „Zapomeň uložené heslo“ a spusťte nastavení znovu, nebo opravte nastavení (heslo **aplikace**, ne přihlašovací heslo). Ověřte, že hesla aplikací nevypnul bezpečnostní plugin. Je-li obojí správně, hosting zahazuje hlavičku `Authorization` (krok 2). |
 | 403, „nemáte oprávnění“ | Role účtu je příliš nízká (Přispěvatel nebo Odběratel), nebo REST API blokuje bezpečnostní plugin. |
-| Web neodpovídá nebo REST API není nalezeno | Zkontrolujte adresu: přesně jako v prohlížeči, s `www` nebo bez, s `https`. pressdraft nesleduje přesměrování. Otevřete `https://<váš web>/?rest_route=/` v prohlížeči. |
+| Web neodpovídá nebo REST API není nalezeno | Zkontrolujte adresu: přesně jako v prohlížeči, s `www` nebo bez, s `https`. PressDraft nesleduje přesměrování. Otevřete `https://<váš web>/?rest_route=/` v prohlížeči. |
 | „Heslo patří k jinému webu“ | Adresa v profilu a v nastavení se liší, třeba s `www` a bez. Nic se neodeslalo. Sjednoťte je. |
 | Chybí kategorie | Založte ji ve WordPressu a řekněte „Načti znovu kategorie mého webu.“ |
 | Plán říká `edited-in-wordpress` | Není to chyba: někdo upravil koncept ve WordPressu a ta verze platí. Nic se nenahraje. |
@@ -298,9 +298,9 @@ Příspěvek zveřejněte ve WordPressu. pressdraft nikdy nezveřejňuje.
 ## Aktualizace a odinstalace
 
 **Aktualizace.** Pluginy z jiných marketplaces než od Anthropicu se samy neaktualizují, dokud to nezapnete.
-Aktualizace hned: `/plugin` → **Installed** → pressdraft → **Update now**, nebo v terminálu
+Aktualizace hned: `/plugin` → **Installed** → PressDraft → **Update now**, nebo v terminálu
 `claude plugin update pressdraft@pressdraft`. Nová verze platí od další relace. Automatické aktualizace: `/plugin` →
-**Marketplaces** → pressdraft → zapnout auto-update. Po aktualizaci si přečtěte [seznam změn](../CHANGELOG.md): nová
+**Marketplaces** → PressDraft → zapnout auto-update. Po aktualizaci si přečtěte [seznam změn](../CHANGELOG.md): nová
 verze může mít nová nastavení. Zdroj:
 [dokumentace Claude Code, Discover and install plugins](https://code.claude.com/docs/en/discover-plugins).
 
@@ -312,7 +312,7 @@ Složky projektu a vašich článků se odinstalace nedotkne.
 
 ## ChatGPT (Codex)
 
-pressdraft funguje i s Codexem v aplikaci ChatGPT: stejné nástroje i skill, jen s vlastním manifestem. Vyzkoušeno
+PressDraft funguje i s Codexem v aplikaci ChatGPT: stejné nástroje i skill, jen s vlastním manifestem. Vyzkoušeno
 v aplikaci ChatGPT ve Windows: 2026-12-27 z místní složky, 2026-12-28 přidáním z GitHubu včetně otázky na autora,
 v obou případech proti místnímu testovacímu webu. Zatím nevyzkoušeno: stránka schválení ve WordPressu z aplikace
 (heslo už bylo uložené), macOS a Linux.
@@ -320,8 +320,8 @@ v obou případech proti místnímu testovacímu webu. Zatím nevyzkoušeno: str
 1. **Node.js 22 nebo novější** a **WordPress** jako v krocích 1 a 2.
 2. **Instalace v aplikaci:** na stránce **Pluginy** klikněte na **Přidat**. V okně **Přidat tržiště s pluginy** zadejte
    do pole **Zdroj** `Vector-Vision/pressdraft` (aplikace přijme repozitář na GitHubu, adresu Gitu nebo místní složku),
-   pole **Git reference** a **Řídké cesty** nechte prázdná a klikněte na **Přidat tržiště**. Pak nainstalujte pressdraft
-   z katalogu tohoto tržiště (**Procházet katalog**). Detail nainstalovaného pluginu ukazuje MCP server pressdraft,
+   pole **Git reference** a **Řídké cesty** nechte prázdná a klikněte na **Přidat tržiště**. Pak nainstalujte PressDraft
+   z katalogu tohoto tržiště (**Procházet katalog**). Detail nainstalovaného pluginu ukazuje MCP server PressDraft,
    skill Article a verzi.
 
    **Nebo v terminálu**, kde funguje příkaz `codex`:
@@ -333,11 +333,11 @@ v obou případech proti místnímu testovacímu webu. Zatím nevyzkoušeno: str
 
    `codex plugin list` pak ukáže `pressdraft@pressdraft  installed, enabled`. Nástroje jsou v konverzacích začatých
    po instalaci.
-3. **Projekt:** začněte konverzaci ve složce svého webu, jako v kroku 5. pressdraft bere pracovní složku konverzace
+3. **Projekt:** začněte konverzaci ve složce svého webu, jako v kroku 5. PressDraft bere pracovní složku konverzace
    jako projekt; nikdy nepracuje ve složce pluginu, v domovské složce ani v kořeni disku.
 4. **Nastavení webu:** Codex nemá nastavení pluginu, adresu tedy řekněte v konverzaci:
 
-   > Nastav můj web s WordPressem https://blog.example.org pro pressdraft.
+   > Nastav můj web s WordPressem https://blog.example.org pro PressDraft.
 
    Schválení ve WordPressu je stejné jako v kroku 6 a heslo jde do úložiště hesel systému, jen pro tuto adresu. Smí-li
    účet nastavit autorem jiného uživatele, Codex se pak zeptá, kdo má být autorem nových konceptů; odpověď se zapíše do
@@ -394,7 +394,7 @@ WordPressu se proto z Claude Desktop nezkoušelo.
    ([Claude Help Center: Getting started with local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop),
    čteno 2026-12-28). Balíček není podepsaný, Claude Desktop ho přesto nainstaluje. Vyplňte obě nastavení
    a zkontrolujte, že je rozšíření zapnuté: dokud povinné nastavení chybí, Claude Desktop ho sám nezapne.
-3. **Nastavení webu:** v nové konverzaci řekněte „Nastav můj web s WordPressem pro pressdraft.“ V prohlížeči se otevře
+3. **Nastavení webu:** v nové konverzaci řekněte „Nastav můj web s WordPressem pro PressDraft.“ V prohlížeči se otevře
    stránka schválení ve WordPressu; schvalte ji a pak řekněte „Pokračuj“. Pokud účet smí za autora určit jiného
    uživatele, Claude se vás zeptá, kdo to je.
 4. **První článek:** podklady dejte do složky `inbox/<téma>/` ve složce pro články a řekněte „Napiš článek
@@ -419,7 +419,7 @@ ve WordPressu, článek z inboxu, plán, schválení a nahrání konceptu se spr
 Malý místní model píše slabší text než velký a snáz se ztratí. Pomáhá posílat kroky po jednom (nastavení, článek,
 plán, schválení) a článek před schválením přečíst.
 
-NEXI Studio spouští server pro každou odpověď agenta a po ní ho ukončí. pressdraft s tím počítá: schválení čeká
+NEXI Studio spouští server pro každou odpověď agenta a po ní ho ukončí. PressDraft s tím počítá: schválení čeká
 v malém samostatném procesu a nahrávání přerušené uprostřed najde a dokončí další plán, nikdy ho neudělá dvakrát.
 
 1. **WordPress** jako v kroku 2. Node.js není potřeba: server spouští NEXI Studio samo.
@@ -427,8 +427,8 @@ v malém samostatném procesu a nahrávání přerušené uprostřed najde a dok
    **Vybrat…** (nebo nechte `${HOME}/pressdraft`: složka `pressdraft` ve vaší domovské složce), vyplňte adresu
    a klikněte na **Importovat a přidat**. Server se objeví mezi externími servery.
 3. **V konverzaci:** server vyberte v Chatu pod **+ → 🔌 MCP servery…**, nebo u agenta v záložce **Nástroje**. Každé
-   volání nástroje se schvaluje podle **Nastavení → Agenti**; nástroje pressdraftu povolte, když se aplikace zeptá.
-4. **Nastavení webu:** „Nastav můj web s WordPressem pro pressdraft.“ Odpověď obsahuje odkaz na schválení; když se
+   volání nástroje se schvaluje podle **Nastavení → Agenti**; nástroje PressDraftu povolte, když se aplikace zeptá.
+4. **Nastavení webu:** „Nastav můj web s WordPressem pro PressDraft.“ Odpověď obsahuje odkaz na schválení; když se
    prohlížeč neotevřel, otevřete ho sami. Schvalte ho ve WordPressu a v nové zprávě řekněte „Pokračuj“. Pokud účet smí
    za autora určit jiného uživatele, agent se vás zeptá, kdo to je.
 5. **První článek:** jako v Claude Desktop, krok 4. Agent zavolá `guide` a pracuje přes `read_file`
@@ -448,9 +448,9 @@ Dobré vědět o NEXI Studiu:
   a rovnítka, např. `-Password <heslo>`, nebo tu část souboru upravte sami.
 - Když nástroj hlásí, že složku pro články nejde použít, importujte balíček znovu se zaškrtnutým „nahradit novou
   verzí“ a složku vyberte tlačítkem **Vybrat…**; použije ji nová konverzace.
-- Volání smí trvat nejvýš 2 minuty; pressdraft po 100 sekundách odpoví „working“ a agent má v téže odpovědi zavolat
+- Volání smí trvat nejvýš 2 minuty; PressDraft po 100 sekundách odpoví „working“ a agent má v téže odpovědi zavolat
   znovu. „working“ znamená, že výsledek zatím není: žádný plán, nic nenahráno. Když odpověď skončí dřív (malý model to
-  udělat může), další volání začne znovu od začátku; u pomalého webu řekněte „Pokračuj“ ještě jednou. pressdraft čte
+  udělat může), další volání začne znovu od začátku; u pomalého webu řekněte „Pokračuj“ ještě jednou. PressDraft čte
   web po několika požadavcích naráz a nahrávání v poslední čtvrtině volání nezačne žádný zápis, aby se nepřerušil.
 - Když autora nových konceptů nikdo nevybral a účet vybírat smí, plán na to upozorní. Řekněte, kdo je autor (třeba
   i váš vlastní účet), a agent to uloží nástrojem `setup`.

@@ -7,7 +7,7 @@ import type { ToolContext } from './tools.js';
 
 export function createServer(context: ToolContext, version: string): Server {
   const server = new Server(
-    { name: 'pressdraft', title: 'pressdraft', version },
+    { name: 'pressdraft', title: 'PressDraft', version },
     {
       capabilities: {
         tools: {},

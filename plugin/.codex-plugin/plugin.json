@@ -1,6 +1,6 @@
 {
   "name": "pressdraft",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Write articles in Markdown and store them as WordPress drafts. Every write needs a plan you approved; nothing is ever published.",
   "author": {
     "name": "Radek Vlach"
@@ -17,7 +17,7 @@
   "mcpServers": "./.codex-mcp.json",
   "skills": "./skills/",
   "interface": {
-    "displayName": "pressdraft",
+    "displayName": "PressDraft",
     "shortDescription": "Write articles as WordPress drafts",
     "longDescription": "Turns source material into an article in Markdown, anonymizes text and images, and stores it as a draft in WordPress after you approved a plan. Nothing is ever published; you publish in WordPress.",
     "developerName": "Radek Vlach",
@@ -28,7 +28,7 @@
       "Write"
     ],
     "defaultPrompt": [
-      "Set up my WordPress site for pressdraft.",
+      "Set up my WordPress site for PressDraft.",
       "Write an article from the material in the inbox.",
       "Check the article and plan its upload as a draft."
     ]

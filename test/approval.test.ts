@@ -24,7 +24,7 @@ describe('the receiver of an approved password', () => {
     receiver = await start();
     const link = new URL(receiver.wordpressLink);
     assert.equal(`${link.origin}${link.pathname}`, APPROVAL);
-    assert.equal(link.searchParams.get('app_name'), 'pressdraft');
+    assert.equal(link.searchParams.get('app_name'), 'PressDraft');
     assert.equal(link.searchParams.get('app_id'), APP_ID);
     const back = new URL(link.searchParams.get('success_url') ?? '');
     assert.equal(back.hostname, '127.0.0.1');

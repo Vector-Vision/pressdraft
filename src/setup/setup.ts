@@ -303,7 +303,7 @@ class Setup {
       if (approval === null) return message('setup.passwords-off', { url });
       if (approval === undefined) return undefined;
       const link = new URL(approval);
-      link.searchParams.set('app_name', 'pressdraft');
+      link.searchParams.set('app_name', 'PressDraft');
       return message('setup.password-link', { link: link.href });
     } catch {
       return undefined;

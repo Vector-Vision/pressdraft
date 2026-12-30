@@ -330,7 +330,7 @@ export const PACKAGE_TOOLS: readonly Tool[] = [
     name: 'guide',
     title: 'How to write an article',
     description:
-      'The rules and steps from source material to a WordPress draft, the format of article.md, and the style guide and rules of this site. Call it before writing an article when no skill for pressdraft is loaded.',
+      'The rules and steps from source material to a WordPress draft, the format of article.md, and the style guide and rules of this site. Call it before writing an article when no skill for PressDraft is loaded.',
     inputSchema: input({ topic: { type: 'string', enum: TOPICS, description: 'start by default; site for the rules of this site.' } }),
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -400,7 +400,7 @@ export const INSTRUCTIONS = `Tools for writing articles as WordPress drafts. The
 
 /** The instructions of the package add how to work without files and without the skill. */
 export function instructionsFor(context: Pick<ToolContext, 'packaged'>): string {
-  return context.packaged ? `${INSTRUCTIONS}\n- No skill for pressdraft is loaded here: call guide before writing an article. read_file and write_article are the way to the files of the project.` : INSTRUCTIONS;
+  return context.packaged ? `${INSTRUCTIONS}\n- No skill for PressDraft is loaded here: call guide before writing an article. read_file and write_article are the way to the files of the project.` : INSTRUCTIONS;
 }
 
 // --- running ---
@@ -425,7 +425,7 @@ interface Job {
  * Runs the tools one after another: two writes to the state file of an article must not meet. A call answers within
  * the budget of a call; work that reads or writes the site goes on after that, and a call of the same tool with the
  * same arguments in the same project waits for it and gets its result. So a slow site never makes the client give up
- * while pressdraft writes, and asking again never writes twice.
+ * while PressDraft writes, and asking again never writes twice.
  */
 export class ToolRunner {
   private queue: Promise<unknown> = Promise.resolve();

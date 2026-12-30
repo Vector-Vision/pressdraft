@@ -24,7 +24,7 @@ Only the latest version gets fixes.
   refused.
 - **Where the setup keeps a password, and why.** Without a password in the settings, the setup asks WordPress for one:
   the user approves the connection on the page of the site, and WordPress 7.0 or newer sends the password to a
-  receiver of pressdraft on `127.0.0.1` (older versions: the user pastes it into a form of that receiver). The receiver
+  receiver of PressDraft on `127.0.0.1` (older versions: the user pastes it into a form of that receiver). The receiver
   listens on the loopback address only, on a random port, needs a random token, accepts one password for the expected
   site, and closes after it or after 30 minutes. The password is then stored in the password store of the system, as
   the item `pressdraft:<address of the site>`: Windows Credential Manager (generic credential, this user on this
@@ -40,7 +40,7 @@ Only the latest version gets fixes.
   keeps no history at all.
 - **The folder of the project is checked.** With Claude Code it is the folder of the session; a call cannot move it.
   Codex starts the server in the folder of the plugin and names the working folder of the conversation with every
-  call; pressdraft takes that, or the argument `project`. A folder must be absolute and exist, and the folder of the
+  call; PressDraft takes that, or the argument `project`. A folder must be absolute and exist, and the folder of the
   plugin, the home folder and the root of a drive are refused. The plan code contains the folder of the article, so
   an approved plan does not fit an article of another project.
 - **A password belongs to its address, in every app.** A stored password is read only for the address it was
@@ -104,9 +104,9 @@ Only the latest version gets fixes.
   `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `DISPLAY` and `WAYLAND_DISPLAY`.
 - The server runs outside the sandbox of Codex, like the servers of other plugins: it can open the browser, listen on
   `127.0.0.1` and call the password store. What it writes is limited by its own checks above.
-- Tools without `readOnlyHint`, like the write tools of pressdraft, need an approval in Codex. Who gives it is a
+- Tools without `readOnlyHint`, like the write tools of PressDraft, need an approval in Codex. Who gives it is a
   setting of Codex (`approvals_reviewer`): the user, or an AI reviewer ("auto_review", the default of the desktop
-  app), which may approve without asking anybody. So pressdraft does not rely on that approval: an upload needs the
+  app), which may approve without asking anybody. So PressDraft does not rely on that approval: an upload needs the
   plan code of a plan, and the plan is shown and approved in the conversation.
 - The working folder comes from `_meta` of the call (`codex/sandbox-state-meta`), which OpenAI does not document.
   If Codex stops sending it, the tools ask for the argument `project` instead of guessing.

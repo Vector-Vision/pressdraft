@@ -79,7 +79,7 @@ describe('the setup', () => {
     for (const name of ['inbox', 'articles', 'published']) assert.ok((await stat(path.join(folder, name))).isDirectory(), name);
     assert.match(await readFile(path.join(folder, 'inbox/README.md'), 'utf8'), /one folder for each article/);
     assert.equal(await readFile(path.join(folder, '.gitignore'), 'utf8'), [
-      '# pressdraft: originals of the source material and the anonymization rules stay out of git',
+      '# PressDraft: originals of the source material and the anonymization rules stay out of git',
       '**/source/',
       '/anonymization.json',
       '',
@@ -92,7 +92,7 @@ describe('the setup', () => {
     await run([], { url: SITE, target: 'garden', test: true }, { acceptDefaults: true });
     assert.equal(
       await readFile(path.join(folder, '.gitignore'), 'utf8'),
-      'node_modules/\r\n**/source/\r\n\r\n# pressdraft: originals of the source material and the anonymization rules stay out of git\r\n/anonymization.json\r\n',
+      'node_modules/\r\n**/source/\r\n\r\n# PressDraft: originals of the source material and the anonymization rules stay out of git\r\n/anonymization.json\r\n',
     );
     assert.equal(await readFile(path.join(folder, 'inbox/README.md'), 'utf8'), 'Mine.');
     assert.match(output(), /Added to .*\.gitignore: \/anonymization\.json/);
@@ -131,7 +131,7 @@ describe('the setup', () => {
 
   it('links to the page where WordPress approves an application password, or says that the site has none', async () => {
     await run([], { url: SITE, target: 'garden' }, { env: {}, acceptDefaults: true });
-    assert.match(output(), /open https:\/\/blog\.example\.invalid\/wp-admin\/authorize-application\.php\?app_name=pressdraft, click "Yes, I approve of this connection"/);
+    assert.match(output(), /open https:\/\/blog\.example\.invalid\/wp-admin\/authorize-application\.php\?app_name=PressDraft, click "Yes, I approve of this connection"/);
     wordpress.passwordApproval = null;
     await run([], { url: SITE, target: 'garden' }, { env: {}, acceptDefaults: true });
     assert.match(output(), /does not offer application passwords/);

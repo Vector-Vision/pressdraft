@@ -1,4 +1,4 @@
-# pressdraft reference
+# PressDraft reference
 
 The details behind [getting started](getting-started.md): the tools, the profile, what is guaranteed, and the Markdown
 of articles.

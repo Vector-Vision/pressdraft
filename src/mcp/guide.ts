@@ -23,9 +23,9 @@ const CONTENTS: Record<GuideTopic, string> = {
  * For a model in an app without files of its own and without the skill: how the tools replace access to files. The
  * rest of the guide is the skill itself.
  */
-const PACKAGE_NOTES = `# pressdraft in an app without access to files
+const PACKAGE_NOTES = `# PressDraft in an app without access to files
 
-The folder for articles is reached through the tools of pressdraft only:
+The folder for articles is reached through the tools of PressDraft only:
 
 - read_file lists a folder or reads a file of the project: the inbox, the source material, an article. It gives the version of a text file.
 - write_article writes the text of an article, its checklist or an anonymized script in scripts/, and checks the article. A new article gets its folder in the folder for drafts; give inbox to move its source material into source/. To change a file, read it first and give its version.

@@ -6,9 +6,9 @@ import type { Language } from '../messages/message.js';
 import { sameSite } from '../wp/credentials.js';
 import type { StoredLogin } from './secret-store.js';
 
-/** Identifies pressdraft on the approval page of WordPress; the same for every site. */
+/** Identifies PressDraft on the approval page of WordPress; the same for every site. */
 export const APP_ID = '5d0f3b8e-7c1a-4e6f-9b2d-8a4c6e1f0b37';
-export const APP_NAME = 'pressdraft';
+export const APP_NAME = 'PressDraft';
 
 export type ApprovalState = 'pending' | 'received' | 'rejected' | 'expired';
 
@@ -266,13 +266,13 @@ export class ApprovalReceiver {
   /** A short page; `scrub` replaces the address with the password in the history of the browser. */
   #page(text: string, scrub = false): string {
     const script = scrub ? `<script>history.replaceState(null, '', '/done');</script>` : '';
-    return `<!DOCTYPE html><html lang="${this.#options.language}"><meta charset="utf-8"><title>pressdraft</title>${STYLE}${script}<main><h1>pressdraft</h1><p>${escape(text)}</p></main></html>`;
+    return `<!DOCTYPE html><html lang="${this.#options.language}"><meta charset="utf-8"><title>PressDraft</title>${STYLE}${script}<main><h1>PressDraft</h1><p>${escape(text)}</p></main></html>`;
   }
 
   #formPage(): string {
     const t = PAGES[this.#options.language];
-    return `<!DOCTYPE html><html lang="${this.#options.language}"><meta charset="utf-8"><title>pressdraft</title>${STYLE}<main>
-<h1>pressdraft</h1>
+    return `<!DOCTYPE html><html lang="${this.#options.language}"><meta charset="utf-8"><title>PressDraft</title>${STYLE}<main>
+<h1>PressDraft</h1>
 <p>${escape(t.intro.replace('{site}', this.#options.site))}</p>
 <h2>${escape(t['way-wordpress'])}</h2>
 <p><a href="${escape(this.wordpressLink)}" target="_blank" rel="noreferrer">${escape(t['open-wordpress'])}</a></p>
@@ -296,7 +296,7 @@ const STYLE =
 
 const PAGES = {
   en: {
-    intro: 'Connect pressdraft to {site}. Use the WordPress account for the tool, not an administrator: the password is made for whoever is signed in. If this browser is signed in as somebody else, open the links in a private window. Signing in alone is not enough: approve the connection on the approval page.',
+    intro: 'Connect PressDraft to {site}. Use the WordPress account for the tool, not an administrator: the password is made for whoever is signed in. If this browser is signed in as somebody else, open the links in a private window. Signing in alone is not enough: approve the connection on the approval page.',
     'way-wordpress': 'Approve in WordPress (WordPress 7.0 or later)',
     'open-wordpress': 'Open the approval page',
     'way-form': 'Or copy the password by hand (any version)',
@@ -304,8 +304,8 @@ const PAGES = {
     'open-manual': 'approval page without the way back',
     user: 'User name',
     password: 'Application password',
-    send: 'Hand over to pressdraft',
-    received: 'pressdraft received the password; it is not checked or stored yet. Go back to the conversation: the next step of the setup checks the account and stores the password. Do not approve again. You can close this window.',
+    send: 'Hand over to PressDraft',
+    received: 'PressDraft received the password; it is not checked or stored yet. Go back to the conversation: the next step of the setup checks the account and stores the password. Do not approve again. You can close this window.',
     rejected: 'The connection was not approved. Nothing was stored. You can close this window.',
     token: 'This link is not valid. Use the link from the conversation.',
     'other-site': 'The password is for another site than the one being set up. It was not taken.',
@@ -313,7 +313,7 @@ const PAGES = {
     closed: 'This link is no longer valid. Run the setup again.',
   },
   cs: {
-    intro: 'Připojení pressdraftu k webu {site}. Použijte účet WordPressu pro nástroj, ne administrátora: heslo vznikne tomu, kdo je přihlášený. Je-li tento prohlížeč přihlášený jako někdo jiný, otevřete odkazy v anonymním okně. Samotné přihlášení nestačí: připojení na stránce schválení schvalte.',
+    intro: 'Připojení PressDraftu k webu {site}. Použijte účet WordPressu pro nástroj, ne administrátora: heslo vznikne tomu, kdo je přihlášený. Je-li tento prohlížeč přihlášený jako někdo jiný, otevřete odkazy v anonymním okně. Samotné přihlášení nestačí: připojení na stránce schválení schvalte.',
     'way-wordpress': 'Schválit ve WordPressu (WordPress 7.0 a novější)',
     'open-wordpress': 'Otevřít stránku schválení',
     'way-form': 'Nebo heslo zkopírovat ručně (každá verze)',
@@ -321,8 +321,8 @@ const PAGES = {
     'open-manual': 'stránka schválení bez návratu',
     user: 'Uživatelské jméno',
     password: 'Heslo aplikace',
-    send: 'Předat pressdraftu',
-    received: 'pressdraft heslo převzal; zatím není ověřené ani uložené. Vraťte se do konverzace: další krok nastavení ověří účet a heslo uloží. Neschvalujte znovu. Okno můžete zavřít.',
+    send: 'Předat PressDraftu',
+    received: 'PressDraft heslo převzal; zatím není ověřené ani uložené. Vraťte se do konverzace: další krok nastavení ověří účet a heslo uloží. Neschvalujte znovu. Okno můžete zavřít.',
     rejected: 'Připojení nebylo schváleno. Nic se neuložilo. Okno můžete zavřít.',
     token: 'Tento odkaz neplatí. Použijte odkaz z konverzace.',
     'other-site': 'Heslo je pro jiný web, než který se nastavuje. Nepřevzalo se.',

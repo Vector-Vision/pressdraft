@@ -1,9 +1,9 @@
-# pressdraft
+# PressDraft
 
 Write articles in Markdown and store them as **drafts** on your own WordPress site, with Claude Code, with Codex in the ChatGPT
 app, with Claude Desktop or NEXI Studio, or from your own program. Before every write you see a plan and approve it. Nothing is ever published: you do that in WordPress.
 
-> **Status: early development**, version 0.6.0. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
+> **Status: early development**, version 0.6.1. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
 > published to npm yet.
 
 **Start here:** [Getting started](docs/getting-started.md) · [Začínáme (česky)](docs/zaciname.md)
@@ -44,24 +44,24 @@ In older versions, two:
 In the Claude app you can also add it with **+** → **Add plugins** once the marketplace is added. Then enter the
 address of your site in the settings; that is the only required field.
 
-- **Claude app:** the installation opens no form. Open **Settings → Plugins → pressdraft → Settings** (marked **Needs
+- **Claude app:** the installation opens no form. Open **Settings → Plugins → PressDraft → Settings** (marked **Needs
   setup**), enter the address and click **Save**.
-- **Claude Code in a terminal:** `/plugin install` asks for it. Later: `/plugin` → **Installed** → pressdraft →
+- **Claude Code in a terminal:** `/plugin install` asks for it. Later: `/plugin` → **Installed** → PressDraft →
   **Configure options**, or `/plugin configure pressdraft@pressdraft`.
 
 New sessions use the settings. You do not copy any password: the first setup opens WordPress in your browser, you
-approve the connection there, and pressdraft keeps the application password in the password store of your system
+approve the connection there, and PressDraft keeps the application password in the password store of your system
 (Windows Credential Manager, the macOS keychain, the Secret Service on Linux), for that site only. What each field means, which role the account should have, and the requirements of
 your WordPress are in [getting started](docs/getting-started.md#2-prepare-wordpress). To try the plugin from a copy on
 your disk: `claude --plugin-dir ./plugin`; it is then called `pressdraft@inline`, and its address is set with
-`/plugin` → pressdraft → **Configure options**, or before the start with
+`/plugin` → PressDraft → **Configure options**, or before the start with
 `claude --plugin-dir ./plugin plugin configure pressdraft@inline --values-stdin` and the JSON
 `{"main_site": "https://blog.example.org"}` on stdin. Without the address Claude Code does not start its tools.
 
 ### Codex (the ChatGPT app)
 
 The same plugin, with its own manifest for Codex. In the ChatGPT app, on the page of plugins, add a marketplace with
-the source `Vector-Vision/pressdraft` and install pressdraft from its catalog. Or in a terminal:
+the source `Vector-Vision/pressdraft` and install PressDraft from its catalog. Or in a terminal:
 
 ```
 codex plugin marketplace add Vector-Vision/pressdraft
@@ -69,7 +69,7 @@ codex plugin add pressdraft@pressdraft
 ```
 
 Codex has no settings form: in a new conversation in the folder of your site, say "Set up my WordPress site
-https://blog.example.org for pressdraft". The approval in WordPress works as in Claude Code, and Codex asks you who
+https://blog.example.org for PressDraft". The approval in WordPress works as in Claude Code, and Codex asks you who
 the author of new drafts is. The approval that counts is the plan in the conversation: the desktop app may let an AI
 reviewer approve the tools instead of asking you. Tried in the ChatGPT app on Windows; details and what is not tried
 yet: [getting started](docs/getting-started.md#chatgpt-codex).
@@ -86,7 +86,7 @@ WordPress. Tried in the window of both apps on Windows; details:
 
 ## Update and uninstall
 
-**Update:** `/plugin` → **Installed** → pressdraft → **Update now**, or `claude plugin update pressdraft@pressdraft`;
+**Update:** `/plugin` → **Installed** → PressDraft → **Update now**, or `claude plugin update pressdraft@pressdraft`;
 the new version is used from the next session on. Plugins from this marketplace are not updated automatically unless
 you switch auto-update on for it under `/plugin` → **Marketplaces**
 ([source](https://code.claude.com/docs/en/discover-plugins)). Read the [changelog](CHANGELOG.md) after an update.

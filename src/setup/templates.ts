@@ -10,7 +10,7 @@ interface Templates {
   testArticle: (category: string) => string;
   /** README.md in the inbox. */
   inbox: string;
-  /** Comment above the lines pressdraft adds to .gitignore. */
+  /** Comment above the lines PressDraft adds to .gitignore. */
   gitignore: string;
 }
 
@@ -40,7 +40,7 @@ Put the source material for an article here, one folder for each article, for ex
 Then ask the assistant, for example: "Write an article from inbox/weather-station". It moves the material to the folder
 \`source/\` of the new article in \`articles/\`. Nothing in \`source/\` is uploaded, and git ignores it.
 `,
-  gitignore: '# pressdraft: originals of the source material and the anonymization rules stay out of git',
+  gitignore: '# PressDraft: originals of the source material and the anonymization rules stay out of git',
   styleguide: `# Style guide
 
 Fill in or delete every point. Whoever writes an article for this site follows this file.
@@ -77,7 +77,7 @@ Fill in or delete every point. Whoever writes an article for this site follows t
   ),
   callouts: callouts('Tip', 'Note', 'Warning'),
   testArticle: (category) => `---
-title: "Test of pressdraft"
+title: "Test of PressDraft"
 slug: pressdraft-test
 excerpt: "A draft that shows every block. It can be deleted."
 categories: [${quoted(category)}]
@@ -148,7 +148,7 @@ Sem patří podklady k článku, pro každý článek jedna složka, například
 Pak asistenta požádejte, například: „Napiš článek z inbox/meteostanice“. Podklady přesune do složky \`source/\`
 nového článku v \`articles/\`. Nic ze \`source/\` se nenahrává a git to ignoruje.
 `,
-  gitignore: '# pressdraft: originály podkladů a pravidla anonymizace nepatří do gitu',
+  gitignore: '# PressDraft: originály podkladů a pravidla anonymizace nepatří do gitu',
   styleguide: `# Pravidla stylu
 
 Každý bod vyplňte, nebo smažte. Kdo píše článek pro tento web, řídí se tímto souborem.
@@ -185,7 +185,7 @@ Každý bod vyplňte, nebo smažte. Kdo píše článek pro tento web, řídí s
   ),
   callouts: callouts('Tip', 'Poznámka', 'Upozornění'),
   testArticle: (category) => `---
-title: "Zkouška nástroje pressdraft"
+title: "Zkouška nástroje PressDraft"
 slug: pressdraft-test
 excerpt: "Koncept, který ukazuje všechny bloky. Lze ho smazat."
 categories: [${quoted(category)}]

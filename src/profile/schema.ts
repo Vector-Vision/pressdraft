@@ -41,7 +41,7 @@ const callout = object('', { className: text('CSS classes of the group block.'),
  */
 export const PROFILE_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
-  title: 'pressdraft profile',
+  title: 'PressDraft profile',
   ...object(
     'Settings of a project that writes drafts for one or more WordPress sites. Passwords never belong here.',
     {

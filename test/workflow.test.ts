@@ -875,7 +875,7 @@ describe('the plan code', () => {
     const { code } = await planUpload(target, folder);
     const before = wordpress.requests;
     for (const given of ['plan_7h9gk', 'C0CCF331B315894', `${code}0`]) {
-      await refused(() => uploadDraft(target, folder, given), 'plan-code-invalid', /not made by pressdraft[\s\S]*never be invented/);
+      await refused(() => uploadDraft(target, folder, given), 'plan-code-invalid', /not made by PressDraft[\s\S]*never be invented/);
     }
     assert.equal(wordpress.requests, before);
     await assert.rejects(uploadDraft(target, folder, '0'.repeat(16)), (error: Error & { code?: string }) => {

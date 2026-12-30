@@ -19769,7 +19769,7 @@ var cs = {
   "term.author-missing": "Web nemá autora se slugem „{slug}“.",
   "plan.code-missing": "Chybí kód schváleného plánu. Nejdřív vytvořte plán a nechte ho schválit.",
   "plan.code-differs": "Kód plánu nesouhlasí s aktuálním plánem. Nic se nezapsalo. Možná se od plánu změnil článek nebo WordPress, nebo kód není ten, který plán dal. Udělejte nový plán a nechte ho schválit.",
-  "plan.code-invalid": "Kód plánu „{given}“ nevytvořil pressdraft: jeho kódy mají 16 znaků 0-9 a A-F. Kód plánu se nikdy nesmí vymýšlet. Nic se nezapsalo. Udělejte plán, ukažte ho uživateli a nechte ho znovu schválit.",
+  "plan.code-invalid": "Kód plánu „{given}“ nevytvořil PressDraft: jeho kódy mají 16 znaků 0-9 a A-F. Kód plánu se nikdy nesmí vymýšlet. Nic se nezapsalo. Udělejte plán, ukažte ho uživateli a nechte ho znovu schválit.",
   "plan.time-short": "Nezačalo se: z tohoto volání zbývalo příliš málo času na zápis na tento pomalý web, aby se nepřerušil. Nic se nezapsalo; schválený plán dál platí.",
   "plan.edited": "V příspěvku {id} je korektura ve WordPressu ({at}). To není chyba a tato verze platí; nic nebylo nahráno. Chcete-li pokračovat v článku, nejdřív do něj korekturu převezměte; rozdíly ukazuje plán.",
   "plan.published": "Příspěvek {id} je zveřejněný ({status}) a nepřepisuje se; nic nebylo nahráno. Upravujte jednotlivé bloky.",
@@ -19882,7 +19882,7 @@ var cs = {
   "profile.choose-target": "Uveďte, který cíl použít: {targets}.",
   "profile.legacy-save": "{file} je ve starším formátu a nepřepisuje se. Nový {profile} vytvoří „pressdraft init“.",
   "profile.file-unreadable": "Soubor {file} uvedený v profilu nelze přečíst.",
-  "setup.welcome": "Nastavení nástroje pressdraft ve složce {folder}. Zapisuje jen koncepty; nic nezveřejní a heslo nikam neuloží.",
+  "setup.welcome": "Nastavení nástroje PressDraft ve složce {folder}. Zapisuje jen koncepty; nic nezveřejní a heslo nikam neuloží.",
   "setup.ask-language": "Jazyk hlášek (en, cs)",
   "setup.ask-url": "Adresa webu s WordPressem",
   "setup.ask-target": "Krátký název webu",
@@ -19894,7 +19894,7 @@ var cs = {
   "setup.yes-no": "a/n",
   "setup.answer-invalid": "Takhle odpovědět nejde; zkuste to znovu.",
   "setup.rest-found": "REST API WordPressu nalezeno: {path}",
-  "setup.password-how": "Nástroj se přihlašuje heslem aplikace. Přihlašovací heslo nefunguje a není potřeba.\n  1. Přihlaste se do WordPressu jako uživatel, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autora pak ale nastavíte ve WordPressu. Nepoužívejte administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, např. „pressdraft“, a heslo přidejte.\n  3. Nastavte dvě proměnné prostředí níže. Průvodce heslo nikdy neuloží do souboru.",
+  "setup.password-how": "Nástroj se přihlašuje heslem aplikace. Přihlašovací heslo nefunguje a není potřeba.\n  1. Přihlaste se do WordPressu jako uživatel, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autora pak ale nastavíte ve WordPressu. Nepoužívejte administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, např. „PressDraft“, a heslo přidejte.\n  3. Nastavte dvě proměnné prostředí níže. Průvodce heslo nikdy neuloží do souboru.",
   "setup.password-link": "Nejrychlejší cesta k heslu aplikace: otevřete anonymní okno prohlížeče, přihlaste se v něm do WordPressu jako účet pro nástroj (ne jako administrátor: heslo vznikne tomu, kdo je přihlášený), otevřete {link}, potvrďte schválení připojení (anglicky „Yes, I approve of this connection“) a heslo, které WordPress ukáže, zkopírujte do nastavení pluginu.",
   "setup.passwords-off": "Web {url} hesla aplikací nenabízí. Potřebují https, kromě webu na tomto počítači, a mohl je vypnout bezpečnostní plugin. Požádejte správce webu, aby je povolil.",
   "setup.password-variables": 'PowerShell:\n  $env:{user} = "uzivatel"\n  $env:{password} = Read-Host -MaskInput "Heslo aplikace"\nbash nebo zsh:\n  export {user}="uzivatel"\n  read -rs {password} && export {password}',
@@ -19934,9 +19934,9 @@ var cs = {
   "mcp.arguments": "Chybné parametry nástroje {tool}:\n{problems}",
   "mcp.unknown-tool": "Nástroj {tool} neexistuje.",
   "mcp.profile-missing": "Projekt {folder} ještě není nastavený: nemá pressdraft.config.json. Nic se neudělalo.",
-  "mcp.credentials-other": "Chybí přihlašovací údaje k cíli „{target}“ ({url}). Nic se nezapsalo.\n  1. Ve WordPressu použijte účet, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autor se pak nastavuje ve WordPressu. Ne administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, třeba „pressdraft“, a přidejte ho. Přihlašovací heslo nefunguje.\n  3. V nastavení své aplikace nastavte serveru pressdraftu proměnné prostředí {user}, {password} a {site}.\n  4. Začněte novou konverzaci a spusťte nastavení znovu.",
-  "mcp.busy": "pressdraft ještě pracuje na {tool} (zatím {seconds} s). Mezitím se nic jiného neudělalo.",
-  "mcp.working": "pressdraft na {tool} ještě pracuje (zatím {seconds} s); web odpovídá pomalu. Práce pokračuje.",
+  "mcp.credentials-other": "Chybí přihlašovací údaje k cíli „{target}“ ({url}). Nic se nezapsalo.\n  1. Ve WordPressu použijte účet, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autor se pak nastavuje ve WordPressu. Ne administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, třeba „PressDraft“, a přidejte ho. Přihlašovací heslo nefunguje.\n  3. V nastavení své aplikace nastavte serveru PressDraftu proměnné prostředí {user}, {password} a {site}.\n  4. Začněte novou konverzaci a spusťte nastavení znovu.",
+  "mcp.busy": "PressDraft ještě pracuje na {tool} (zatím {seconds} s). Mezitím se nic jiného neudělalo.",
+  "mcp.working": "PressDraft na {tool} ještě pracuje (zatím {seconds} s); web odpovídá pomalu. Práce pokračuje.",
   "mcp.working-answer": "{tool} po {seconds} s ještě nemá výsledek; web odpovídá pomalu. Dokud ho nedá, nic není známo: žádný plán nevznikl, nic není potvrzeno jako zapsané.",
   "project.plugin": "je to složka pluginu.",
   "project.home": "je to domovská složka uživatele.",
@@ -19945,10 +19945,10 @@ var cs = {
   "project.not-absolute": "není to absolutní cesta.",
   "project.mismatch": "Projekt je {folder}; tento server pracuje jen v této složce, ne v {given}. Nic se neudělalo.",
   "project.invalid": "Složka {folder} nemůže být projekt: {reason} Nic se neudělalo.",
-  "project.package-missing": "Složka pro články pressdraftu není v nastavení aplikace vyplněná. Nic se neudělalo.",
+  "project.package-missing": "Složka pro články PressDraftu není v nastavení aplikace vyplněná. Nic se neudělalo.",
   "project.package-variable": "Složka pro články {folder} obsahuje neznámou proměnnou. Nic se neudělalo.",
-  "project.unknown": "pressdraft nezná složku projektu: klient ji nepředal. Nic se neudělalo.",
-  "mcp.credentials": "Chybí přihlašovací údaje k cíli „{target}“ ({url}). Nic se nezapsalo.\n  1. Ve WordPressu použijte účet, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autor se pak nastavuje ve WordPressu. Ne administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, třeba „pressdraft“, a přidejte ho. Přihlašovací heslo nefunguje.\n  3. Spusťte /plugin configure pressdraft@pressdraft. Pole hlavního webu patří k cíli s touto adresou; testovací pole k cíli na testovací adrese, nebo, když je prázdná, k testovacímu webu na tomto počítači. U jiného webu nastavte proměnné prostředí {user}, {password} a {site}.\n  4. Restartujte Claude Code a spusťte nastavení znovu.",
+  "project.unknown": "PressDraft nezná složku projektu: klient ji nepředal. Nic se neudělalo.",
+  "mcp.credentials": "Chybí přihlašovací údaje k cíli „{target}“ ({url}). Nic se nezapsalo.\n  1. Ve WordPressu použijte účet, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autor se pak nastavuje ve WordPressu. Ne administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, třeba „PressDraft“, a přidejte ho. Přihlašovací heslo nefunguje.\n  3. Spusťte /plugin configure pressdraft@pressdraft. Pole hlavního webu patří k cíli s touto adresou; testovací pole k cíli na testovací adrese, nebo, když je prázdná, k testovacímu webu na tomto počítači. U jiného webu nastavte proměnné prostředí {user}, {password} a {site}.\n  4. Restartujte Claude Code a spusťte nastavení znovu.",
   "next.several": "Udělejte všechno z toho:\n{steps}",
   "next.error-edited": "Není to selhání: koncept byl upraven ve WordPressu a ta verze platí. Nic se nenahrálo. Rozdíly ukáže plan_upload; do článku je převezměte, jen když o to uživatel požádá.",
   "next.error-file": "Kde to jde, opravte volání sami: cestu uvnitř projektu tak, jak ji ukazuje read_file, soubor článku, u existujícího článku bez inbox. Uživateli řekněte jen to, co opravit nejde.",
@@ -19960,11 +19960,11 @@ var cs = {
   "next.setup-done": "Řekněte uživateli, co se zapsalo. Požádejte ho, aby před prvním článkem doplnil pravidla stylu a anonymizace.",
   "next.setup-author": "Řekněte uživateli, co se zapsalo. Pak se ho zeptejte, kdo má být autorem nových konceptů: jeden z autorů v authors (jméno a slug), nebo přihlášený účet {user}. Nevybírejte za něj. Zavolejte setup znovu se stejným target a s author nastaveným na zvolený slug; nic dalšího není třeba a web se znovu nečte. Pak ho požádejte, aby před prvním článkem doplnil pravidla stylu a anonymizace.",
   "next.setup-author-set": "Řekněte uživateli, kdo je teď autorem nových konceptů. Každý plán autora ukazuje.",
-  "setup.awaiting": "Čeká se na schválení hesla aplikace pro {site} (nejvýš {minutes} minut). Prohlížeč ukazuje stránku schválení ve WordPressu, nebo stránku pressdraftu se dvěma cestami: schválení, nebo formulář pro ručně zkopírované heslo. Samotné přihlášení nestačí: připojení je třeba na stránce schválení schválit. Heslo vznikne účtu, který je tam ve WordPressu přihlášený: použijte účet pro nástroj, ne administrátora (v anonymním okně, je-li prohlížeč přihlášený jako někdo jiný). Nic se nezapsalo.",
+  "setup.awaiting": "Čeká se na schválení hesla aplikace pro {site} (nejvýš {minutes} minut). Prohlížeč ukazuje stránku schválení ve WordPressu, nebo stránku PressDraftu se dvěma cestami: schválení, nebo formulář pro ručně zkopírované heslo. Samotné přihlášení nestačí: připojení je třeba na stránce schválení schválit. Heslo vznikne účtu, který je tam ve WordPressu přihlášený: použijte účet pro nástroj, ne administrátora (v anonymním okně, je-li prohlížeč přihlášený jako někdo jiný). Nic se nezapsalo.",
   "setup.approval-rejected": "Připojení k {site} nebylo ve WordPressu schváleno. Nic se neuložilo.",
-  "setup.approval-expired": "Schválení pro {site} se nedokončilo včas. Nic se neuložilo. Pokud se ve WordPressu přece jen schválilo, zůstalo tam nepoužité heslo „pressdraft“; zrušte ho v části Hesla aplikací: {profile}",
+  "setup.approval-expired": "Schválení pro {site} se nedokončilo včas. Nic se neuložilo. Pokud se ve WordPressu přece jen schválilo, zůstalo tam nepoužité heslo „PressDraft“; zrušte ho v části Hesla aplikací: {profile}",
   "setup.admin-revoked": "Schválené heslo patří účtu {user}, administrátorovi webu {site}. Nástroj s účtem administrátora nepracuje: heslo hned zrušil a nic neuložil.",
-  "setup.admin-not-revoked": "Schválené heslo patří účtu {user}, administrátorovi webu {site}. Nástroj s účtem administrátora nepracuje a nic neuložil. Zrušte heslo „pressdraft“ v profilu toho účtu (Uživatelé > Profil > Hesla aplikací).",
+  "setup.admin-not-revoked": "Schválené heslo patří účtu {user}, administrátorovi webu {site}. Nástroj s účtem administrátora nepracuje a nic neuložil. Zrušte heslo „PressDraft“ v profilu toho účtu (Uživatelé > Profil > Hesla aplikací).",
   "setup.store-none": "Tento systém nemá úložiště hesel, které nástroj umí použít, proto se heslo použilo jen pro toto nastavení. Nastavte ho v nastavení pluginu nebo v proměnných prostředí.",
   "setup.store-failed": "Heslo se nepodařilo uložit: {reason} Použilo se jen pro toto nastavení. Nastavte ho v nastavení pluginu nebo v proměnných prostředí, nebo spusťte nastavení znovu.",
   "setup.stored": "Heslo je uložené v úložišti hesel systému ({store}) jako {item}, jen pro tento web. Nastavení pluginu a proměnné prostředí mají přednost. Smaže ho nástroj forget_password.",
@@ -19976,8 +19976,8 @@ var cs = {
   "store.macos": "Klíčenka macOS",
   "store.linux": "Secret Service plochy (GNOME Keyring, KWallet)",
   "next.setup-waiting": "Řekněte uživateli, že prohlížeč ukazuje schválení (je-li browser_opened false, dejte mu approval_link, u staršího WordPressu form_link). Přihlásí se jako účet pro nástroj, ne jako administrátor, a schválí. Pak znovu zavolejte setup se stejným target; počká na schválení a pokračuje. Heslo nikdy nechtějte v konverzaci.",
-  "setup.replaced": "Toto schválení nahrazuje dřívější, které neskončilo uloženým heslem. Ve WordPressu po něm může zůstat nepoužité heslo „pressdraft“; zrušte ho v části Hesla aplikací: {profile}",
-  "setup.password-kept": "Heslo ze schválení pro {site} přišlo, ale účet se zatím nepodařilo ověřit: {reason} pressdraft si ho drží do dalšího volání; neschvalujte znovu. Zatím se nic neuložilo.",
+  "setup.replaced": "Toto schválení nahrazuje dřívější, které neskončilo uloženým heslem. Ve WordPressu po něm může zůstat nepoužité heslo „PressDraft“; zrušte ho v části Hesla aplikací: {profile}",
+  "setup.password-kept": "Heslo ze schválení pro {site} přišlo, ale účet se zatím nepodařilo ověřit: {reason} PressDraft si ho drží do dalšího volání; neschvalujte znovu. Zatím se nic neuložilo.",
   "setup.password-invalid": "WordPress heslo ze schválení pro {site} nepřijal: {reason} Heslo se zahodilo, nic se neuložilo.",
   "setup.site-unfinished": "Web nedokončil odpověď: {reason} Heslo zůstává, neschvalujte znovu; web se načte při dalším volání nastavení.",
   "next.setup-continue": "Řekněte uživateli, že heslo přišlo a nic se znovu schvalovat nemusí. Zavolejte setup znovu se stejným target, hned nebo po chvíli; pokračuje odsud. Heslo nikdy nechtějte v konverzaci.",
@@ -20015,7 +20015,7 @@ var cs = {
   "next.error-profile": "Projekt není nastavený. Nabídněte uživateli nástroj setup.",
   "next.error-site-other": "Heslo se neodeslalo. Uložené heslo patří k adrese, pro kterou bylo schváleno. Zeptejte se uživatele, jestli je adresa v profilu správná; pokud se web přestěhoval, zavolejte setup s novou adresou (url), který požádá o nové schválení. Ani jednu adresu neměňte sami.",
   "next.error-credentials-other": "Zavolejte setup s tímto cílem a adresou webu (url): požádá o heslo schválením ve WordPressu a uloží ho. Pokud nastavení řekne, proč to nejde, řekněte to uživateli. Heslo nikdy nechtějte v konverzaci.",
-  "next.error-project-package": "Řekni uživateli, že pressdraft nemůže použít svou složku pro články, a proč. Nevolej nástroje s jinou složkou: složka je nastavení aplikace. V Claude Desktop ji uživatel změní v nastavení rozšíření pressdraft; v NEXI Studiu balíček importuje znovu (MCP servery, Importovat .mcpb…, se zaškrtnutým „nahradit novou verzí“) a složku vybere tlačítkem Vybrat…. Použije ji nová konverzace.",
+  "next.error-project-package": "Řekni uživateli, že PressDraft nemůže použít svou složku pro články, a proč. Nevolej nástroje s jinou složkou: složka je nastavení aplikace. V Claude Desktop ji uživatel změní v nastavení rozšíření PressDraft; v NEXI Studiu balíček importuje znovu (MCP servery, Importovat .mcpb…, se zaškrtnutým „nahradit novou verzí“) a složku vybere tlačítkem Vybrat…. Použije ji nová konverzace.",
   "next.error-project": "Řekněte uživateli, která složka byla odmítnuta a proč. Zavolejte nástroj znovu s project nastaveným na složku projektu uživatele, pokud ji znáte; jinak se na ni zeptejte.",
   "next.error-project-unknown": "Zavolejte nástroj znovu s project nastaveným na absolutní cestu ke složce, ve které konverzace pracuje. Uživatele se ptejte, jen pokud tu složku neznáte.",
   "next.busy": "Zavolejte {tool} znovu s argumenty, které měl, a získejte jeho výsledek; pak zavolejte znovu {asked}.",
@@ -20219,7 +20219,7 @@ var en = {
   "term.author-missing": 'The site has no author with the slug "{slug}".',
   "plan.code-missing": "The code of the approved plan is missing. Make a plan and have it approved first.",
   "plan.code-differs": "The plan code does not match the current plan. Nothing was written. Perhaps the article or WordPress has changed since the plan, or the code is not the one the plan gave. Make a new plan and have it approved.",
-  "plan.code-invalid": 'The plan code "{given}" was not made by pressdraft: its codes have 16 characters, 0-9 and A-F. A plan code must never be invented. Nothing was written. Make a plan, show it to the user and have it approved again.',
+  "plan.code-invalid": 'The plan code "{given}" was not made by PressDraft: its codes have 16 characters, 0-9 and A-F. A plan code must never be invented. Nothing was written. Make a plan, show it to the user and have it approved again.',
   "plan.time-short": "Not started: too little of this call was left to write to this slow site without being cut off. Nothing was written; the approved plan still holds.",
   "plan.edited": "Post {id} was edited in WordPress ({at}). This is fine and that version counts; nothing was uploaded. To go on with the article, take the edit over into it first; the plan shows the differences.",
   "plan.published": "Post {id} is published ({status}) and is not overwritten; nothing was uploaded. Edit single blocks instead.",
@@ -20336,7 +20336,7 @@ var en = {
   "profile.legacy-save": '{file} is in the older format and is not rewritten. Run "pressdraft init" to make a {profile}.',
   "profile.file-unreadable": "The file {file} from the profile cannot be read.",
   // --- setup wizard ---
-  "setup.welcome": "This sets up pressdraft in {folder}. It writes drafts only; nothing is published and no password is saved.",
+  "setup.welcome": "This sets up PressDraft in {folder}. It writes drafts only; nothing is published and no password is saved.",
   "setup.ask-language": "Language of messages (en, cs)",
   "setup.ask-url": "Address of the WordPress site",
   "setup.ask-target": "Short name of the site",
@@ -20348,7 +20348,7 @@ var en = {
   "setup.yes-no": "y/n",
   "setup.answer-invalid": "This answer is not possible; try again.",
   "setup.rest-found": "Found the WordPress REST API: {path}",
-  "setup.password-how": 'The tool signs in with an application password. The login password does not work and is not needed.\n  1. Sign in to WordPress as the user who will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then you set the author in WordPress. Do not use an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it.\n  3. Set the two environment variables below. The wizard never saves the password to a file.',
+  "setup.password-how": 'The tool signs in with an application password. The login password does not work and is not needed.\n  1. Sign in to WordPress as the user who will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then you set the author in WordPress. Do not use an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "PressDraft" and add it.\n  3. Set the two environment variables below. The wizard never saves the password to a file.',
   "setup.password-link": 'The quickest way to the application password: open a private browser window, sign in to WordPress there as the account for the tool (not as an administrator: the password is made for whoever is signed in), open {link}, click "Yes, I approve of this connection" and copy the password that WordPress shows into the plugin settings.',
   "setup.passwords-off": "The site {url} does not offer application passwords. They need https, except on a site on this computer, and a security plugin may have switched them off. Ask the administrator of the site to allow them.",
   "setup.password-variables": 'PowerShell:\n  $env:{user} = "user-name"\n  $env:{password} = Read-Host -MaskInput "Application password"\nbash or zsh:\n  export {user}="user-name"\n  read -rs {password} && export {password}',
@@ -20390,9 +20390,9 @@ var en = {
   "mcp.arguments": "Wrong arguments of {tool}:\n{problems}",
   "mcp.unknown-tool": "There is no tool {tool}.",
   "mcp.profile-missing": "The project {folder} is not set up yet: it has no pressdraft.config.json. Nothing was done.",
-  "mcp.credentials-other": 'The credentials of the target "{target}" ({url}) are missing. Nothing was written.\n  1. In WordPress, use the account that will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then the author is set in WordPress. Not an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it. The login password does not work.\n  3. Set the environment variables {user}, {password} and {site} for the server of pressdraft in the settings of your app.\n  4. Start a new conversation and run the setup again.',
-  "mcp.busy": "pressdraft is still working on {tool} ({seconds} s so far). Nothing else was done meanwhile.",
-  "mcp.working": "pressdraft is still working on {tool} ({seconds} s so far); the site answers slowly. The work goes on.",
+  "mcp.credentials-other": 'The credentials of the target "{target}" ({url}) are missing. Nothing was written.\n  1. In WordPress, use the account that will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then the author is set in WordPress. Not an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "PressDraft" and add it. The login password does not work.\n  3. Set the environment variables {user}, {password} and {site} for the server of PressDraft in the settings of your app.\n  4. Start a new conversation and run the setup again.',
+  "mcp.busy": "PressDraft is still working on {tool} ({seconds} s so far). Nothing else was done meanwhile.",
+  "mcp.working": "PressDraft is still working on {tool} ({seconds} s so far); the site answers slowly. The work goes on.",
   "mcp.working-answer": "{tool} has no result yet after {seconds} s; the site answers slowly. Until it gives one, nothing is known: no plan was made, nothing is confirmed as written.",
   "project.plugin": "it is the folder of the plugin.",
   "project.home": "it is the home folder of the user.",
@@ -20401,10 +20401,10 @@ var en = {
   "project.not-absolute": "it is not an absolute path.",
   "project.mismatch": "The project is {folder}; this server works in that folder only, not in {given}. Nothing was done.",
   "project.invalid": "The folder {folder} cannot be the project: {reason} Nothing was done.",
-  "project.package-missing": "The folder for articles of pressdraft is not set in the settings of the app. Nothing was done.",
+  "project.package-missing": "The folder for articles of PressDraft is not set in the settings of the app. Nothing was done.",
   "project.package-variable": "The folder for articles {folder} contains a variable that is not known. Nothing was done.",
-  "project.unknown": "pressdraft does not know the folder of the project: the client did not name it. Nothing was done.",
-  "mcp.credentials": 'The credentials of the target "{target}" ({url}) are missing. Nothing was written.\n  1. In WordPress, use the account that will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then the author is set in WordPress. Not an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "pressdraft" and add it. The login password does not work.\n  3. Run /plugin configure pressdraft@pressdraft. The fields of the main site belong to the target with that address; the test fields to the target at the test address, or, with that empty, to a test site on this computer. For any other site, set the environment variables {user}, {password} and {site}.\n  4. Restart Claude Code and run the setup again.',
+  "project.unknown": "PressDraft does not know the folder of the project: the client did not name it. Nothing was done.",
+  "mcp.credentials": 'The credentials of the target "{target}" ({url}) are missing. Nothing was written.\n  1. In WordPress, use the account that will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then the author is set in WordPress. Not an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "PressDraft" and add it. The login password does not work.\n  3. Run /plugin configure pressdraft@pressdraft. The fields of the main site belong to the target with that address; the test fields to the target at the test address, or, with that empty, to a test site on this computer. For any other site, set the environment variables {user}, {password} and {site}.\n  4. Restart Claude Code and run the setup again.',
   "next.several": "Do all of this:\n{steps}",
   "next.error-edited": "This is not a failure: the draft was edited in WordPress and that version counts. Nothing was uploaded. Call plan_upload to see the differences; take them into the article only when the user asks for it.",
   "next.error-file": "Correct the call yourself where you can: a path inside the project as read_file shows it, the file of the article, no inbox for an existing article. Tell the user only what you cannot correct.",
@@ -20416,11 +20416,11 @@ var en = {
   "next.setup-done": "Tell the user what was written. Ask them to fill in the style guide and the anonymization rules before the first article.",
   "next.setup-author": "Tell the user what was written. Then ask them who should be the author of new drafts: one of the authors in authors (name and slug), or the signed-in account {user}. Do not choose for them. Call setup again with the same target and author set to the slug they chose; nothing else is needed, and the site is not read again. Then ask them to fill in the style guide and the anonymization rules before the first article.",
   "next.setup-author-set": "Tell the user who the author of new drafts is now. Every plan shows the author.",
-  "setup.awaiting": "Waiting for the approval of the application password for {site} (at most {minutes} minutes). The browser shows the approval page of WordPress, or a page of pressdraft with two ways: the approval, or a form for a password copied by hand. Signing in alone is not enough: the connection must be approved on the approval page. The password is made for the account signed in to WordPress there: use the account for the tool, not an administrator (in a private window if this browser is signed in as somebody else). Nothing was written.",
+  "setup.awaiting": "Waiting for the approval of the application password for {site} (at most {minutes} minutes). The browser shows the approval page of WordPress, or a page of PressDraft with two ways: the approval, or a form for a password copied by hand. Signing in alone is not enough: the connection must be approved on the approval page. The password is made for the account signed in to WordPress there: use the account for the tool, not an administrator (in a private window if this browser is signed in as somebody else). Nothing was written.",
   "setup.approval-rejected": "The connection to {site} was not approved in WordPress. Nothing was stored.",
-  "setup.approval-expired": 'The approval for {site} was not finished in time. Nothing was stored. If it was approved in WordPress after all, an unused password "pressdraft" is left there; revoke it under Application passwords: {profile}',
+  "setup.approval-expired": 'The approval for {site} was not finished in time. Nothing was stored. If it was approved in WordPress after all, an unused password "PressDraft" is left there; revoke it under Application passwords: {profile}',
   "setup.admin-revoked": "The approved password belongs to {user}, an administrator of {site}. The tool does not work with an administrator account: it revoked that password at once and stored nothing.",
-  "setup.admin-not-revoked": 'The approved password belongs to {user}, an administrator of {site}. The tool does not work with an administrator account and stored nothing. Revoke the password "pressdraft" in the profile of that account (Users > Profile > Application Passwords).',
+  "setup.admin-not-revoked": 'The approved password belongs to {user}, an administrator of {site}. The tool does not work with an administrator account and stored nothing. Revoke the password "PressDraft" in the profile of that account (Users > Profile > Application Passwords).',
   "setup.store-none": "This system has no password store the tool can use, so the password was used for this setup only. Set it in the plugin settings or in environment variables.",
   "setup.store-failed": "The password could not be stored: {reason} It was used for this setup only. Set it in the plugin settings or in environment variables, or try the setup again.",
   "setup.stored": "The password is stored in {store} as {item}, only for this site. The plugin settings and environment variables win over it. Delete it with the tool forget_password.",
@@ -20432,8 +20432,8 @@ var en = {
   "store.macos": "the macOS keychain",
   "store.linux": "the Secret Service of the desktop (GNOME Keyring, KWallet)",
   "next.setup-waiting": "Tell the user that the browser shows the approval (if browser_opened is false, give them approval_link, or form_link for older WordPress). They sign in as the account for the tool, not as an administrator, and approve. Then call setup again with the same target; it waits for the approval and goes on. Never ask for the password in the conversation.",
-  "setup.replaced": 'This approval replaces an earlier one that did not end in a stored password. WordPress may hold an unused password "pressdraft" of it; revoke it under Application passwords: {profile}',
-  "setup.password-kept": "The password from the approval for {site} was received, but the account could not be checked yet: {reason} It is kept by pressdraft until the next call; do not approve again. Nothing was stored yet.",
+  "setup.replaced": 'This approval replaces an earlier one that did not end in a stored password. WordPress may hold an unused password "PressDraft" of it; revoke it under Application passwords: {profile}',
+  "setup.password-kept": "The password from the approval for {site} was received, but the account could not be checked yet: {reason} It is kept by PressDraft until the next call; do not approve again. Nothing was stored yet.",
   "setup.password-invalid": "WordPress did not accept the password from the approval for {site}: {reason} It was dropped; nothing was stored.",
   "setup.site-unfinished": "The site did not finish answering: {reason} The password is kept, so do not approve again; call the setup again to read the site.",
   "next.setup-continue": "Tell the user that the password was received and that nothing needs to be approved again. Call setup again with the same target, now or after a short wait; it goes on from here. Never ask for the password in the conversation.",
@@ -20471,7 +20471,7 @@ var en = {
   "next.error-profile": "The project is not set up. Offer the user the tool setup.",
   "next.error-site-other": "The password was not sent. A stored password belongs to the address it was approved for. Ask the user whether the address in the profile is right; if the site moved, call setup with the new address (url), which asks for a new approval. Do not change either address on your own.",
   "next.error-credentials-other": "Call setup with this target and the address of the site (url): it asks for the password by an approval in WordPress and stores it. If the setup says why that is not possible, tell the user. Never ask for the password in the conversation.",
-  "next.error-project-package": 'Tell the user that pressdraft cannot use its folder for articles, and why. Do not call the tools with another folder: the folder is a setting of the app. In Claude Desktop the user changes it in the settings of the extension pressdraft; in NEXI Studio the user imports the package again (MCP servery, Importovat .mcpb…, with "nahradit novou verzí") and chooses the folder with Vybrat…. A new conversation then uses it.',
+  "next.error-project-package": 'Tell the user that PressDraft cannot use its folder for articles, and why. Do not call the tools with another folder: the folder is a setting of the app. In Claude Desktop the user changes it in the settings of the extension PressDraft; in NEXI Studio the user imports the package again (MCP servery, Importovat .mcpb…, with "nahradit novou verzí") and chooses the folder with Vybrat…. A new conversation then uses it.',
   "next.error-project": "Tell the user which folder was refused and why. Call the tool again with project set to the folder of the user's project, if you know it; otherwise ask the user for it.",
   "next.error-project-unknown": "Call the tool again with project set to the absolute path of the folder the conversation works in. Ask the user only if you do not know that folder.",
   "next.busy": "Call {tool} again with the arguments it had, to get its result; then call {asked} again.",
@@ -20635,7 +20635,7 @@ function credentialsFromEnv(target2, env2 = process.env) {
 
 // src/mcp/approval.ts
 var APP_ID = "5d0f3b8e-7c1a-4e6f-9b2d-8a4c6e1f0b37";
-var APP_NAME = "pressdraft";
+var APP_NAME = "PressDraft";
 var APPROVAL_LIFETIME_MS = 30 * 6e4;
 var MAX_FAILURES = 10;
 var MAX_BODY = 8192;
@@ -20844,12 +20844,12 @@ var ApprovalReceiver = class _ApprovalReceiver {
   /** A short page; `scrub` replaces the address with the password in the history of the browser. */
   #page(text2, scrub = false) {
     const script = scrub ? `<script>history.replaceState(null, '', '/done');</script>` : "";
-    return `<!DOCTYPE html><html lang="${this.#options.language}"><meta charset="utf-8"><title>pressdraft</title>${STYLE}${script}<main><h1>pressdraft</h1><p>${escape2(text2)}</p></main></html>`;
+    return `<!DOCTYPE html><html lang="${this.#options.language}"><meta charset="utf-8"><title>PressDraft</title>${STYLE}${script}<main><h1>PressDraft</h1><p>${escape2(text2)}</p></main></html>`;
   }
   #formPage() {
     const t = PAGES[this.#options.language];
-    return `<!DOCTYPE html><html lang="${this.#options.language}"><meta charset="utf-8"><title>pressdraft</title>${STYLE}<main>
-<h1>pressdraft</h1>
+    return `<!DOCTYPE html><html lang="${this.#options.language}"><meta charset="utf-8"><title>PressDraft</title>${STYLE}<main>
+<h1>PressDraft</h1>
 <p>${escape2(t.intro.replace("{site}", this.#options.site))}</p>
 <h2>${escape2(t["way-wordpress"])}</h2>
 <p><a href="${escape2(this.wordpressLink)}" target="_blank" rel="noreferrer">${escape2(t["open-wordpress"])}</a></p>
@@ -20869,7 +20869,7 @@ function escape2(text2) {
 var STYLE = "<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:2rem;color:#1d2327;background:#f6f7f7}main{max-width:40rem;margin:auto;background:#fff;padding:1.5rem 2rem;border-radius:8px}label{display:block;margin:.75rem 0}input{width:100%;padding:.4rem;font:inherit;box-sizing:border-box}button{margin-top:.5rem;padding:.5rem 1rem;font:inherit}h2{font-size:1.1rem;margin-top:1.5rem}</style>";
 var PAGES = {
   en: {
-    intro: "Connect pressdraft to {site}. Use the WordPress account for the tool, not an administrator: the password is made for whoever is signed in. If this browser is signed in as somebody else, open the links in a private window. Signing in alone is not enough: approve the connection on the approval page.",
+    intro: "Connect PressDraft to {site}. Use the WordPress account for the tool, not an administrator: the password is made for whoever is signed in. If this browser is signed in as somebody else, open the links in a private window. Signing in alone is not enough: approve the connection on the approval page.",
     "way-wordpress": "Approve in WordPress (WordPress 7.0 or later)",
     "open-wordpress": "Open the approval page",
     "way-form": "Or copy the password by hand (any version)",
@@ -20877,8 +20877,8 @@ var PAGES = {
     "open-manual": "approval page without the way back",
     user: "User name",
     password: "Application password",
-    send: "Hand over to pressdraft",
-    received: "pressdraft received the password; it is not checked or stored yet. Go back to the conversation: the next step of the setup checks the account and stores the password. Do not approve again. You can close this window.",
+    send: "Hand over to PressDraft",
+    received: "PressDraft received the password; it is not checked or stored yet. Go back to the conversation: the next step of the setup checks the account and stores the password. Do not approve again. You can close this window.",
     rejected: "The connection was not approved. Nothing was stored. You can close this window.",
     token: "This link is not valid. Use the link from the conversation.",
     "other-site": "The password is for another site than the one being set up. It was not taken.",
@@ -20886,7 +20886,7 @@ var PAGES = {
     closed: "This link is no longer valid. Run the setup again."
   },
   cs: {
-    intro: "Připojení pressdraftu k webu {site}. Použijte účet WordPressu pro nástroj, ne administrátora: heslo vznikne tomu, kdo je přihlášený. Je-li tento prohlížeč přihlášený jako někdo jiný, otevřete odkazy v anonymním okně. Samotné přihlášení nestačí: připojení na stránce schválení schvalte.",
+    intro: "Připojení PressDraftu k webu {site}. Použijte účet WordPressu pro nástroj, ne administrátora: heslo vznikne tomu, kdo je přihlášený. Je-li tento prohlížeč přihlášený jako někdo jiný, otevřete odkazy v anonymním okně. Samotné přihlášení nestačí: připojení na stránce schválení schvalte.",
     "way-wordpress": "Schválit ve WordPressu (WordPress 7.0 a novější)",
     "open-wordpress": "Otevřít stránku schválení",
     "way-form": "Nebo heslo zkopírovat ručně (každá verze)",
@@ -20894,8 +20894,8 @@ var PAGES = {
     "open-manual": "stránka schválení bez návratu",
     user: "Uživatelské jméno",
     password: "Heslo aplikace",
-    send: "Předat pressdraftu",
-    received: "pressdraft heslo převzal; zatím není ověřené ani uložené. Vraťte se do konverzace: další krok nastavení ověří účet a heslo uloží. Neschvalujte znovu. Okno můžete zavřít.",
+    send: "Předat PressDraftu",
+    received: "PressDraft heslo převzal; zatím není ověřené ani uložené. Vraťte se do konverzace: další krok nastavení ověří účet a heslo uloží. Neschvalujte znovu. Okno můžete zavřít.",
     rejected: "Připojení nebylo schváleno. Nic se neuložilo. Okno můžete zavřít.",
     token: "Tento odkaz neplatí. Použijte odkaz z konverzace.",
     "other-site": "Heslo je pro jiný web, než který se nastavuje. Nepřevzalo se.",
@@ -24310,7 +24310,7 @@ var callout = object3("", { className: text("CSS classes of the group block."), 
 ]);
 var PROFILE_SCHEMA = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  title: "pressdraft profile",
+  title: "PressDraft profile",
   ...object3(
     "Settings of a project that writes drafts for one or more WordPress sites. Passwords never belong here.",
     {
@@ -25977,7 +25977,7 @@ Put the source material for an article here, one folder for each article, for ex
 Then ask the assistant, for example: "Write an article from inbox/weather-station". It moves the material to the folder
 \`source/\` of the new article in \`articles/\`. Nothing in \`source/\` is uploaded, and git ignores it.
 `,
-  gitignore: "# pressdraft: originals of the source material and the anonymization rules stay out of git",
+  gitignore: "# PressDraft: originals of the source material and the anonymization rules stay out of git",
   styleguide: `# Style guide
 
 Fill in or delete every point. Whoever writes an article for this site follows this file.
@@ -26013,7 +26013,7 @@ Fill in or delete every point. Whoever writes an article for this site follows t
   ),
   callouts: callouts("Tip", "Note", "Warning"),
   testArticle: (category) => `---
-title: "Test of pressdraft"
+title: "Test of PressDraft"
 slug: pressdraft-test
 excerpt: "A draft that shows every block. It can be deleted."
 categories: [${quoted(category)}]
@@ -26083,7 +26083,7 @@ Sem patří podklady k článku, pro každý článek jedna složka, například
 Pak asistenta požádejte, například: „Napiš článek z inbox/meteostanice“. Podklady přesune do složky \`source/\`
 nového článku v \`articles/\`. Nic ze \`source/\` se nenahrává a git to ignoruje.
 `,
-  gitignore: "# pressdraft: originály podkladů a pravidla anonymizace nepatří do gitu",
+  gitignore: "# PressDraft: originály podkladů a pravidla anonymizace nepatří do gitu",
   styleguide: `# Pravidla stylu
 
 Každý bod vyplňte, nebo smažte. Kdo píše článek pro tento web, řídí se tímto souborem.
@@ -26119,7 +26119,7 @@ Každý bod vyplňte, nebo smažte. Kdo píše článek pro tento web, řídí s
   ),
   callouts: callouts("Tip", "Poznámka", "Upozornění"),
   testArticle: (category) => `---
-title: "Zkouška nástroje pressdraft"
+title: "Zkouška nástroje PressDraft"
 slug: pressdraft-test
 excerpt: "Koncept, který ukazuje všechny bloky. Lze ho smazat."
 categories: [${quoted(category)}]
@@ -26380,7 +26380,7 @@ var Setup = class {
       if (approval === null) return message("setup.passwords-off", { url });
       if (approval === void 0) return void 0;
       const link = new URL(approval);
-      link.searchParams.set("app_name", "pressdraft");
+      link.searchParams.set("app_name", "PressDraft");
       return message("setup.password-link", { link: link.href });
     } catch {
       return void 0;
@@ -26860,7 +26860,7 @@ var GUIDE_TOPICS = {
   images: "## 3. Anonymization\n\nThe rules are in the file `anonymization` of the profile: values that must be replaced, patterns of private data, and\nharmless exceptions. Think of more than the list: names of people and companies, host names, addresses of internal\nsystems, customer data, tokens, file paths with user names, browser tabs, notifications.\n\n**Text and scripts.** Copy them to `scripts/` and change the copy. Replace the same value the same way everywhere, so\nthat the example still makes sense. Note the kind and number of replacements in the checklist, **never the original\nvalues**. `check_article` looks for leftovers in the article and in `scripts/`; it finds only what the rules describe.\n\n**Images.** The checks do not look into images; you and the user do. Every image that goes out is made with the tool\n`redact_image`, also one with nothing to cover, because the tool writes the copy without metadata (location, camera,\nauthor). Do not use other image tools or scripts. For every image:\n\n1. Look at the original in `source/` and write down what has to go and where it is.\n2. Call `redact_image` with the article and `source`. The first call without `boxes` makes a clean copy and reports\n   `source_size`, the real size in pixels; the image you see may be scaled, so convert your coordinates to it.\n3. Call it again with `replace: true` and `boxes`: every area to cover, with a margin of a few pixels. Use `crop` for\n   what the reader does not need and `max_width` (e.g. 1200) for large screenshots. Coordinates are always pixels of\n   the original. Solid colour is safe; blurring and pixelation of text can sometimes be reversed and the tool does not\n   offer them.\n4. **Open the copy in `images/` as an image and look at it whole**: nothing private may be left, also not in the corners,\n   in the title bar, tabs, notifications or reflections. Not right? Call again with all areas and `replace: true`.\n5. When in doubt, ask. For a screenshot full of private data, a new one from a test environment is better.\n\n`redact_image` reads PNG and JPEG. WebP, GIF and HEIC (photos from phones) are refused: ask the user to save the image\nas PNG or JPEG. A JPEG photo is turned the way its EXIF data says; the coordinates belong to the turned image.\n\nIf you cannot see images, say so and leave this to the user. An article with an image that nobody has looked at after\nthe change is not uploaded.",
   upload: "## 5. Check\n\nCall `check_article`. Fix the problems; report the warnings. Then go through the checklist and tick only what you have\nreally done. Sum up for the user: title, length, number of images and blocks of code, categories and tags, what remains\nto be verified. The user reads the article and looks at the images.\n\n## 6. Upload\n\n1. A test site in the profile comes first.\n2. `plan_upload`. Show the user the whole summary: the site, what is created or changed, images, categories, tags,\n   warnings, and always the author line: who the author will be, also when it is the signed-in account (then the plan\n   says that no other author is set), and for an existing draft whether the upload keeps or changes its author. Ask for approval of this plan. If the profile names an `approver`, ask for that person's approval.\n3. After explicit approval, `upload_draft` with the same `plan_code`, copied from the plan; never write a code\n   yourself. If the code no longer matches, the article or the post may have changed: new plan, new approval.\n4. Report `status`, `id` and `link` as returned. If `summary` says that WordPress stored some blocks differently, tell\n   the user which ones. Give them the link to look at the draft.\n5. Note the target, status, date, ID and link in the checklist.\n\nKeep the file `pressdraft.json` in the folder of the article. It connects the article with its post; without it the\ntool does not know the post.\n\nWhat the result of a plan means:\n\n| `result` | Meaning | What to do |\n|---|---|---|\n| `create`, `update` | the upload would write | show the plan, wait for approval |\n| `unchanged` | nothing to write | say so |\n| `edited-in-wordpress` | somebody edited the draft in WordPress | upload nothing, see below |\n| `published` | the post is published, scheduled or private | change single blocks only |\n\n## 7. Afterwards\n\n**Proofreading in WordPress.** The last proofreading is often done in the WordPress editor. That version counts. If the\nuser wants the changes in the article too, take over exactly the differences the plan shows, then call `plan_upload`\nagain: `unchanged` means that the article contains them.\n\n**One block.** `edit_block` with a text that only this block contains (`find`) or its number (`block`), and the new\ncontent in Markdown. Without `plan_code` it only shows the original and the new block. Show both to the user, and say\nwhen the post is published, because the change is then public at once. After approval, call it again with the same\narguments and the code. Make the same change in `article.md`.\n\n**A series.** Every part links to the previous and the next one. When a new part is published and its address is known,\nadd the link to the previous part with `edit_block`. Use only an address that WordPress returned or the user gave you;\nthe link of a draft does not work for readers.\n\n**Finished.** When the user has published the article, move its folder to `published/`, with `pressdraft.json` in it.",
   format: '# Format of an article\n\nOne folder per article, with `article.md` in it. Images are files in that folder.\n\n````markdown\n---\ntitle: "Reading the weather stations"\nslug: reading-weather-stations\nexcerpt: "How to read the stations and what the values mean."\ncategories: [Weather]            # existing categories only\ntags: [stations, "wind, rain"]   # existing tags only\nfeatured_image: auto             # auto | media ID | file in the folder (then also featured_image_alt)\nstatus: draft                    # nothing else is accepted\n---\n\nThe first paragraph says what the article is about and for whom.\n\n## A main section\n\n![What the image shows](images/01-station.webp "Fig. 1 – The station")\n\n> [!TIP]\n> A callout: TIP, NOTE or WARNING.\n\n```powershell\nGet-Date\n```\n\n:::tabs\n::tab Windows\nText of the tab. Headings inside are H3 or H4.\n::tab macOS\nText of the tab.\n:::\n\n:::accordion\n::item A question?\nThe answer.\n:::\n\n:::details A title\nText that is hidden at first.\n:::\n````\n\n- The header starts on the first line. Its field names stay in English. A list may also be written as lines under\n  its name (`categories:`, then `- Weather`), and a long excerpt over indented lines after `excerpt: >`.\n- Headings are H2 to H4. The title of the article is the H1.\n- The language of a code block is required; use `text` for plain text.\n- An image is on a line of its own and always has an alternative text. The caption in quotation marks is optional.\n- Lists have at most one nested level. Two spaces at the end of a line break it.\n- Tables have a header row. Inline: `**bold**`, `*italic*`, `` `code` ``, `[text](url)`.\n- Containers (`:::`) cannot be nested. On a site without these blocks they become details or headings; the plan says so.\n- Raw HTML is refused; HTML comments are removed.\n- Do not write media IDs or addresses of images yourself. The upload fills them in.\n\nOlder Czech projects may use `clanek.md` with the header fields `titulek`, `perex`, `kategorie`, `stitky`, `nahled`,\n`stav`, and the state file `publikace.json`. They work as they are; do not convert them.',
-  setup: '# Setting up a site\n\nCall the tool `setup`. It changes nothing on the site, unless `draft` asks for a test draft on a test site.\n\n1. Ask the user for the address of the site and whether it is a test site. A good target name is `production` for the\n   real site and `test` for a test site. The plugin settings belong to a target by its address, not by its name: the\n   main fields to the target at the address of the main site, the test fields to a test site. Without `url`, the setup\n   takes the address of the main site from the settings (with `test`: of the test site).\n2. Call `setup` with `target`, and with `url`, `language` (`en` or `cs`) and `approver` as far as the user gave them.\n   Pass on what the setup says about the role of the account and about the author from the settings.\n3. Status `awaiting-approval`: the browser shows the approval of an application password in WordPress (or, for an\n   older WordPress, a page of pressdraft with a form). Tell the user to sign in there as the account for the tool, not\n   as an administrator (in a private window if the browser is signed in as somebody else), and to approve. If\n   `browser_opened` is false, give them `approval_link`, or `form_link` for an older WordPress. When they say it is\n   done, call `setup` again with the same arguments; it waits for the approval and goes on, and stores the password in\n   the password store of the system. Status `account-refused`: an administrator was signed in; the password was\n   revoked; repeat with the right account. `approval-rejected`, `approval-expired`: ask whether to try again.\n   `password-kept`, `password-stored`, `password-checked`: the password arrived, but the site was slow; tell the user not\n   to approve again and call `setup` again with the same arguments. `password-invalid`: WordPress did not accept it;\n   ask whether to try again. Pass on a warning about an unused password "pressdraft" left in WordPress.\n   The role of the account is the user\'s choice: Editor can make another user the author but may edit the posts of\n   others; Author is safer, and the author is then set in WordPress. Never ask for the password in the conversation.\n   Status `credentials-missing` (the site offers no approval): give the user the instructions from the result.\n   `forget_password` deletes a stored password, e.g. before an uninstall or when it was revoked in WordPress.\n4. **The author of new drafts.** The account that uploads is often a service account, and the drafts should be by a\n   real person. When the result of `setup` has `authors` (nobody has chosen an author yet, the account may set\n   another one, and the site has more than one author), ask the user who should be the author of new drafts: one of\n   the authors (name and slug), or the signed-in account (`author.signed_in`). Do not choose for them. Then call\n   `setup` again with the same `target` and `author` set to the chosen slug and nothing else: it writes the author to\n   the profile without reading the site again. The signed-in account is a valid answer and is then not asked for\n   again. An author in the plugin settings wins over the profile (`author.source` is `settings`); then do not ask.\n   When the account may not set another author, tell the user that the author is changed in WordPress.\n5. Status `done`: the project has `pressdraft.config.json`, a style guide, anonymization rules, the folders\n   `inbox/` (source material, with a short README), `articles/` (articles in progress) and `published/` (finished\n   ones), and a `.gitignore` that keeps `source/` folders and the anonymization rules out of git. The setup changes no\n   file that exists; to an existing `.gitignore` it only adds the missing lines and says so.\n6. Offer to fill in the style guide and the anonymization rules together with the user, now: ask how the site writes\n   (language, tone, form of address, length, structure, sections every article has) and what must never be published\n   (names, domains, addresses, customer data). Write the answers into the two files.\n\nOptional settings of the profile. The user does not edit the JSON file: when they want one of these, change\n`pressdraft.config.json` for them, show the change and keep the rest of the file as it is.\n\n| Setting | Meaning |\n|---|---|\n| `checks.requiredSections` | H2 sections every article must have, e.g. `["Sources"]` |\n| `checks.checklist` | name of the checklist in the folder of each article, e.g. `checklist.md` |\n| `checks.titleMaxLength` | longest title without a warning, 70 by default |\n| `folders` | other folders than the three above |\n| `scriptLibrary` | a section that must contain a script from a folder without any change |\n| `targets.<name>.featuredImages` | media IDs for `featured_image: auto` |\n\nWhen categories, tags or the theme of the site change, call `list_terms` with `refresh`.\n\nAn error about a password that belongs to another site means: the address in the profile is not the one in the plugin\nsettings. The password was not sent. Ask the user which address is right, and change neither on your own.',
+  setup: '# Setting up a site\n\nCall the tool `setup`. It changes nothing on the site, unless `draft` asks for a test draft on a test site.\n\n1. Ask the user for the address of the site and whether it is a test site. A good target name is `production` for the\n   real site and `test` for a test site. The plugin settings belong to a target by its address, not by its name: the\n   main fields to the target at the address of the main site, the test fields to a test site. Without `url`, the setup\n   takes the address of the main site from the settings (with `test`: of the test site).\n2. Call `setup` with `target`, and with `url`, `language` (`en` or `cs`) and `approver` as far as the user gave them.\n   Pass on what the setup says about the role of the account and about the author from the settings.\n3. Status `awaiting-approval`: the browser shows the approval of an application password in WordPress (or, for an\n   older WordPress, a page of PressDraft with a form). Tell the user to sign in there as the account for the tool, not\n   as an administrator (in a private window if the browser is signed in as somebody else), and to approve. If\n   `browser_opened` is false, give them `approval_link`, or `form_link` for an older WordPress. When they say it is\n   done, call `setup` again with the same arguments; it waits for the approval and goes on, and stores the password in\n   the password store of the system. Status `account-refused`: an administrator was signed in; the password was\n   revoked; repeat with the right account. `approval-rejected`, `approval-expired`: ask whether to try again.\n   `password-kept`, `password-stored`, `password-checked`: the password arrived, but the site was slow; tell the user not\n   to approve again and call `setup` again with the same arguments. `password-invalid`: WordPress did not accept it;\n   ask whether to try again. Pass on a warning about an unused password "PressDraft" left in WordPress.\n   The role of the account is the user\'s choice: Editor can make another user the author but may edit the posts of\n   others; Author is safer, and the author is then set in WordPress. Never ask for the password in the conversation.\n   Status `credentials-missing` (the site offers no approval): give the user the instructions from the result.\n   `forget_password` deletes a stored password, e.g. before an uninstall or when it was revoked in WordPress.\n4. **The author of new drafts.** The account that uploads is often a service account, and the drafts should be by a\n   real person. When the result of `setup` has `authors` (nobody has chosen an author yet, the account may set\n   another one, and the site has more than one author), ask the user who should be the author of new drafts: one of\n   the authors (name and slug), or the signed-in account (`author.signed_in`). Do not choose for them. Then call\n   `setup` again with the same `target` and `author` set to the chosen slug and nothing else: it writes the author to\n   the profile without reading the site again. The signed-in account is a valid answer and is then not asked for\n   again. An author in the plugin settings wins over the profile (`author.source` is `settings`); then do not ask.\n   When the account may not set another author, tell the user that the author is changed in WordPress.\n5. Status `done`: the project has `pressdraft.config.json`, a style guide, anonymization rules, the folders\n   `inbox/` (source material, with a short README), `articles/` (articles in progress) and `published/` (finished\n   ones), and a `.gitignore` that keeps `source/` folders and the anonymization rules out of git. The setup changes no\n   file that exists; to an existing `.gitignore` it only adds the missing lines and says so.\n6. Offer to fill in the style guide and the anonymization rules together with the user, now: ask how the site writes\n   (language, tone, form of address, length, structure, sections every article has) and what must never be published\n   (names, domains, addresses, customer data). Write the answers into the two files.\n\nOptional settings of the profile. The user does not edit the JSON file: when they want one of these, change\n`pressdraft.config.json` for them, show the change and keep the rest of the file as it is.\n\n| Setting | Meaning |\n|---|---|\n| `checks.requiredSections` | H2 sections every article must have, e.g. `["Sources"]` |\n| `checks.checklist` | name of the checklist in the folder of each article, e.g. `checklist.md` |\n| `checks.titleMaxLength` | longest title without a warning, 70 by default |\n| `folders` | other folders than the three above |\n| `scriptLibrary` | a section that must contain a script from a folder without any change |\n| `targets.<name>.featuredImages` | media IDs for `featured_image: auto` |\n\nWhen categories, tags or the theme of the site change, call `list_terms` with `refresh`.\n\nAn error about a password that belongs to another site means: the address in the profile is not the one in the plugin\nsettings. The password was not sent. Ask the user which address is right, and change neither on your own.',
   checklist: "# Template of the checklist\n\nCopy the part below the line to the folder of the article, under the name in `checks.checklist`, and translate it to the\nlanguage of the user. Open tasks (`- [ ]`) are reported by `check_article`.\n\n---\n\n# Checklist\n\n## Content\n\n- [ ] The user approved the outline\n- [ ] The text follows the style guide\n- [ ] Facts, names and numbers verified against primary sources; what could not be verified is marked\n- [ ] All links opened and checked\n- [ ] Code was run; the article matches the files in `scripts/`\n- [ ] New tags are justified and created in WordPress by the user\n\n## Anonymization\n\n- [ ] Text and scripts anonymized (kind and number of replacements, not the original values):\n- [ ] Every image opened again after it was changed\n- [ ] The originals are only in `source/`, and git ignores it\n\n## Upload\n\n| Target | Status | Date | ID | Link |\n|---|---|---|---|---|"
 };
 
@@ -26876,9 +26876,9 @@ var CONTENTS = {
   setup: "setting up a site",
   checklist: "the checklist of an article"
 };
-var PACKAGE_NOTES = `# pressdraft in an app without access to files
+var PACKAGE_NOTES = `# PressDraft in an app without access to files
 
-The folder for articles is reached through the tools of pressdraft only:
+The folder for articles is reached through the tools of PressDraft only:
 
 - read_file lists a folder or reads a file of the project: the inbox, the source material, an article. It gives the version of a text file.
 - write_article writes the text of an article, its checklist or an anonymized script in scripts/, and checks the article. A new article gets its folder in the folder for drafts; give inbox to move its source material into source/. To change a file, read it first and give its version.
@@ -27275,7 +27275,7 @@ var PACKAGE_TOOLS = [
   {
     name: "guide",
     title: "How to write an article",
-    description: "The rules and steps from source material to a WordPress draft, the format of article.md, and the style guide and rules of this site. Call it before writing an article when no skill for pressdraft is loaded.",
+    description: "The rules and steps from source material to a WordPress draft, the format of article.md, and the style guide and rules of this site. Call it before writing an article when no skill for PressDraft is loaded.",
     inputSchema: input({ topic: { type: "string", enum: TOPICS, description: "start by default; site for the rules of this site." } }),
     annotations: { readOnlyHint: true, openWorldHint: false }
   },
@@ -27333,7 +27333,7 @@ var INSTRUCTIONS = `Tools for writing articles as WordPress drafts. The articles
 - Every result has next_step. Follow it.`;
 function instructionsFor(context) {
   return context.packaged ? `${INSTRUCTIONS}
-- No skill for pressdraft is loaded here: call guide before writing an article. read_file and write_article are the way to the files of the project.` : INSTRUCTIONS;
+- No skill for PressDraft is loaded here: call guide before writing an article. read_file and write_article are the way to the files of the project.` : INSTRUCTIONS;
 }
 var ToolRunner = class {
   queue = Promise.resolve();
@@ -28279,7 +28279,7 @@ var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // src/mcp/server.ts
 function createServer2(context, version2) {
   const server = new Server(
-    { name: "pressdraft", title: "pressdraft", version: version2 },
+    { name: "pressdraft", title: "PressDraft", version: version2 },
     {
       capabilities: {
         tools: {},
@@ -28350,8 +28350,8 @@ if (process.argv.includes(HELPER_FLAG)) {
       ...system && { store: cachedStore(system) },
       ...seconds > 0 && { timeoutMs: seconds * 1e3 }
     },
-    "0.6.0"
+    "0.6.1"
   );
   await server.connect(new StdioServerTransport());
-  console.error(`pressdraft ${"0.6.0"}, project ${project2 ?? "named by each call"}`);
+  console.error(`pressdraft ${"0.6.1"}, project ${project2 ?? "named by each call"}`);
 }

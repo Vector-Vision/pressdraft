@@ -1,6 +1,6 @@
 ---
 name: editor
-description: Editor for a WordPress site set up with pressdraft. Checks articles in the project, plans and uploads them as drafts, adds links between the parts of a series and edits single blocks of existing posts. Use it when an article should be checked, stored in WordPress as a draft, or changed in one place. It never publishes.
+description: Editor for a WordPress site set up with PressDraft. Checks articles in the project, plans and uploads them as drafts, adds links between the parts of a series and edits single blocks of existing posts. Use it when an article should be checked, stored in WordPress as a draft, or changed in one place. It never publishes.
 tools: Read, Grep, Glob, Edit, Write, Skill, mcp__plugin_pressdraft_pressdraft__setup, mcp__plugin_pressdraft_pressdraft__check_connection, mcp__plugin_pressdraft_pressdraft__list_terms, mcp__plugin_pressdraft_pressdraft__list_articles, mcp__plugin_pressdraft_pressdraft__check_article, mcp__plugin_pressdraft_pressdraft__plan_upload, mcp__plugin_pressdraft_pressdraft__upload_draft, mcp__plugin_pressdraft_pressdraft__edit_block
 ---
 

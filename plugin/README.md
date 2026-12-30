@@ -1,4 +1,4 @@
-# pressdraft – plugin for Claude Code and Codex
+# PressDraft – plugin for Claude Code and Codex
 
 Write articles in Markdown and store them as drafts on your WordPress site. Claude checks the article, shows you a plan
 and writes only after you have approved it. Nothing is ever published: you do that in WordPress.
@@ -37,7 +37,7 @@ In the Claude app: **+** → **Add plugins**.
 
 The folder holds a second manifest, `.codex-plugin/plugin.json`, with the server configuration `.codex-mcp.json`;
 Codex finds it through `.agents/plugins/marketplace.json` of the repository. In the ChatGPT app, add a marketplace of
-plugins with the source `Vector-Vision/pressdraft` on the page of plugins and install pressdraft from its catalog; or in
+plugins with the source `Vector-Vision/pressdraft` on the page of plugins and install PressDraft from its catalog; or in
 a terminal:
 
 ```
@@ -52,10 +52,10 @@ The tools take the working folder of the conversation as the project. More in
 
 ## Settings
 
-- **Claude app (desktop):** the installation opens no form. Open **Settings → Plugins → pressdraft → Settings** (marked
+- **Claude app (desktop):** the installation opens no form. Open **Settings → Plugins → PressDraft → Settings** (marked
   **Needs setup**), enter the address and click **Save**. New sessions use the values.
 - **Claude Code in a terminal:** `/plugin install` asks for the address. Later: `/plugin` → **Installed** →
-  pressdraft → **Configure options**, or `/plugin configure pressdraft@pressdraft`. Restart Claude Code after a change.
+  PressDraft → **Configure options**, or `/plugin configure pressdraft@pressdraft`. Restart Claude Code after a change.
 - **An update from 0.1.0** asks for nothing: open the settings yourself and fill in the new fields.
 
 | Fields | Used for |

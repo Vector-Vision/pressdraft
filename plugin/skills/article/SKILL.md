@@ -1,6 +1,6 @@
 ---
 name: article
-description: Writes an article for a WordPress site from source material (notes, scripts, screenshots, links) and stores it as a draft with pressdraft. Covers the outline, the text following the style guide of the site, anonymization of text, scripts and images, the check, the approved plan and the upload, later edits and links between the parts of a series. Use it whenever the user wants to write, anonymize, check, upload or change an article or blog post for their WordPress site, e.g. "process the inbox", "write an article about …", "make a blog post of this", "anonymize the screenshots", "upload it to WordPress", "add the link to the next part", and for setting up such a site.
+description: Writes an article for a WordPress site from source material (notes, scripts, screenshots, links) and stores it as a draft with PressDraft. Covers the outline, the text following the style guide of the site, anonymization of text, scripts and images, the check, the approved plan and the upload, later edits and links between the parts of a series. Use it whenever the user wants to write, anonymize, check, upload or change an article or blog post for their WordPress site, e.g. "process the inbox", "write an article about …", "make a blog post of this", "anonymize the screenshots", "upload it to WordPress", "add the link to the next part", and for setting up such a site.
 ---
 
 # From source material to a WordPress draft
