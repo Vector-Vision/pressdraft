@@ -2,7 +2,7 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
-## 0.6.1 – not released yet
+## 0.6.1 – 2026-12-30
 
 - **The name is written PressDraft** in the apps, the guides, the messages and on the approval page of WordPress. A new
   application password is therefore listed there as "PressDraft"; older ones keep the name "pressdraft" and work as
