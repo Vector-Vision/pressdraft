@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "pressdraft",
   "display_name": "PressDraft",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Write articles in Markdown and store them as WordPress drafts. Every write needs a plan you approved; nothing is ever published.",
   "long_description": "Turns source material into an article, anonymizes text and images, and stores it as a draft in WordPress after you approved a plan. Nothing is ever published; you publish in WordPress. The connection to the site is approved in WordPress, and the application password is kept in the password store of the system, never in a file.",
   "author": {

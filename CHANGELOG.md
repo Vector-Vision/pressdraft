@@ -2,7 +2,7 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
-## Unreleased
+## 0.6.2 – 2026-12-31
 
 - **Half a login in the plugin settings no longer blocks the stored one.** With an application password but no account
   in the settings (or in the environment variables), the tools now use the login the setup stored for that site, and
