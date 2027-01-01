@@ -321,6 +321,7 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'setup.file-kept': 'Ponecháno beze změny: {file}',
   'setup.folder-created': 'Vytvořena složka {folder}',
   'setup.folder-outside': 'Nevytvořeno, protože je mimo projekt: {folder}',
+  'setup.gitignore-inbox': 'Ve složce podkladů {folder} jsou i články, proto git podklady v ní neignoruje. Zvolte v profilu samostatnou složku (folders.inbox), nebo originály z gitu vynechte sami.',
   'setup.gitignore-added': 'Doplněno do {file}: {lines}',
   'setup.test-look': 'Zkušební koncept si prohlédněte v editoru, pak ho smažte ve WordPressu a odstraňte zde jeho složku.',
   'setup.not-test-site': 'toto není testovací web',

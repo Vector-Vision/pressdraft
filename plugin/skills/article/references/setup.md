@@ -33,8 +33,8 @@ its plan; see step 7.
    When the account may not set another author, tell the user that the author is changed in WordPress.
 5. Status `done`: the project has `pressdraft.config.json`, a style guide, anonymization rules, the folders
    `inbox/` (source material, with a short README), `articles/` (articles in progress) and `published/` (finished
-   ones), and a `.gitignore` that keeps `source/` folders and the anonymization rules out of git. The setup changes no
-   file that exists; to an existing `.gitignore` it only adds the missing lines and says so.
+   ones), and a `.gitignore` that keeps the source material in `inbox/`, the `source/` folders and the
+   anonymization rules out of git. The setup changes no file that exists; to an existing `.gitignore` it only adds the missing lines and says so.
 6. Offer to fill in the style guide and the anonymization rules together with the user, now: ask how the site writes
    (language, tone, form of address, length, structure, sections every article has) and what must never be published
    (names, domains, addresses, customer data). Write the answers into the two files.

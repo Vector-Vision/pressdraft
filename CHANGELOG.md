@@ -13,6 +13,9 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   article that was changed is kept and not planned by the setup. In a terminal, `init` shows the plan and asks; with
   `--yes` it writes nothing to the site. For programs: the result of `setUp` has `testPlan` when nobody could approve, and
   `testDraft` only after a yes. A site called a test site needs the same approvals as any other.
+- **Git ignores the source material in the inbox too**, except the note `README.md` in it. **If your project is in git,
+  run `setup` again:** it adds the missing lines to `.gitignore`, for the folder the profile names. Files git already
+  tracks stay tracked and stay in its history; `git rm -r --cached inbox` takes them out of the next commit.
 
 ## 0.6.2 – 2026-12-31
 

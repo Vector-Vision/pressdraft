@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -81,6 +82,8 @@ describe('the setup', () => {
     assert.equal(await readFile(path.join(folder, '.gitignore'), 'utf8'), [
       '# PressDraft: originals of the source material and the anonymization rules stay out of git',
       '**/source/',
+      '/inbox/*',
+      '!/inbox/README.md',
       '/anonymization.json',
       '',
     ].join('\n'));
@@ -92,10 +95,10 @@ describe('the setup', () => {
     await run([], { url: SITE, target: 'garden', test: true }, { acceptDefaults: true });
     assert.equal(
       await readFile(path.join(folder, '.gitignore'), 'utf8'),
-      'node_modules/\r\n**/source/\r\n\r\n# PressDraft: originals of the source material and the anonymization rules stay out of git\r\n/anonymization.json\r\n',
+      'node_modules/\r\n**/source/\r\n\r\n# PressDraft: originals of the source material and the anonymization rules stay out of git\r\n/inbox/*\r\n!/inbox/README.md\r\n/anonymization.json\r\n',
     );
     assert.equal(await readFile(path.join(folder, 'inbox/README.md'), 'utf8'), 'Mine.');
-    assert.match(output(), /Added to .*\.gitignore: \/anonymization\.json/);
+    assert.match(output(), /Added to .*\.gitignore: .*\/anonymization\.json/);
     assert.match(output(), /Kept as it is: .*README\.md/);
     const once = await readFile(path.join(folder, '.gitignore'), 'utf8');
     await run([], { url: SITE, target: 'garden', test: true }, { acceptDefaults: true });
@@ -109,6 +112,56 @@ describe('the setup', () => {
     assert.match(output(), /Nevytvořeno, protože je mimo projekt: .*elsewhere/);
     assert.equal(existsSync(path.join(folder, '..', 'elsewhere')), false);
     assert.match(await readFile(path.join(folder, 'inbox/README.md'), 'utf8'), /pro každý článek jedna složka/);
+  });
+
+  describe('keeps the source material out of git', () => {
+    /** Which of these files git ignores, asked from git itself. */
+    const ignored = (...names: string[]): string[] => {
+      execFileSync('git', ['init', '--quiet'], { cwd: folder });
+      return names.filter((name) => {
+        const { status, stderr } = spawnSync('git', ['check-ignore', '--quiet', '--no-index', name], { cwd: folder, encoding: 'utf8' });
+        assert.ok(status === 0 || status === 1, stderr);
+        return status === 0;
+      });
+    };
+    const setup = (folders?: object): Promise<SetupResult> =>
+      writeFile(path.join(folder, PROFILE_FILE), JSON.stringify({ folders, targets: { garden: { url: SITE } } })).then(() =>
+        run([], { url: SITE, target: 'garden' }, { acceptDefaults: true }),
+      );
+    const gitignore = (): Promise<string> => readFile(path.join(folder, '.gitignore'), 'utf8');
+
+    it('everything in the inbox but its note, also in folders below', async () => {
+      await setup();
+      const secret = ['inbox/photo.png', 'inbox/station/notes.txt', 'inbox/station/deep/a.ps1', 'inbox/station/README.md', 'articles/x/source/a.png', 'anonymization.json'];
+      assert.deepEqual(ignored('inbox/README.md', 'articles/x/article.md', 'articles/x/images/a.png', 'published/inbox/a.md', ...secret), secret);
+    });
+
+    it('with the folder the profile names, whatever its name', async () => {
+      await setup({ inbox: 'my notes/[in] #1!' });
+      assert.deepEqual(ignored('my notes/[in] #1!/README.md', 'my notes/other.txt', 'inbox/a.txt', 'my notes/[in] #1!/a/b.txt'), ['my notes/[in] #1!/a/b.txt']);
+    });
+
+    it('with a .gitignore of the user, which is only added to, once', async () => {
+      const own = 'node_modules/\n!/inbox/README.md\n';
+      await writeFile(path.join(folder, '.gitignore'), own);
+      await setup();
+      assert.ok((await gitignore()).startsWith(own));
+      assert.deepEqual(ignored('inbox/README.md', 'inbox/a/b.txt'), ['inbox/a/b.txt']);
+      const once = await gitignore();
+      await setup();
+      assert.equal(await gitignore(), once);
+    });
+
+    it('but names no folder outside the project, and never hides the project or its articles', async () => {
+      await setup({ inbox: '../elsewhere' });
+      assert.doesNotMatch(await gitignore(), /elsewhere/);
+      for (const folders of [{ inbox: '.' }, { inbox: 'texts', drafts: 'texts/articles' }]) {
+        await rm(path.join(folder, '.gitignore'));
+        await setup(folders);
+        assert.deepEqual(ignored('articles/x/article.md', 'texts/articles/x/article.md', 'styleguide.md', 'anonymization.json'), ['anonymization.json']);
+        assert.match(output(), /git does not ignore the source material/);
+      }
+    });
   });
 
   it('never prints or saves the password', async () => {

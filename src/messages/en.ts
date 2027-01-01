@@ -336,6 +336,7 @@ export const en = {
   'setup.file-kept': 'Kept as it is: {file}',
   'setup.folder-created': 'Created the folder {folder}',
   'setup.folder-outside': 'Not created, because it is outside the project: {folder}',
+  'setup.gitignore-inbox': 'The folder for source material {folder} also holds articles, so git does not ignore the source material in it. Choose a folder of its own in the profile (folders.inbox), or keep the originals out of git yourself.',
   'setup.gitignore-added': 'Added to {file}: {lines}',
   'setup.test-look': 'Look at the test draft in the editor, then delete it in WordPress and remove its folder here.',
   'setup.not-test-site': 'this is not a test site',

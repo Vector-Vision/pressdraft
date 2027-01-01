@@ -151,7 +151,8 @@ Claude se zeptá na pár věcí (jazyk hlášek, jestli jde o testovací web, kd
 - načte kategorie, štítky, autory a bloky, které váš web nabízí,
 - zapíše profil `pressdraft.config.json`, pravidla stylu `styleguide.md` a pravidla anonymizace `anonymization.json`,
 - vytvoří složky `inbox/`, `articles/` a `published/`, v `inbox/` s krátkým README,
-- zapíše `.gitignore`, díky kterému složky `source/` a pravidla anonymizace nejdou do gitu.
+- zapíše `.gitignore`, díky kterému podklady v `inbox/`, složky `source/` a pravidla anonymizace nejdou
+  do gitu.
 
 Žádný existující soubor nezmění; do existujícího `.gitignore` jen doplní chybějící řádky a řekne které. Spusťte ho
 znovu, kdykoli přidáte kategorie nebo změníte šablonu webu: „Načti znovu kategorie mého webu.“

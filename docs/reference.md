@@ -123,7 +123,10 @@ A profile with a password is refused. Writing drafts only, the approval of plans
 in WordPress cannot be switched off there. The cache contains the names of the authors of the site; think of that
 before you publish the file.
 
-The setup writes a `.gitignore` that keeps the anonymization rules and the `source/` folders out of git.
+The setup writes a `.gitignore` that keeps the anonymization rules, the `source/` folders and everything in the folder
+for source material (`folders.inbox`) except its own `README.md` out of git. It says so when it cannot do that, because
+articles are in the same folder. Files git already tracks stay tracked: `git rm -r --cached inbox` takes them out of the
+next commit, not out of the history.
 
 ## The header of an article
 

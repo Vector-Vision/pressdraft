@@ -154,7 +154,8 @@ the setup:
 - writes the profile `pressdraft.config.json`, the style guide `styleguide.md` and the anonymization rules
   `anonymization.json`,
 - creates the folders `inbox/`, `articles/` and `published/`, with a short README in `inbox/`,
-- writes a `.gitignore` that keeps the `source/` folders and the anonymization rules out of git.
+- writes a `.gitignore` that keeps the source material in `inbox/`, the `source/` folders and the anonymization
+  rules out of git.
 
 It changes no file that exists; to an existing `.gitignore` it only adds the missing lines and tells you which. Run it
 again whenever you add categories or change the theme: "Read the categories of my site again."

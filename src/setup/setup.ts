@@ -355,7 +355,7 @@ class Setup {
     await this.writeNew(path.resolve(this.folder, styleguide), templates.styleguide);
     await this.writeNew(path.resolve(this.folder, anonymization), templates.anonymization);
     await this.writeFolders(settings.folders ?? {});
-    await this.writeGitignore(anonymization);
+    await this.writeGitignore(anonymization, settings.folders ?? {});
     const loaded: LoadedProfile = {
       file,
       legacy: false,
@@ -382,15 +382,20 @@ class Setup {
     }
   }
 
-  /** Originals and the anonymization rules stay out of git. An existing .gitignore only gets the lines it lacks. */
-  private async writeGitignore(anonymization: string): Promise<void> {
+  /**
+   * Source material, originals and the anonymization rules stay out of git. An existing .gitignore only gets the lines
+   * it lacks.
+   */
+  private async writeGitignore(anonymization: string, folders: Partial<ArticleFolders>): Promise<void> {
     const file = path.join(this.folder, '.gitignore');
-    const rules = ['**/source/'];
-    const rulesFile = path.resolve(this.folder, anonymization);
-    if (!outside(this.folder, rulesFile)) rules.push(`/${path.relative(this.folder, rulesFile).split(path.sep).join('/')}`);
     const old = await readFile(file, 'utf8').catch(missingFile);
     const present = new Set((old ?? '').split(/\r?\n/).map((line) => line.trim()));
-    const missing = rules.filter((rule) => !present.has(rule));
+    const inbox = this.inboxRules(folders);
+    const missing = ['**/source/'].filter((rule) => !present.has(rule));
+    // The exception for the note works only behind the rule, so both are written together.
+    missing.push(...(inbox[0] && present.has(inbox[0]) ? inbox.filter((rule) => !present.has(rule)) : inbox));
+    const rulesFile = path.resolve(this.folder, anonymization);
+    if (!outside(this.folder, rulesFile) && !present.has(this.gitPath(rulesFile))) missing.push(this.gitPath(rulesFile));
     if (missing.length === 0) return;
     const comment = TEMPLATES[this.language].gitignore;
     const eol = old?.includes('\r\n') ? '\r\n' : '\n';
@@ -403,6 +408,27 @@ class Setup {
     const gap = old === '' ? '' : old.endsWith('\n') ? eol : eol + eol;
     await appendFile(file, gap + lines.join(eol) + eol, 'utf8');
     this.tell(message('setup.gitignore-added', { file, lines: missing }));
+  }
+
+  /** The rules for the content of the inbox, without its note. None for a folder outside the project. */
+  private inboxRules(folders: Partial<ArticleFolders>): string[] {
+    const [inbox, ...articles] = (['inbox', 'drafts', 'published'] as const).map((stage) =>
+      path.resolve(this.folder, folders[stage] ?? DEFAULT_FOLDERS[stage]),
+    ) as [string, string, string];
+    if (outside(this.folder, inbox)) return [];
+    if (articles.some((folder) => !outside(inbox, folder))) {
+      // The rule would hide the articles, or the whole project, too.
+      this.tell(message('setup.gitignore-inbox', { folder: inbox }));
+      return [];
+    }
+    const at = this.gitPath(inbox);
+    return [`${at}/*`, `!${at}/${INBOX_NOTE}`];
+  }
+
+  /** A path of the project as a pattern of .gitignore that means only this path. */
+  private gitPath(file: string): string {
+    const relative = path.relative(this.folder, file).split(path.sep).join('/');
+    return `/${relative.replace(/[\\*?[\]]/g, '\\$&')}`;
   }
 
   /** Never changes a file that exists: somebody may have filled it in. */
