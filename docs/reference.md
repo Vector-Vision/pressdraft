@@ -93,6 +93,10 @@ same folder), `${/}` and `${pathSeparator}` the separator. Without a usable fold
 `project-not-set` (an empty field or an unknown variable) or `project-invalid`, and the next step tells the user to
 change the setting.
 
+**One after another.** The server runs one tool at a time, in the order the calls came. Calls with the same arguments
+that wait together do the work once and get the same result. A call whose turn does not come in time answers `busy` and
+is not carried out later.
+
 **Slow sites.** A call answers within 45 seconds. Work that reads or writes the site (`setup`, `check_connection`,
 `list_terms`, `plan_upload`, `upload_draft`, `edit_block`) goes on after that, and the answer is `status:
 working`. The same tool with the same arguments in the same project waits for that work and gives its result; any

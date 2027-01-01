@@ -27353,7 +27353,9 @@ function instructionsFor(context) {
 - No skill for PressDraft is loaded here: call guide before writing an article. read_file and write_article are the way to the files of the project.` : INSTRUCTIONS;
 }
 var ToolRunner = class {
-  queue = Promise.resolve();
+  waiting = [];
+  running;
+  /** The last work that may outlast its call, until somebody gets its result. */
   job;
   context;
   /** The tools this server offers. */
@@ -27378,21 +27380,65 @@ var ToolRunner = class {
       return failure2(error2, language, client, true, this.context.packaged === true);
     }
     const key = jobKey(name, args, project2);
-    const running = this.job;
-    if (running?.ended !== void 0 && Date.now() - running.ended > JOB_KEEP_MS) this.job = void 0;
-    if (this.job && this.job.key === key) return this.waitFor(this.job, deadline, perAnswer);
-    const free = await until(this.queue.then(() => true, () => true), deadline);
-    if (free === void 0) return busy(this.job, name, language);
-    const progress = { language, notes: [] };
-    const answer = this.answer(name, args, { project: project2, client, perAnswer, started: arrived, deadline, progress });
-    this.queue = answer;
-    if (!LONG_TOOLS.has(name)) return answer;
-    const job = { key, tool: name, started: arrived, progress, promise: answer };
-    this.job = job;
-    void answer.then(() => {
-      job.ended = Date.now();
+    if (this.job?.ended !== void 0 && Date.now() - this.job.ended > JOB_KEEP_MS) this.job = void 0;
+    if (this.job?.key === key) return this.waitFor(this.job, deadline, perAnswer);
+    const turn = this.join(key, name, deadline) ?? this.enqueue(key, deadline, (latest) => {
+      const progress = { language, notes: [] };
+      const call2 = { project: project2, client, perAnswer, started: arrived, deadline: latest, progress };
+      return { key, tool: name, started: arrived, progress, promise: this.answer(name, args, call2) };
     });
-    return this.waitFor(job, deadline, perAnswer);
+    const job = await until(turn.started, deadline) ?? turn.job;
+    if (!job) {
+      this.leave(turn);
+      return busy(this.running, name, language);
+    }
+    return LONG_TOOLS.has(name) ? this.waitFor(job, deadline, perAnswer) : job.promise;
+  }
+  /**
+   * The place of a waiting call that asks for the same. Work on files only is shared with the last call in the queue at
+   * most: another call in between may change what it reads.
+   */
+  join(key, tool, deadline) {
+    const turn = LONG_TOOLS.has(tool) ? this.waiting.find((item) => item.key === key) : this.waiting.at(-1);
+    if (turn?.key !== key) return void 0;
+    turn.callers++;
+    turn.deadline = Math.max(turn.deadline, deadline);
+    return turn;
+  }
+  enqueue(key, deadline, start) {
+    let tellStarted = () => void 0;
+    const started = new Promise((resolve) => {
+      tellStarted = resolve;
+    });
+    const turn = { key, deadline, callers: 1, start: () => start(turn.deadline), started, tellStarted };
+    this.waiting.push(turn);
+    this.startNext();
+    return turn;
+  }
+  /** A call that stops waiting; when it was the only one, its work never starts. */
+  leave(turn) {
+    turn.callers--;
+    const index = this.waiting.indexOf(turn);
+    if (turn.callers === 0 && index >= 0) this.waiting.splice(index, 1);
+  }
+  /** The only place that starts work, and only when nothing runs. */
+  startNext() {
+    while (!this.running) {
+      const turn = this.waiting.shift();
+      if (!turn) return;
+      if (Date.now() > turn.deadline) continue;
+      const job = turn.start();
+      this.running = job;
+      turn.job = job;
+      if (LONG_TOOLS.has(job.tool)) this.job = job;
+      const end = () => {
+        job.ended = Date.now();
+        this.running = void 0;
+        this.startNext();
+      };
+      void job.promise.then(end, end);
+      turn.tellStarted(job);
+    }
   }
   /** The result of the job, or "working" when it does not end before the deadline. */
   async waitFor(job, deadline, perAnswer) {

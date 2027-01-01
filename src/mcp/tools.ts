@@ -421,14 +421,31 @@ interface Job {
   ended?: number;
 }
 
+/** A place in the queue. Several calls may share it, when they ask for the same. */
+interface Turn {
+  key: string;
+  /** When the last of its calls stops waiting. */
+  deadline: number;
+  /** How many calls wait for it; without any it never starts. */
+  callers: number;
+  start: () => Job;
+  /** The work, once it has started. */
+  job?: Job;
+  started: Promise<Job>;
+  tellStarted: (job: Job) => void;
+}
+
 /**
- * Runs the tools one after another: two writes to the state file of an article must not meet. A call answers within
- * the budget of a call; work that reads or writes the site goes on after that, and a call of the same tool with the
- * same arguments in the same project waits for it and gets its result. So a slow site never makes the client give up
- * while PressDraft writes, and asking again never writes twice.
+ * Runs the tools one after another, in the order they came: two writes to a post or to the state file of an article
+ * must not meet. A call answers within the budget of a call; work that reads or writes the site goes on after that, and
+ * a call of the same tool with the same arguments in the same project waits for it and gets its result. So a slow site
+ * never makes the client give up while PressDraft writes, and asking again never writes twice. A call whose turn does
+ * not come in time answers "busy" and never runs.
  */
 export class ToolRunner {
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly waiting: Turn[] = [];
+  private running: Job | undefined;
+  /** The last work that may outlast its call, until somebody gets its result. */
   private job: Job | undefined;
 
   private readonly context: ToolContext;
@@ -456,22 +473,72 @@ export class ToolRunner {
       return failure(error, language, client, true, this.context.packaged === true);
     }
     const key = jobKey(name, args, project);
-    const running = this.job;
-    if (running?.ended !== undefined && Date.now() - running.ended > JOB_KEEP_MS) this.job = undefined;
-    if (this.job && this.job.key === key) return this.waitFor(this.job, deadline, perAnswer);
+    if (this.job?.ended !== undefined && Date.now() - this.job.ended > JOB_KEEP_MS) this.job = undefined;
+    if (this.job?.key === key) return this.waitFor(this.job, deadline, perAnswer);
 
-    const free = await until(this.queue.then(() => true, () => true), deadline);
-    if (free === undefined) return busy(this.job, name, language);
-    const progress: Progress = { language, notes: [] };
-    const answer = this.answer(name, args, { project, client, perAnswer, started: arrived, deadline, progress });
-    this.queue = answer;
-    if (!LONG_TOOLS.has(name)) return answer;
-    const job: Job = { key, tool: name, started: arrived, progress, promise: answer };
-    this.job = job;
-    void answer.then(() => {
-      job.ended = Date.now();
+    // No await between the check above and the place in the queue: a call that came meanwhile would not be seen.
+    const turn = this.join(key, name, deadline) ?? this.enqueue(key, deadline, (latest) => {
+      const progress: Progress = { language, notes: [] };
+      const call: RunCall = { project, client, perAnswer, started: arrived, deadline: latest, progress };
+      return { key, tool: name, started: arrived, progress, promise: this.answer(name, args, call) };
     });
-    return this.waitFor(job, deadline, perAnswer);
+    // The turn may have come in the moment the time ran out.
+    const job = (await until(turn.started, deadline)) ?? turn.job;
+    if (!job) {
+      this.leave(turn);
+      return busy(this.running, name, language);
+    }
+    return LONG_TOOLS.has(name) ? this.waitFor(job, deadline, perAnswer) : job.promise;
+  }
+
+  /**
+   * The place of a waiting call that asks for the same. Work on files only is shared with the last call in the queue at
+   * most: another call in between may change what it reads.
+   */
+  private join(key: string, tool: string, deadline: number): Turn | undefined {
+    const turn = LONG_TOOLS.has(tool) ? this.waiting.find((item) => item.key === key) : this.waiting.at(-1);
+    if (turn?.key !== key) return undefined;
+    turn.callers++;
+    turn.deadline = Math.max(turn.deadline, deadline);
+    return turn;
+  }
+
+  private enqueue(key: string, deadline: number, start: (deadline: number) => Job): Turn {
+    let tellStarted: Turn['tellStarted'] = () => undefined;
+    const started = new Promise<Job>((resolve) => {
+      tellStarted = resolve;
+    });
+    const turn: Turn = { key, deadline, callers: 1, start: () => start(turn.deadline), started, tellStarted };
+    this.waiting.push(turn);
+    this.startNext();
+    return turn;
+  }
+
+  /** A call that stops waiting; when it was the only one, its work never starts. */
+  private leave(turn: Turn): void {
+    turn.callers--;
+    const index = this.waiting.indexOf(turn);
+    if (turn.callers === 0 && index >= 0) this.waiting.splice(index, 1);
+  }
+
+  /** The only place that starts work, and only when nothing runs. */
+  private startNext(): void {
+    while (!this.running) {
+      const turn = this.waiting.shift();
+      if (!turn) return;
+      if (Date.now() > turn.deadline) continue; // its calls answer "busy" in this moment
+      const job = turn.start();
+      this.running = job;
+      turn.job = job;
+      if (LONG_TOOLS.has(job.tool)) this.job = job;
+      const end = (): void => {
+        job.ended = Date.now();
+        this.running = undefined;
+        this.startNext();
+      };
+      void job.promise.then(end, end);
+      turn.tellStarted(job);
+    }
   }
 
   /** The result of the job, or "working" when it does not end before the deadline. */

@@ -1042,6 +1042,120 @@ describe('a slow site', () => {
   });
 });
 
+describe('calls that come together', () => {
+  /** A runner whose work is only counted: how much ran at once, and what ran in which order. */
+  function counting(context: Partial<ToolContext> = {}, ms = 30) {
+    const counted = runner(context);
+    const seen = { now: 0, most: 0, ran: [] as string[], fail: '' };
+    const work = async (name: string, args: unknown): Promise<object> => {
+      const { id = name } = args as { id?: string };
+      seen.ran.push(id);
+      seen.most = Math.max(seen.most, ++seen.now);
+      await new Promise((done) => setTimeout(done, ms));
+      seen.now--;
+      if (seen.fail === id) throw new Error(`failed: ${id}`);
+      return { ok: true, data: { id, run: seen.ran.length } };
+    };
+    Object.assign(counted, { answer: work });
+    return { seen, run: (id: string, name = 'edit_block') => counted.run(name, { id }) };
+  }
+  const settled = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
+  for (const name of ['edit_block', 'write_article']) {
+    it(`run one after another, into a free queue and behind a running call (${name})`, async () => {
+      const { seen, run } = counting();
+      const ids = ['A', 'B', 'C', 'D'];
+      const answers = await Promise.all(ids.map((id) => run(id, name)));
+      assert.equal(seen.most, 1);
+      assert.deepEqual([...seen.ran].sort(), ids);
+      assert.deepEqual(answers.map(({ data }) => data['id']), ids);
+
+      const first = run('E', name);
+      await settled(10);
+      await Promise.all([first, run('F', name), run('G', name), run('H', name)]);
+      assert.equal(seen.most, 1);
+      assert.deepEqual(seen.ran.slice(4).sort(), ['E', 'F', 'G', 'H']);
+    });
+  }
+
+  it('with the same arguments do the work once and get the same result', async () => {
+    const { seen, run } = counting();
+    const together = await Promise.all([run('A'), run('A')]);
+    assert.deepEqual(seen.ran, ['A']);
+    assert.deepEqual(together[0], together[1]);
+
+    const first = run('B');
+    await settled(10);
+    const [, one, other, two] = await Promise.all([first, run('C'), run('D'), run('C')]);
+    assert.deepEqual([...seen.ran].sort(), ['A', 'B', 'C', 'D']);
+    assert.deepEqual(one, two);
+    assert.equal(other?.data['id'], 'D');
+  });
+
+  it('never run after they answered "busy"', async () => {
+    const { seen, run } = counting({ callBudgetMs: 100 }, 250);
+    const first = run('A');
+    await settled(20);
+    const late = await Promise.all([run('B'), run('C'), run('B')]);
+    assert.deepEqual(late.map(({ data }) => data['status']), ['busy', 'busy', 'busy']);
+    assert.equal((await first).data['status'], 'working');
+    await settled(400);
+    assert.deepEqual(seen.ran, ['A']);
+    // The result of the work that went on is there, and the queue is free again.
+    assert.deepEqual((await run('A')).data, { id: 'A', run: 1 });
+    await run('D');
+    assert.deepEqual(seen.ran, ['A', 'D']);
+  });
+
+  it('a call that gives up does not take the work from an identical one that still waits', async () => {
+    const { seen, run } = counting({ callBudgetMs: 200 }, 260);
+    const first = run('A');
+    await settled(20);
+    const early = run('B');
+    await settled(120);
+    const late = run('B');
+    assert.equal((await early).data['status'], 'busy');
+    await first;
+    await late;
+    await settled(400);
+    assert.deepEqual(seen.ran, ['A', 'B']);
+  });
+
+  it('go on after one that failed', async () => {
+    const { seen, run } = counting();
+    seen.fail = 'A';
+    const results = await Promise.allSettled([run('A'), run('B'), run('C')]);
+    assert.deepEqual(results.map(({ status }) => status), ['rejected', 'fulfilled', 'fulfilled']);
+    assert.equal(seen.most, 1);
+    assert.deepEqual((await run('D')).data['id'], 'D');
+  });
+
+  it('two approved edits of different blocks: none is lost without saying so', async () => {
+    await setUp();
+    await writeArticle('First.\n\nSecond.');
+    const upload = await call('plan_upload', { article: 'stations' });
+    await call('upload_draft', { article: 'stations', plan_code: upload['plan_code'] });
+    const edits = [];
+    for (const [find, markdown] of [['First', 'First, new.'], ['Second', 'Second, new.']]) {
+      const edit = { article: 'stations', find, markdown };
+      edits.push({ ...edit, plan_code: (await call('edit_block', edit))['plan_code'] });
+    }
+    // Something else is running, and both wait behind it; the site is slow to read and to write.
+    wordpress.delayMs = 40;
+    const running = tools.run('check_connection', {});
+    await settled(15);
+    const results = await Promise.all(edits.map((edit) => tools.run('edit_block', edit)));
+    await running;
+    assert.equal(wordpress.mostWaiting.writes, 1);
+    const content = wordpress.post.content;
+    for (const [index, { ok, data }] of results.entries()) {
+      assert.equal(content.includes(edits[index]?.markdown ?? '?'), ok, JSON.stringify(data));
+      if (!ok) assert.equal(data['code'], 'plan-changed');
+    }
+    assert.ok(results.some(({ ok }) => ok));
+  });
+});
+
 describe('an app that ends the server after every answer, on a slow site', () => {
   // NEXI Studio: a new server for every answer, and the next turn sees only the text of the answers, not the results.
   // Times at a hundredth: a read takes 15 s, a call may take 100 s.

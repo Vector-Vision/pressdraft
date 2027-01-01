@@ -2,6 +2,13 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
+## 0.6.3 – not released yet
+
+- **The tools run strictly one after another**, in the order the calls came, also when several come at once or wait
+  for the same work. Calls with the same arguments that wait together do the work once and get the same result. A call
+  that answered `busy` is not carried out later. When two edits of one post were planned before either was written, the
+  second answers `plan-changed` and needs a new plan.
+
 ## 0.6.2 – 2026-12-31
 
 - **Half a login in the plugin settings no longer blocks the stored one.** With an application password but no account
