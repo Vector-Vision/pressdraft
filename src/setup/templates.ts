@@ -36,9 +36,11 @@ Put the source material for an article here, one folder for each article, for ex
 - Notes and links in text or Markdown files, scripts, screenshots and photos (PNG, JPEG), PDF files.
 - Word documents: save them as PDF or text first.
 - Say in a sentence what the article should be about, e.g. in a file \`brief.md\`, or tell your assistant (Claude, Codex).
+- The AI model reads everything here, originals too. Black out what it must not see before you put a file here.
 
 Then ask the assistant, for example: "Write an article from inbox/weather-station". It moves the material to the folder
-\`source/\` of the new article in \`articles/\`. Nothing in \`source/\` is uploaded, and git ignores it.
+\`source/\` of the new article in \`articles/\`. Nothing in \`source/\` is
+uploaded to WordPress, and git ignores it.
 `,
   gitignore: '# PressDraft: originals of the source material and the anonymization rules stay out of git',
   styleguide: `# Style guide
@@ -144,9 +146,10 @@ Sem patří podklady k článku, pro každý článek jedna složka, například
 - Poznámky a odkazy v textových nebo Markdown souborech, skripty, screenshoty a fotky (PNG, JPEG), soubory PDF.
 - Dokumenty Wordu nejdřív uložte jako PDF nebo text.
 - Jednou větou napište, o čem má článek být, třeba do souboru \`zadani.md\`, nebo to řekněte svému asistentovi (Claude, Codex).
+- Model AI tu čte všechno, i originály. Co vidět nesmí, začerněte dřív, než sem soubor dáte.
 
 Pak asistenta požádejte, například: „Napiš článek z inbox/meteostanice“. Podklady přesune do složky \`source/\`
-nového článku v \`articles/\`. Nic ze \`source/\` se nenahrává a git to ignoruje.
+nového článku v \`articles/\`. Nic ze \`source/\` se na WordPress nenahrává a git to ignoruje.
 `,
   gitignore: '# PressDraft: originály podkladů a pravidla anonymizace nepatří do gitu',
   styleguide: `# Pravidla stylu

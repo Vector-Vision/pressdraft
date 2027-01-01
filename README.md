@@ -24,6 +24,17 @@ What you get:
   `write_article` for apps without access to files,
 - a **library** for Node.js without dependencies, and a small command line program for the setup of a site.
 
+## Where your data goes
+
+- **To the AI model:** everything the assistant reads for an article: the source material in `inbox/` and `source/`,
+  the original images, the style guide and the anonymization rules with the names listed there. With Claude or ChatGPT
+  that means the provider of the model; with a model that runs on your computer (possible in NEXI Studio) it stays there.
+- **To your WordPress:** the draft with its texts and the images the article uses, after you approved the plan.
+- **On your disk:** the project with the originals. PressDraft itself contacts no address but that of your site.
+
+**Anonymization protects what goes to the website, not what the model reads.** Black out or leave out what the model must
+not see *before* you put it into `inbox/`. More: [security](SECURITY.md#where-your-data-goes).
+
 ## Install the plugin
 
 You need Claude Code and **Node.js 22 or newer** on the `PATH`. The server is a single file in the plugin.

@@ -8,6 +8,24 @@ data of a real site. This is a project of one person in their free time; there i
 
 Only the latest version gets fixes.
 
+## Where your data goes
+
+| Where | What | When |
+|---|---|---|
+| **The AI model** of the app you use | everything the assistant reads: the source material in `inbox/` and `source/`, **the original images**, the articles, the style guide, **the anonymization rules with the exact names listed in them**, what the tools return about your site (categories, authors, differences in posts), and the conversation | as soon as the assistant reads it, before anything is anonymized |
+| **Your WordPress** | the draft: title, excerpt, text, categories, tags, author, and the images the article uses | after you approved the plan |
+| **Your disk** | the whole project with the originals; the application password is in the password store of the system | always |
+
+- With Claude and ChatGPT the model runs at its provider, so this data leaves your computer. How long it is kept and whether
+  it is used for training is decided by the terms of the provider and the settings of your account, not by PressDraft. With
+  a model that runs on your computer (possible in NEXI Studio) it stays there.
+- **Anonymization protects what goes to the website, not what the model reads.** The model has to read the original to
+  find what to replace, and the rules to know what to look for.
+- So black out, crop or leave out what the model must not see **before** you put it into `inbox/`: passwords, keys, personal
+  data of others, secrets of a customer. Instead of an exact secret name, a pattern in the rules may be enough. If you
+  work with data of other people or of a company, check first whether you may give it to the provider.
+- PressDraft itself contacts only the address of your site and `127.0.0.1` on your computer. It has no telemetry.
+
 ## What the tool protects
 
 - **It writes drafts only.** No other status is ever sent for a new or updated post. A published, scheduled or private

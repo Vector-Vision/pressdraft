@@ -30,10 +30,21 @@ muj-blog/                      ← projekt: v této složce otevírejte Clauda
 │     ├─ article.md            ← text článku (Markdown)
 │     ├─ images/               ← anonymizované obrázky, ty se nahrávají
 │     ├─ scripts/              ← anonymizované skripty
-│     ├─ source/               ← vaše originály, nikdy se nenahrávají
+│     ├─ source/               ← vaše originály, na WordPress se nikdy nenahrávají
 │     └─ pressdraft.json       ← ID příspěvku a obrázků; neměnit
 └─ published/                  ← hotové články
 ```
+
+### Kam jdou vaše data
+
+| Kam | Co |
+|---|---|
+| model AI | všechno, co Claude čte: podklady, **originály obrázků**, pravidla stylu i **pravidla anonymizace** se jmény, která v nich uvedete. Model běží u svého poskytovatele (Anthropic, u ChatGPT OpenAI); jen u modelu na vašem počítači (jde to v NEXI Studiu) data zůstávají u vás. |
+| váš WordPress | koncept a obrázky, které článek používá, až schválíte plán |
+| váš disk | celý projekt s originály |
+
+**Anonymizace chrání to, co jde na web, ne to, co čte model.** Co model vidět nesmí, začerněte, ořízněte nebo vynechte
+*ještě předtím*, než to dáte do `inbox/`. Víc: [zabezpečení, anglicky](../SECURITY.md#where-your-data-goes).
 
 ## 1. Co potřebujete
 
@@ -170,12 +181,16 @@ Claude se ptá a odpovědi zapisuje do souborů. Co do nich patří:
   pomůže odkaz na jeden nebo dva vaše nejlepší články.
 - **Pravidla anonymizace:** všechno, co se nikdy nesmí zveřejnit: jména lidí a firem, vaše domény a názvy serverů,
   interní adresy, jména zákazníků a uživatelů, ID účtů. Můžete uvést přesné hodnoty i vzory a neškodné výjimky jako
-  `example.com`. Soubor zůstává na vašem počítači; git ho ignoruje.
+  `example.com`. Soubor se na WordPress nenahrává a git ho ignoruje, ale **Claude ho čte, takže model dostane všechno,
+  co v něm je**. Na to, co model nesmí znát, použijte místo přesné hodnoty vzor, nebo to do podkladů nedávejte.
 
 ## 8. Dejte Claudovi podklady
 
 V `inbox/` založte pro každý článek jednu složku, třeba `inbox/meteostanice/`, a dejte do ní všechno k článku. Přidejte
 větu, o čem má článek být, třeba do souboru `zadani.md`, nebo to řekněte Claudovi.
+
+**Model přečte všechno, i originály** ([kam jdou vaše data](#kam-jdou-vaše-data)). Hesla, klíče a všechno, co model vidět
+nesmí, začerněte dřív, než sem soubor dáte; anonymizované kopie vznikají až potom a jen pro web.
 
 | Podklady | Funguje | Poznámka |
 |---|---|---|
@@ -227,7 +242,8 @@ Další věty, které fungují:
 
 Kontroly PressDraftu hledají soukromé údaje v textu a ve skriptech, **ne v obrázcích**. Na každý obrázek Claude použije
 nástroj `redact_image`: zakryje oblasti, které určí, plnou barvou, umí obrázek oříznout a zmenšit a kopii zapíše bez
-metadat (poloha, fotoaparát, autor) do `images/`. Originál ve `source/` zůstane, jak je, a nikdy se nenahraje.
+metadat (poloha, fotoaparát, autor) do `images/`. Originál ve `source/` zůstane, jak je, a na WordPress se nikdy
+nenahraje.
 
 Claude si každou kopii znovu prohlédne. **Prohlédněte si ji i vy**: otevřete soubory v `images/` a zkontrolujte každý
 roh, titulkový pruh, karty, oznámení a odlesky. Pokud něco zůstalo, řekněte „V 01-konzole.png je dole pořád vidět
