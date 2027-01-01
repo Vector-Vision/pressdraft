@@ -28499,8 +28499,8 @@ if (process.argv.includes(HELPER_FLAG)) {
       ...system && { store: cachedStore(system) },
       ...seconds > 0 && { timeoutMs: seconds * 1e3 }
     },
-    "0.6.2"
+    "0.6.3"
   );
   await server.connect(new StdioServerTransport());
-  console.error(`pressdraft ${"0.6.2"}, project ${project2 ?? "named by each call"}`);
+  console.error(`pressdraft ${"0.6.3"}, project ${project2 ?? "named by each call"}`);
 }

@@ -3,7 +3,7 @@
 Write articles in Markdown and store them as **drafts** on your own WordPress site, with Claude Code, with Codex in the ChatGPT
 app, with Claude Desktop or NEXI Studio, or from your own program. Before every write you see a plan and approve it. Nothing is ever published: you do that in WordPress.
 
-> **Status: early development**, version 0.6.2. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
+> **Status: early development**, version 0.6.3. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
 > published to npm yet.
 
 **Start here:** [Getting started](docs/getting-started.md) · [Začínáme (česky)](docs/zaciname.md)
