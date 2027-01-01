@@ -197,7 +197,7 @@ describe('the tools', () => {
     assert.deepEqual([article, result], ['pressdraft-test', 'create']);
     assert.equal(String(data['summary']).split('\n').at(-1), `Plan code: ${plan_code}`);
     assert.ok(String(data['summary']).includes(SITE));
-    assert.match(data['next_step'], /article "pressdraft-test"[\s\S]*only after explicit approval/);
+    assert.match(data['next_step'], /article "pressdraft-test", target "production"[\s\S]*only after explicit approval/);
     assert.deepEqual(wordpress.writes, []);
 
     const file = path.join(project, 'articles/pressdraft-test/article.md');
@@ -206,7 +206,7 @@ describe('the tools', () => {
     await refused('upload_draft', { article, plan_code }, 'plan-changed');
     const changed = await call('setup', args);
     assert.equal(changed['test_plan'], undefined);
-    assert.match(changed['summary'], /was changed/);
+    assert.match(changed['summary'], /is not the test article/);
     assert.doesNotMatch(JSON.stringify(changed), /Plan code/);
 
     await writeFile(file, text);

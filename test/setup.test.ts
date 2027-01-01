@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { after, beforeEach, describe, it } from 'node:test';
 import { checkArticle, checkOptions, convert, loadProfile, openTarget, parseAnonymizationRules, PROFILE_FILE, saveProfile, setUp, uploadDraft, USED_BLOCKS } from '../src/index.js';
 import type { SetupAnswers, SetupOptions, SetupResult } from '../src/index.js';
 import { runCommand } from '../src/setup/command.js';
 import { TEMPLATES } from '../src/setup/templates.js';
+import { terminalDialog } from '../src/setup/terminal.js';
 import { parseArticle } from '../src/workflow/header.js';
 import { error, FakeWordPress, SITE } from './fake-wordpress.js';
 
@@ -165,7 +167,8 @@ describe('the setup', () => {
   });
 
   it('never prints or saves the password', async () => {
-    await run([], { url: SITE, target: 'garden', test: true, draft: true }, { acceptDefaults: true });
+    await run(['y'], { language: 'en', url: SITE, target: 'garden', approver: 'Eva', test: true, draft: true });
+    assert.equal(wordpress.posts.size, 1);
     const contents = await Promise.all((await files()).map((file) => readFile(path.join(folder, file), 'utf8')));
     assert.doesNotMatch([output(), ...contents].join('\n'), /top-secret|dG9wLXNlY3Jld|writer:/);
   });
@@ -280,6 +283,47 @@ describe('the setup', () => {
     assert.ok(said[plan]?.includes(SITE));
   });
 
+  it('takes only a whole yes for the approval, and only one given after the plan', async () => {
+    for (const [language, no, yes] of [['en', 'yesterday?', 'YES'], ['cs', 'asi ne', 'Ano']] as const) {
+      wordpress.writes.length = 0;
+      await rm(path.join(folder, PROFILE_FILE), { force: true });
+      said = [];
+      const result = await run([no, 'n'], { ...TEST_DRAFT, language });
+      assert.ok(result.status === 'done' && result.testDraft === undefined);
+      assert.deepEqual(wordpress.writes, []);
+      await rm(path.join(folder, PROFILE_FILE));
+      await rm(path.join(folder, 'articles'), { recursive: true });
+      await run([yes], { ...TEST_DRAFT, language });
+      assert.equal(wordpress.writes.length, 1);
+      await rm(path.join(folder, 'articles'), { recursive: true });
+      wordpress.posts.clear();
+    }
+
+    // The question for the approval says that an answer typed before it does not count; the others do not.
+    const fresh: string[] = [];
+    const result = await run([], TEST_DRAFT, {
+      dialog: {
+        tell: () => undefined,
+        ask: (question, options) => {
+          if (options?.onlyNew) fresh.push(question);
+          return Promise.resolve(options?.onlyNew ? undefined : 'y');
+        },
+      },
+    });
+    assert.match(fresh.join(), /^Upload this plan[^,]*$/);
+    // Nobody answers: the plan is left to be approved.
+    assert.ok(result.status === 'done' && result.testDraft === undefined && result.testPlan?.code);
+  });
+
+  it('refuses a test article the tools would not find, and says what is wrong', async () => {
+    await run([], TEST_DRAFT, { acceptDefaults: true });
+    await mkdir(path.join(folder, 'published/pressdraft-test'), { recursive: true });
+    await writeFile(path.join(folder, 'published/pressdraft-test/article.md'), 'Another one.');
+    const result = await run([], TEST_DRAFT, { acceptDefaults: true });
+    assert.ok(result.status === 'done' && result.testPlan === undefined);
+    assert.match(output(), /more than one article "pressdraft-test"/);
+  });
+
   it('does not plan a test article somebody changed', async () => {
     await run([], TEST_DRAFT, { acceptDefaults: true });
     const file = path.join(testArticle(), 'article.md');
@@ -295,7 +339,7 @@ describe('the setup', () => {
       const result = await run([], TEST_DRAFT, { acceptDefaults: true });
       assert.ok(result.status === 'done');
       assert.equal(result.testPlan !== undefined, planned, output());
-      if (!planned) assert.match(output(), /not written: .*pressdraft-test.*was changed/);
+      if (!planned) assert.match(output(), /not written: .*pressdraft-test.*is not the test article/);
       assert.equal(await readFile(file, 'utf8'), text);
     }
     assert.deepEqual(wordpress.writes, []);
@@ -330,6 +374,24 @@ describe('the templates', () => {
       assert.deepEqual([check.problems, check.warnings], [[], []]);
     });
   }
+});
+
+describe('the dialog in a terminal', () => {
+  it('keeps lines that come early, but not for a question that wants a new answer', async () => {
+    const input = new PassThrough();
+    const shown = new PassThrough();
+    const dialog = terminalDialog(input, shown);
+    input.write('one\ntwo\ny\n');
+    assert.equal(await dialog.ask('1: '), 'one');
+    assert.equal(await dialog.ask('2: '), 'two');
+    const approval = dialog.ask('Upload? ', { onlyNew: true });
+    setTimeout(() => input.write('no\n'), 50);
+    assert.equal(await approval, 'no');
+    input.end('y\n');
+    assert.equal(await dialog.ask('Upload? ', { onlyNew: true }), undefined);
+    assert.equal(await dialog.ask('3: '), undefined);
+    assert.match(String(shown.read()), /1: .*2: .*Upload\? /s);
+  });
 });
 
 describe('the command line', () => {

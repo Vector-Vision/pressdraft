@@ -11,7 +11,7 @@ import { whoami } from '../wp/connection.js';
 import type { Connection } from '../wp/connection.js';
 import { authorVariable, credentialVariables } from '../wp/credentials.js';
 import { WpError } from '../wp/errors.js';
-import { DEFAULT_FOLDERS, INBOX_NOTE } from '../workflow/articles.js';
+import { DEFAULT_FOLDERS, findArticle, INBOX_NOTE } from '../workflow/articles.js';
 import type { ArticleFolders } from '../workflow/articles.js';
 import { describePlan, describeUpload } from '../workflow/describe.js';
 import { WorkflowError } from '../workflow/errors.js';
@@ -25,8 +25,11 @@ import { TEMPLATES } from './templates.js';
 /** How the setup talks to a person. */
 export interface Dialog {
   tell(text: string): void;
-  /** Returns the answer, or undefined when nobody can answer. */
-  ask(question: string): Promise<string | undefined>;
+  /**
+   * Returns the answer, or undefined when nobody can answer. With `onlyNew` an answer given before the question does not
+   * count: it is the approval of something the person has to see first.
+   */
+  ask(question: string, options?: { onlyNew?: boolean }): Promise<string | undefined>;
 }
 
 /** Answers known in advance; the setup asks for the others. */
@@ -197,14 +200,38 @@ class Setup {
 
   private async confirm(text: Message, preset: boolean): Promise<boolean> {
     if (this.options.acceptDefaults) return preset;
-    const choice = localize(message('setup.yes-no'), this.language);
-    const [yes = 'y', no = 'n'] = choice.split('/');
     for (;;) {
-      const answer = (await this.ask(text, choice.replace(preset ? yes : no, (letter) => letter.toUpperCase()))).toLowerCase();
-      if (answer === '') return preset;
-      if (answer.startsWith(yes) || answer.startsWith(no)) return answer.startsWith(yes);
+      const answer = this.yesOrNo(await this.ask(text, this.choice(preset)), preset);
+      if (answer !== undefined) return answer;
       this.tell(message('setup.answer-invalid'));
     }
+  }
+
+  /** The approval of a plan that was just shown. Undefined when nobody is there to give it. */
+  private async approve(text: Message): Promise<boolean | undefined> {
+    if (this.options.acceptDefaults) return undefined;
+    for (;;) {
+      const answer = await this.options.dialog.ask(`${localize(text, this.language)} [${this.choice(false)}]: `, { onlyNew: true });
+      if (answer === undefined) return undefined;
+      const approved = this.yesOrNo(answer, false);
+      if (approved !== undefined) return approved;
+      this.tell(message('setup.answer-invalid'));
+    }
+  }
+
+  /** The choice as it is shown, e.g. y/N; the capital letter is taken when the answer is empty. */
+  private choice(preset: boolean): string {
+    const [yes = 'y', no = 'n'] = localize(message('setup.yes-no'), this.language).split('/');
+    return preset ? `${yes.toUpperCase()}/${no}` : `${yes}/${no.toUpperCase()}`;
+  }
+
+  /** Takes the letter or the whole word only: "asi ne" is no yes. */
+  private yesOrNo(text: string, preset: boolean): boolean | undefined {
+    const answer = text.trim().toLowerCase();
+    if (answer === '') return preset;
+    const says = (at: 0 | 1): boolean =>
+      [message('setup.yes-no'), message('setup.yes-no-words')].some((choice) => localize(choice, this.language).split('/')[at] === answer);
+    return says(0) ? true : says(1) ? false : undefined;
   }
 
   private async askLanguage(old: Language | undefined): Promise<Language> {
@@ -465,9 +492,10 @@ class Setup {
       const target = await openTarget(profile, name, this.trusted());
       const plan = await planUpload(target, folder);
       this.options.dialog.tell(describePlan(plan, this.language));
-      if (this.options.acceptDefaults) return { testPlan: plan };
-      if (plan.result !== 'create' && plan.result !== 'update' && !plan.takenOver) return {};
-      if (!(await this.confirm(message('setup.ask-upload'), false))) {
+      if (!plan.takenOver && plan.result !== 'create' && plan.result !== 'update') return this.options.acceptDefaults ? { testPlan: plan } : {};
+      const approved = await this.approve(message('setup.ask-upload'));
+      if (approved === undefined) return { testPlan: plan };
+      if (!approved) {
         this.tell(message('setup.test-declined'));
         return {};
       }
@@ -492,6 +520,7 @@ class Setup {
     if (outside(this.folder, folder)) throw new WorkflowError('profile-invalid', message('setup.folder-outside', { folder }));
     const file = path.join(folder, 'article.md');
     await this.writeNew(file, TEMPLATES[this.language].testArticle(first));
+    await findArticle(this.folder, TEST_ARTICLE, profile.folders); // as upload_draft finds it, or says why it does not
     const text = (await readFile(file, 'utf8')).replaceAll('\r\n', '\n');
     const isTemplate = LANGUAGES.some((language) => categories.some((category) => text === TEMPLATES[language].testArticle(category)));
     if (!isTemplate) throw new WorkflowError('article-invalid', message('setup.test-changed', { file, name: TEST_ARTICLE }));

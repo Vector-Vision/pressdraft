@@ -19895,6 +19895,7 @@ var cs = {
   "setup.ask-draft": "Připravit pro web zkušební koncept? Než se cokoli zapíše, uvidíte plán",
   "setup.ask-upload": "Nahrát tento plán na web jako koncept?",
   "setup.yes-no": "a/n",
+  "setup.yes-no-words": "ano/ne",
   "setup.answer-invalid": "Takhle odpovědět nejde; zkuste to znovu.",
   "setup.rest-found": "REST API WordPressu nalezeno: {path}",
   "setup.password-how": "Nástroj se přihlašuje heslem aplikace. Přihlašovací heslo nefunguje a není potřeba.\n  1. Přihlaste se do WordPressu jako uživatel, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autora pak ale nastavíte ve WordPressu. Nepoužívejte administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, např. „PressDraft“, a heslo přidejte.\n  3. Nastavte dvě proměnné prostředí níže. Průvodce heslo nikdy neuloží do souboru.",
@@ -19928,8 +19929,8 @@ var cs = {
   "setup.not-test-site": "toto není testovací web",
   "setup.test-not-written": "Zkušební koncept nebyl zapsán: {reason}",
   "setup.test-declined": "Na web se žádný zkušební koncept nezapsal. Jeho článek zůstává v projektu.",
-  "setup.test-changed": "Soubor {file} někdo změnil a už to není zkušební článek této verze. Zůstává, jak je. Smažte složku {name}, a vznikne nový, nebo ho naplánujte jako každý jiný článek.",
-  "setup.test-nobody": "Na web se nic nezapsalo: plán zkušebního konceptu musí schválit člověk. Spusťte nastavení bez --yes, plán uvidíte a schválíte.",
+  "setup.test-changed": "Soubor {file} není zkušební článek této verze: někdo ho změnil, nebo jeho kategorie na webu už není. Zůstává, jak je. Smažte složku {name}, a vznikne nový, nebo ho naplánujte jako každý jiný článek.",
+  "setup.test-nobody": "Na web se nic nezapsalo: plán zkušebního konceptu musí schválit člověk. Spusťte nastavení v terminálu bez --yes a odpovězte, až uvidíte plán.",
   "setup.no-category": "web nemá žádnou kategorii",
   "setup.done": "Hotovo. Profil je {file}. Kategorie a bloky webu znovu načtete novým spuštěním nastavení.",
   "setup.cancelled": "Nic se nezměnilo.",
@@ -19966,7 +19967,7 @@ var cs = {
   "next.setup-credentials": "Předejte uživateli tento návod. Heslo nikdy nechtějte v konverzaci a nikdy ho nezapisujte do souboru.",
   "next.setup-done": "Řekněte uživateli, co se zapsalo. Požádejte ho, aby před prvním článkem doplnil pravidla stylu a anonymizace.",
   "next.setup-author": "Řekněte uživateli, co se zapsalo. Pak se ho zeptejte, kdo má být autorem nových konceptů: jeden z autorů v authors (jméno a slug), nebo přihlášený účet {user}. Nevybírejte za něj. Zavolejte setup znovu se stejným target a s author nastaveným na zvolený slug; nic dalšího není třeba a web se znovu nečte. Pak ho požádejte, aby před prvním článkem doplnil pravidla stylu a anonymizace.",
-  "next.setup-test": 'Shrnutí končí plánem zkušebního konceptu (článek "{article}"). {next}',
+  "next.setup-test": 'Shrnutí končí plánem zkušebního konceptu (článek "{article}", cíl "{target}"). {next}',
   "next.setup-test-later": 'Zkušební koncept ještě nemá plán, protože v plánu je autor. Až bude autor nastavený, zavolejte plan_upload s článkem "{article}" a stejným cílem.',
   "next.setup-author-set": "Řekněte uživateli, kdo je teď autorem nových konceptů. Každý plán autora ukazuje.",
   "setup.awaiting": "Čeká se na schválení hesla aplikace pro {site} (nejvýš {minutes} minut). Prohlížeč ukazuje stránku schválení ve WordPressu, nebo stránku PressDraftu se dvěma cestami: schválení, nebo formulář pro ručně zkopírované heslo. Samotné přihlášení nestačí: připojení je třeba na stránce schválení schválit. Heslo vznikne účtu, který je tam ve WordPressu přihlášený: použijte účet pro nástroj, ne administrátora (v anonymním okně, je-li prohlížeč přihlášený jako někdo jiný). Nic se nezapsalo.",
@@ -20362,6 +20363,7 @@ var en = {
   "setup.ask-draft": "Prepare a test draft for the site? You see its plan before anything is written",
   "setup.ask-upload": "Upload this plan to the site as a draft?",
   "setup.yes-no": "y/n",
+  "setup.yes-no-words": "yes/no",
   "setup.answer-invalid": "This answer is not possible; try again.",
   "setup.rest-found": "Found the WordPress REST API: {path}",
   "setup.password-how": 'The tool signs in with an application password. The login password does not work and is not needed.\n  1. Sign in to WordPress as the user who will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then you set the author in WordPress. Do not use an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "PressDraft" and add it.\n  3. Set the two environment variables below. The wizard never saves the password to a file.',
@@ -20395,8 +20397,8 @@ var en = {
   "setup.not-test-site": "this is not a test site",
   "setup.test-not-written": "The test draft was not written: {reason}",
   "setup.test-declined": "No test draft was written to the site. Its article stays in the project.",
-  "setup.test-changed": "{file} was changed and is no longer the test article of this version. It is kept as it is. Delete the folder {name} to get a new one, or plan it like any other article.",
-  "setup.test-nobody": "Nothing was written to the site: the plan of the test draft needs the approval of a person. Run the setup without --yes to see the plan and approve it.",
+  "setup.test-changed": "{file} is not the test article of this version: it was changed, or its category is gone from the site. It is kept as it is. Delete the folder {name} to get a new one, or plan it like any other article.",
+  "setup.test-nobody": "Nothing was written to the site: the plan of the test draft needs the approval of a person. Run the setup in a terminal without --yes, and answer after the plan is shown.",
   "setup.no-category": "the site has no category",
   "setup.done": "Done. The profile is {file}. Run the setup again to read the categories and blocks of the site again.",
   "setup.cancelled": "Nothing was changed.",
@@ -20435,7 +20437,7 @@ var en = {
   "next.setup-credentials": "Give the user these instructions. Never ask for the password in the conversation and never write it to a file.",
   "next.setup-done": "Tell the user what was written. Ask them to fill in the style guide and the anonymization rules before the first article.",
   "next.setup-author": "Tell the user what was written. Then ask them who should be the author of new drafts: one of the authors in authors (name and slug), or the signed-in account {user}. Do not choose for them. Call setup again with the same target and author set to the slug they chose; nothing else is needed, and the site is not read again. Then ask them to fill in the style guide and the anonymization rules before the first article.",
-  "next.setup-test": 'The summary ends with the plan of the test draft (article "{article}"). {next}',
+  "next.setup-test": 'The summary ends with the plan of the test draft (article "{article}", target "{target}"). {next}',
   "next.setup-test-later": 'The test draft is not planned yet, because its plan names the author. When the author is set, call plan_upload with article "{article}" and the same target.',
   "next.setup-author-set": "Tell the user who the author of new drafts is now. Every plan shows the author.",
   "setup.awaiting": "Waiting for the approval of the application password for {site} (at most {minutes} minutes). The browser shows the approval page of WordPress, or a page of PressDraft with two ways: the approval, or a form for a password copied by hand. Signing in alone is not enough: the connection must be approved on the approval page. The password is made for the account signed in to WordPress there: use the account for the tool, not an administrator (in a private window if this browser is signed in as somebody else). Nothing was written.",
@@ -26299,14 +26301,34 @@ var Setup = class {
   }
   async confirm(text2, preset) {
     if (this.options.acceptDefaults) return preset;
-    const choice = localize(message("setup.yes-no"), this.language);
-    const [yes = "y", no = "n"] = choice.split("/");
     for (; ; ) {
-      const answer = (await this.ask(text2, choice.replace(preset ? yes : no, (letter) => letter.toUpperCase()))).toLowerCase();
-      if (answer === "") return preset;
-      if (answer.startsWith(yes) || answer.startsWith(no)) return answer.startsWith(yes);
+      const answer = this.yesOrNo(await this.ask(text2, this.choice(preset)), preset);
+      if (answer !== void 0) return answer;
       this.tell(message("setup.answer-invalid"));
     }
+  }
+  /** The approval of a plan that was just shown. Undefined when nobody is there to give it. */
+  async approve(text2) {
+    if (this.options.acceptDefaults) return void 0;
+    for (; ; ) {
+      const answer = await this.options.dialog.ask(`${localize(text2, this.language)} [${this.choice(false)}]: `, { onlyNew: true });
+      if (answer === void 0) return void 0;
+      const approved = this.yesOrNo(answer, false);
+      if (approved !== void 0) return approved;
+      this.tell(message("setup.answer-invalid"));
+    }
+  }
+  /** The choice as it is shown, e.g. y/N; the capital letter is taken when the answer is empty. */
+  choice(preset) {
+    const [yes = "y", no = "n"] = localize(message("setup.yes-no"), this.language).split("/");
+    return preset ? `${yes.toUpperCase()}/${no}` : `${yes}/${no.toUpperCase()}`;
+  }
+  /** Takes the letter or the whole word only: "asi ne" is no yes. */
+  yesOrNo(text2, preset) {
+    const answer = text2.trim().toLowerCase();
+    if (answer === "") return preset;
+    const says = (at) => [message("setup.yes-no"), message("setup.yes-no-words")].some((choice) => localize(choice, this.language).split("/")[at] === answer);
+    return says(0) ? true : says(1) ? false : void 0;
   }
   async askLanguage(old) {
     const isLanguage = (answer2) => LANGUAGES.includes(answer2);
@@ -26550,9 +26572,10 @@ var Setup = class {
       const target2 = await openTarget(profile, name, this.trusted());
       const plan = await planUpload(target2, folder);
       this.options.dialog.tell(describePlan(plan, this.language));
-      if (this.options.acceptDefaults) return { testPlan: plan };
-      if (plan.result !== "create" && plan.result !== "update" && !plan.takenOver) return {};
-      if (!await this.confirm(message("setup.ask-upload"), false)) {
+      if (!plan.takenOver && plan.result !== "create" && plan.result !== "update") return this.options.acceptDefaults ? { testPlan: plan } : {};
+      const approved = await this.approve(message("setup.ask-upload"));
+      if (approved === void 0) return { testPlan: plan };
+      if (!approved) {
         this.tell(message("setup.test-declined"));
         return {};
       }
@@ -26575,6 +26598,7 @@ var Setup = class {
     if (outside(this.folder, folder)) throw new WorkflowError("profile-invalid", message("setup.folder-outside", { folder }));
     const file = path13.join(folder, "article.md");
     await this.writeNew(file, TEMPLATES[this.language].testArticle(first));
+    await findArticle(this.folder, TEST_ARTICLE, profile.folders);
     const text2 = (await readFile7(file, "utf8")).replaceAll("\r\n", "\n");
     const isTemplate = LANGUAGES.some((language) => categories.some((category) => text2 === TEMPLATES[language].testArticle(category)));
     if (!isTemplate) throw new WorkflowError("article-invalid", message("setup.test-changed", { file, name: TEST_ARTICLE }));
@@ -27773,7 +27797,7 @@ var Run = class {
     const shown = testPlan && !author?.open ? testPlan : void 0;
     const lines = [...said.filter((line) => line !== plan), ...notes, ...shown && plan ? [plan] : []];
     const next = result.status === "credentials-missing" ? message("next.setup-credentials") : author?.open ? message("next.setup-author", { user: author.account.slug }) : message("next.setup-done");
-    const testStep = shown ? message("next.setup-test", { article: TEST_ARTICLE, next: this.afterPlan(shown) }) : testPlan && message("next.setup-test-later", { article: TEST_ARTICLE });
+    const testStep = shown ? message("next.setup-test", { article: TEST_ARTICLE, target: name, next: this.afterPlan(shown) }) : testPlan && message("next.setup-test-later", { article: TEST_ARTICLE });
     return {
       status: result.status,
       target: name,

@@ -881,7 +881,7 @@ class Run {
           ? message('next.setup-author', { user: author.account.slug })
           : message('next.setup-done');
     const testStep = shown
-      ? message('next.setup-test', { article: TEST_ARTICLE, next: this.afterPlan(shown) })
+      ? message('next.setup-test', { article: TEST_ARTICLE, target: name, next: this.afterPlan(shown) })
       : testPlan && message('next.setup-test-later', { article: TEST_ARTICLE });
     return {
       status: result.status,
