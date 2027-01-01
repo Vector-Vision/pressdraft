@@ -188,6 +188,51 @@ describe('the tools', () => {
     await assert.rejects(readdir(path.join(project, outside)), { code: 'ENOENT' });
   });
 
+  it('setup plans the test draft; only upload_draft with the approved code writes it', async () => {
+    const args = { target: 'production', url: SITE, test: true, draft: true };
+    const data = await call('setup', args);
+    assert.equal(data['status'], 'done');
+    assert.equal(data['test_draft'], undefined);
+    const { article, result, plan_code } = data['test_plan'];
+    assert.deepEqual([article, result], ['pressdraft-test', 'create']);
+    assert.equal(String(data['summary']).split('\n').at(-1), `Plan code: ${plan_code}`);
+    assert.ok(String(data['summary']).includes(SITE));
+    assert.match(data['next_step'], /article "pressdraft-test"[\s\S]*only after explicit approval/);
+    assert.deepEqual(wordpress.writes, []);
+
+    const file = path.join(project, 'articles/pressdraft-test/article.md');
+    const text = await readFile(file, 'utf8');
+    await writeFile(file, text.replace('A quote.', 'Something nobody approved.'));
+    await refused('upload_draft', { article, plan_code }, 'plan-changed');
+    const changed = await call('setup', args);
+    assert.equal(changed['test_plan'], undefined);
+    assert.match(changed['summary'], /was changed/);
+    assert.doesNotMatch(JSON.stringify(changed), /Plan code/);
+
+    await writeFile(file, text);
+    assert.equal((await call('upload_draft', { article, plan_code }))['status'], 'draft');
+  });
+
+  it('setup asks for the author first and leaves the plan of the test draft for later', async () => {
+    wordpress.canEditOthers = true;
+    const data = await call('setup', { target: 'production', url: SITE, test: true, draft: true });
+    assert.ok(data['authors'].length > 1);
+    assert.equal(data['test_plan'], undefined);
+    assert.doesNotMatch(JSON.stringify(data), /Plan code/);
+    assert.match(data['next_step'], /who should be the author[\s\S]*plan_upload[\s\S]*pressdraft-test/);
+    assert.deepEqual(wordpress.writes, []);
+  });
+
+  it('a site called a test site gets no easier rules', async () => {
+    await call('setup', { target: 'production', url: SITE, test: true });
+    await writeArticle('Text.');
+    const plan = await call('plan_upload', { article: 'stations' });
+    assert.equal(plan['test_site'], true);
+    assert.match(plan['next_step'], /only after explicit approval/);
+    await refused('upload_draft', { article: 'stations', plan_code: '' }, 'plan-code-missing');
+    await refused('upload_draft', { article: 'stations', plan_code: '0'.repeat(16) }, 'plan-changed');
+  });
+
   it('list source material, and an article that cannot be read with its problem', async () => {
     await setUp();
     await mkdir(path.join(project, 'inbox/topic/images'), { recursive: true });

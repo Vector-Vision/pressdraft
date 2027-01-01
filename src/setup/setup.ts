@@ -17,6 +17,7 @@ import { describePlan, describeUpload } from '../workflow/describe.js';
 import { WorkflowError } from '../workflow/errors.js';
 import { missingFile } from '../workflow/files.js';
 import { planUpload } from '../workflow/plan.js';
+import type { UploadPlan } from '../workflow/plan.js';
 import { uploadDraft } from '../workflow/upload.js';
 import type { UploadResult } from '../workflow/upload.js';
 import { TEMPLATES } from './templates.js';
@@ -37,7 +38,7 @@ export interface SetupAnswers {
   /** Slug of the author of new posts; empty for the signed-in user. */
   author?: string;
   approver?: string;
-  /** Whether to create a test draft; possible on a test site only. */
+  /** Whether to prepare a test draft; possible on a test site only. It is uploaded after a yes to its plan only. */
   draft?: boolean;
 }
 
@@ -71,12 +72,22 @@ export interface AuthorChoice {
 }
 
 export type SetupResult =
-  | { status: 'done'; profile: LoadedProfile; target: string; testDraft: UploadResult | undefined; author: AuthorChoice }
+  | {
+      status: 'done';
+      profile: LoadedProfile;
+      target: string;
+      /** The plan of the test draft, when nobody was there to approve it; `uploadDraft` with its code uploads it. */
+      testPlan?: UploadPlan;
+      /** The test draft, uploaded after a person approved its plan. */
+      testDraft: UploadResult | undefined;
+      author: AuthorChoice;
+    }
   /** The instructions were shown; the setup has to run again with the environment variables. */
   | { status: 'credentials-missing'; variables: { user: string; password: string } }
   | { status: 'cancelled' };
 
-const TEST_ARTICLE = 'pressdraft-test';
+/** Name of the article of the test draft. */
+export const TEST_ARTICLE = 'pressdraft-test';
 const LOCAL = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/;
 
 /**
@@ -140,9 +151,9 @@ class Setup {
     setOrDelete(site, 'approver', approver === nobody ? '' : approver);
 
     const profile = await this.writeFiles(file, old?.profile, name, site);
-    const testDraft = await this.createTestDraft(profile, name, site);
+    const { testPlan, testDraft } = await this.testDraft(profile, name, site);
     this.tell(message('setup.done', { file }));
-    return { status: 'done', profile, target: name, testDraft, author };
+    return { status: 'done', profile, target: name, ...(testPlan && { testPlan }), testDraft, author };
   }
 
   // --- questions ---
@@ -411,32 +422,54 @@ class Setup {
     this.tell(message('setup.file-written', { file }));
   }
 
-  private async createTestDraft(profile: LoadedProfile, name: string, site: TargetProfile): Promise<UploadResult | undefined> {
+  /**
+   * Prepares the test article and plans its upload. The setup never approves a plan itself: it uploads the draft only
+   * after a person said yes to the plan they see. Without a person the plan is returned, to be approved like any other.
+   */
+  private async testDraft(profile: LoadedProfile, name: string, site: TargetProfile): Promise<{ testPlan?: UploadPlan; testDraft?: UploadResult }> {
     if (!site.test) {
       if (this.answers.draft) this.tell(message('setup.test-not-written', { reason: message('setup.not-test-site') }));
-      return undefined;
+      return {};
     }
-    // Without a person to ask, nothing is written to the site unless it was requested.
+    // Without a person to ask, nothing is prepared unless it was requested.
     const ask = (): boolean | Promise<boolean> => !this.options.acceptDefaults && this.confirm(message('setup.ask-draft'), true);
-    if (!(this.answers.draft ?? (await ask()))) return undefined;
+    if (!(this.answers.draft ?? (await ask()))) return {};
     try {
-      const category = site.cache?.categories[0]?.name;
-      if (category === undefined) throw new WorkflowError('category-missing', message('setup.no-category'));
-      const folder = path.join(this.folder, profile.profile.folders?.drafts ?? DEFAULT_FOLDERS.drafts, TEST_ARTICLE);
-      await this.writeNew(path.join(folder, 'article.md'), TEMPLATES[this.language].testArticle(category));
+      const folder = await this.testArticle(profile, site);
       const target = await openTarget(profile, name, this.trusted());
       const plan = await planUpload(target, folder);
       this.options.dialog.tell(describePlan(plan, this.language));
+      if (this.options.acceptDefaults) return { testPlan: plan };
+      if (plan.result !== 'create' && plan.result !== 'update' && !plan.takenOver) return {};
+      if (!(await this.confirm(message('setup.ask-upload'), false))) {
+        this.tell(message('setup.test-declined'));
+        return {};
+      }
       const result = await uploadDraft(target, folder, plan.code);
       this.options.dialog.tell(describeUpload(result, this.language));
       this.tell(message('setup.test-look'));
-      return result;
+      return { testDraft: result };
     } catch (error) {
       // The profile is written already; a failed test must not hide that.
       if (!(error instanceof LocalizedError)) throw error;
       this.tell(message('setup.test-not-written', { reason: error.text }));
-      return undefined;
+      return {};
     }
+  }
+
+  /** The folder of the test article, written from the template. One that somebody changed is left alone and refused. */
+  private async testArticle({ profile }: LoadedProfile, site: TargetProfile): Promise<string> {
+    const categories = site.cache?.categories.map((category) => category.name) ?? [];
+    const [first] = categories;
+    if (first === undefined) throw new WorkflowError('category-missing', message('setup.no-category'));
+    const folder = path.resolve(this.folder, profile.folders?.drafts ?? DEFAULT_FOLDERS.drafts, TEST_ARTICLE);
+    if (outside(this.folder, folder)) throw new WorkflowError('profile-invalid', message('setup.folder-outside', { folder }));
+    const file = path.join(folder, 'article.md');
+    await this.writeNew(file, TEMPLATES[this.language].testArticle(first));
+    const text = (await readFile(file, 'utf8')).replaceAll('\r\n', '\n');
+    const isTemplate = LANGUAGES.some((language) => categories.some((category) => text === TEMPLATES[language].testArticle(category)));
+    if (!isTemplate) throw new WorkflowError('article-invalid', message('setup.test-changed', { file, name: TEST_ARTICLE }));
+    return folder;
   }
 }
 

@@ -13,7 +13,9 @@ Only the latest version gets fixes.
 - **It writes drafts only.** No other status is ever sent for a new or updated post. A published, scheduled or private
   post is never overwritten as a whole; only single blocks of it can be changed.
 - **Every write needs the code of a plan.** The plan is made again before the write. If the article or the post has
-  changed since, nothing is written.
+  changed since, nothing is written. This holds for a test site and for the test draft of the setup too: `setup` returns
+  its plan and writes no post, and a test article somebody changed is not planned by it. That a site is called a test
+  site switches no protection off. (In a terminal, `init` shows the plan and uploads only after a yes.)
 - **Edits made in WordPress are not overwritten.** The MCP server has no parameter for it.
 - **A password goes to one site only.** It is sent to the address in `PRESSDRAFT_<TARGET>_SITE` (in the plugin: the
   field next to the password; for a stored password: the site it was approved for) and nowhere else, over https, and redirects are not followed. The MCP server insists on

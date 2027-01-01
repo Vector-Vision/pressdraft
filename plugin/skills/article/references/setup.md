@@ -1,6 +1,7 @@
 # Setting up a site
 
-Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a test draft on a test site.
+Call the tool `setup`. It writes no post. With `draft` on a test site it prepares a test article and returns
+its plan; see step 7.
 
 1. Ask the user for the address of the site and whether it is a test site. A good target name is `production` for the
    real site and `test` for a test site. The plugin settings belong to a target by its address, not by its name: the
@@ -37,6 +38,11 @@ Call the tool `setup`. It changes nothing on the site, unless `draft` asks for a
 6. Offer to fill in the style guide and the anonymization rules together with the user, now: ask how the site writes
    (language, tone, form of address, length, structure, sections every article has) and what must never be published
    (names, domains, addresses, customer data). Write the answers into the two files.
+7. A test draft with every kind of block, when the user wants one on a test site: call `setup` with `draft`. The result
+   has `test_plan`, and the summary ends with the plan. Show it, wait for explicit approval and call `upload_draft` with
+   article `pressdraft-test` and that `plan_code`, as for any article; `test` is a label and makes no approval
+   unnecessary. When the author is not chosen yet, choose them first, then call `plan_upload`. When the setup says that
+   the test article was changed, it is not planned: ask the user whether to delete its folder or to plan it as it is.
 
 Optional settings of the profile. The user does not edit the JSON file: when they want one of these, change
 `pressdraft.config.json` for them, show the change and keep the rest of the file as it is.

@@ -8,6 +8,11 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   for the same work. Calls with the same arguments that wait together do the work once and get the same result. A call
   that answered `busy` is not carried out later. When two edits of one post were planned before either was written, the
   second answers `plan-changed` and needs a new plan.
+- **The test draft of the setup needs an approved plan like every other draft.** The tool `setup` with `draft` prepares
+  the article `pressdraft-test` and returns its plan (`test_plan` instead of `test_draft`); `upload_draft` writes it. A test
+  article that was changed is kept and not planned by the setup. In a terminal, `init` shows the plan and asks; with
+  `--yes` it writes nothing to the site. For programs: the result of `setUp` has `testPlan` when nobody could approve, and
+  `testDraft` only after a yes. A site called a test site needs the same approvals as any other.
 
 ## 0.6.2 – 2026-12-31
 

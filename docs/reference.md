@@ -7,7 +7,7 @@ of articles.
 
 | Tool of the server | What it does | Writes |
 |---|---|---|
-| `setup` | connects a site, writes or refreshes the profile; without credentials it gets an application password by an approval in WordPress | files in the project and the password store of the system; a test draft only when asked to, on a test site; revokes the password of a refused administrator |
+| `setup` | connects a site, writes or refreshes the profile; without credentials it gets an application password by an approval in WordPress | files in the project and the password store of the system; no post: for a test draft (when asked to, on a test site) it returns the plan, and `upload_draft` writes it; revokes the password of a refused administrator |
 | `check_connection` | account, role and rights | – |
 | `list_terms` | existing categories and tags | the profile |
 | `list_articles` | articles and source material in the project | – |
@@ -58,7 +58,7 @@ existing one keeps its author. Every plan has a line with the author and says wh
 
 **A request without an answer.** When the site does not answer in time, the error is `timeout`. For a call that
 writes nothing to WordPress, `next_step` says that nothing was changed and to call the same tool again; after
-`upload_draft`, `edit_block` with `plan_code` or `setup` with `draft`, it is not certain, and a new plan comes first.
+`upload_draft` or `edit_block` with `plan_code`, it is not certain, and a new plan comes first.
 
 **Apps that end the server after an answer.** NEXI Studio starts the server for each answer and ends it afterwards
 (recognized by its name, `nexi…`; `PRESSDRAFT_PER_ANSWER=1` or `0` overrides it). There a call answers within

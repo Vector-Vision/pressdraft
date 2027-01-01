@@ -40,7 +40,9 @@ import type { BlockEdit, Language, LoadedProfile, MessageKey, OpenTargetOptions,
 import { message } from '../messages/message.js';
 import type { Schema } from '../profile/schema.js';
 import { isObject, validate } from '../profile/validate.js';
+import { TEST_ARTICLE } from '../setup/setup.js';
 import { fileInside } from '../workflow/files.js';
+import type { UploadPlan } from '../workflow/plan.js';
 import { detectFormat, redact } from './image.js';
 import type { Box, ImageFormat } from './image.js';
 import { APPROVAL_LIFETIME_MS, ApprovalBook, ApprovalReceiver } from './approval.js';
@@ -201,7 +203,7 @@ export const TOOLS: readonly Tool[] = [
     name: 'setup',
     title: 'Set up a site',
     description:
-      'Connects a WordPress site: checks the account, reads categories, tags, authors and blocks, and writes pressdraft.config.json with neutral templates of the style guide and the anonymization rules into the project. Existing files are kept. Without credentials it opens the approval of an application password in the browser, waits a while and returns awaiting-approval; call it again to go on. The password is stored in the password store of the system. Run it again to refresh the profile. On a test site it can create a test draft.',
+      'Connects a WordPress site: checks the account, reads categories, tags, authors and blocks, and writes pressdraft.config.json with neutral templates of the style guide and the anonymization rules into the project. Existing files are kept. Without credentials it opens the approval of an application password in the browser, waits a while and returns awaiting-approval; call it again to go on. The password is stored in the password store of the system. Run it again to refresh the profile. On a test site it can prepare a test draft and return its plan. It writes no post itself.',
     inputSchema: input(
       {
         target: { type: 'string', description: 'Short name of the site, e.g. production or test. The plugin settings of the main site belong to the target with that address, whatever its name.' },
@@ -209,7 +211,7 @@ export const TOOLS: readonly Tool[] = [
         language: { type: 'string', enum: LANGUAGES, description: 'Language of messages; en by default.' },
         test: {
           type: 'boolean',
-          description: 'Whether it is a test site. Only when the user says so; by default only an address of this computer is one.',
+          description: 'Whether it is a test site. Only when the user says so; by default only an address of this computer is one. It is a label: every upload needs an approved plan there too.',
         },
         author: {
           type: 'string',
@@ -217,7 +219,7 @@ export const TOOLS: readonly Tool[] = [
             'Slug of the author of new drafts, as the user chose it; the slug of the signed-in account keeps them by that account. Given with only target for a site that is set up, it is written to the profile without reading the site again. An author in the plugin settings wins over it.',
         },
         approver: { type: 'string', description: 'Who approves the plans, as the messages should call them.' },
-        draft: { type: 'boolean', description: 'Whether to create a draft with every kind of block; test sites only.' },
+        draft: { type: 'boolean', description: 'Whether to prepare a draft with every kind of block; test sites only. The result has its plan (test_plan); upload_draft writes it after the approval of the user.' },
         open_browser: { type: 'boolean', description: 'Whether to open the approval of the password in the browser when credentials are missing; true by default.' },
       },
       ['target'],
@@ -639,7 +641,6 @@ function writesSite(name: string, args: unknown): boolean {
   const given = (key: string): unknown => (isObject(args) ? args[key] : undefined);
   if (name === 'upload_draft') return true;
   if (name === 'edit_block') return typeof given('plan_code') === 'string' && given('plan_code') !== '';
-  if (name === 'setup') return given('draft') === true;
   return false;
 }
 
@@ -828,25 +829,32 @@ class Run {
       }
       throw error;
     }
-    const draft = result.status === 'done' ? result.testDraft : undefined;
+    const testPlan = result.status === 'done' ? result.testPlan : undefined;
     const author = result.status === 'done' ? result.author : undefined;
+    // The plan names the author, so it is made when the author is chosen. Its code has to be the last line.
+    const plan = testPlan && describePlan(testPlan, this.language);
+    const shown = testPlan && !author?.open ? testPlan : undefined;
+    const lines = [...said.filter((line) => line !== plan), ...notes, ...(shown && plan ? [plan] : [])];
     const next =
       result.status === 'credentials-missing'
         ? message('next.setup-credentials')
         : author?.open
           ? message('next.setup-author', { user: author.account.slug })
           : message('next.setup-done');
+    const testStep = shown
+      ? message('next.setup-test', { article: TEST_ARTICLE, next: this.afterPlan(shown) })
+      : testPlan && message('next.setup-test-later', { article: TEST_ARTICLE });
     return {
       status: result.status,
       target: name,
       ...(fresh && { password_stored: fresh.stored }),
-      ...(draft && { test_draft: { id: draft.id, status: draft.status, link: draft.link } }),
+      ...(shown && { test_plan: { article: TEST_ARTICLE, result: shown.result, ...(shown.code && { plan_code: shown.code }) } }),
       ...(author && {
         author: { slug: author.slug ?? author.account.slug, source: author.source, signed_in: author.account.slug, can_choose: author.canChoose },
       }),
       ...(author?.open && { authors: author.authors }),
-      summary: [...said, ...notes].join('\n'),
-      next_step: next,
+      summary: lines.join('\n'),
+      next_step: testStep ? message('next.several', { steps: { lines: [next, testStep] } }) : next,
     };
   }
 
@@ -1228,6 +1236,20 @@ class Run {
   private async planUpload(): Promise<Result> {
     const { loaded, site, target: opened } = await this.site();
     const plan = await planUpload(opened, await this.folder(loaded));
+    return {
+      article: this.text('article'),
+      target: plan.target,
+      test_site: site?.test ?? false,
+      result: plan.result,
+      ...(plan.postId !== undefined && { post: { id: plan.postId, status: plan.postStatus } }),
+      ...(plan.code && { plan_code: plan.code }),
+      summary: describePlan(plan, this.language),
+      next_step: this.afterPlan(plan),
+    };
+  }
+
+  /** What to do with a plan; the same for an article and for the test draft of the setup. */
+  private afterPlan(plan: UploadPlan): Message {
     const approve = message('next.plan-approve', { approver: plan.approver ?? message('approver.default') });
     const next = {
       create: approve,
@@ -1237,16 +1259,7 @@ class Run {
       'edited-in-wordpress': message('next.plan-edited'),
       published: message('next.plan-published'),
     };
-    return {
-      article: this.text('article'),
-      target: plan.target,
-      test_site: site?.test ?? false,
-      result: plan.result,
-      ...(plan.postId !== undefined && { post: { id: plan.postId, status: plan.postStatus } }),
-      ...(plan.code && { plan_code: plan.code }),
-      summary: describePlan(plan, this.language),
-      next_step: this.withCode(next[plan.result], next[plan.result] === approve ? plan.code : undefined),
-    };
+    return this.withCode(next[plan.result], next[plan.result] === approve ? plan.code : undefined);
   }
 
   private async uploadDraft(): Promise<Result> {

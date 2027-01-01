@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
-import { checkArticle, checkOptions, convert, loadProfile, parseAnonymizationRules, PROFILE_FILE, saveProfile, setUp, USED_BLOCKS } from '../src/index.js';
+import { checkArticle, checkOptions, convert, loadProfile, openTarget, parseAnonymizationRules, PROFILE_FILE, saveProfile, setUp, uploadDraft, USED_BLOCKS } from '../src/index.js';
 import type { SetupAnswers, SetupOptions, SetupResult } from '../src/index.js';
 import { runCommand } from '../src/setup/command.js';
 import { TEMPLATES } from '../src/setup/templates.js';
@@ -183,25 +183,74 @@ describe('the setup', () => {
     assert.equal(await readFile(path.join(folder, PROFILE_FILE), 'utf8'), before);
   });
 
-  it('creates a test draft on a test site only, and only when asked', async () => {
-    const answers = { url: SITE, target: 'garden' };
-    await run([], { ...answers, test: true }, { acceptDefaults: true });
-    const production = await run([], { ...answers, test: false, draft: true }, { acceptDefaults: true });
-    assert.ok(production.status === 'done' && production.testDraft === undefined);
+  const TEST_DRAFT = { language: 'en', url: SITE, target: 'garden', approver: 'Eva', test: true, draft: true } as const;
+  const testArticle = (): string => path.join(folder, 'articles/pressdraft-test');
+
+  it('plans a test draft on a test site only, and without a person it writes nothing to the site', async () => {
+    await run([], { ...TEST_DRAFT, draft: false }, { acceptDefaults: true });
+    const production = await run([], { ...TEST_DRAFT, test: false }, { acceptDefaults: true });
+    assert.ok(production.status === 'done' && production.testPlan === undefined && production.testDraft === undefined);
     assert.match(output(), /this is not a test site/);
+
+    const result = await run([], TEST_DRAFT, { acceptDefaults: true });
+    assert.ok(result.status === 'done' && result.testDraft === undefined);
+    assert.equal(result.testPlan?.result, 'create');
+    assert.match(output(), new RegExp(`Plan code: ${result.testPlan?.code}`));
     assert.deepEqual(wordpress.writes, []);
 
-    const result = await run([], { ...answers, test: true, draft: true }, { acceptDefaults: true });
+    // The plan is one like any other: its code, and only its code, uploads the draft.
+    const target = await openTarget(result.profile, 'garden', { env: ENV, fetch: wordpress.fetch });
+    await assert.rejects(uploadDraft(target, testArticle(), '0'.repeat(16)), { code: 'plan-changed' });
+    assert.deepEqual(wordpress.writes, []);
+    assert.equal((await uploadDraft(target, testArticle(), result.testPlan?.code ?? '')).status, 'draft');
+    assert.match(wordpress.post.content, /wp:tabs/);
+    const again = await run([], TEST_DRAFT, { acceptDefaults: true });
+    assert.ok(again.status === 'done' && again.testPlan?.result === 'unchanged');
+    assert.equal(wordpress.posts.size, 1);
+  });
+
+  it('asks a person for the approval after the plan is shown; only a yes uploads the test draft', async () => {
+    for (const replies of [['n'], ['y', '']]) { // the second time the setup first asks whether to update the target
+      const result = await run(replies, TEST_DRAFT);
+      assert.ok(result.status === 'done' && result.testDraft === undefined && result.testPlan === undefined);
+      assert.match(said.at(-2) ?? '', /No test draft was written/);
+      assert.deepEqual(wordpress.writes, []);
+    }
+    said = [];
+    const { draft: _draft, ...open } = TEST_DRAFT;
+    const result = await run(['y', 'y', 'y'], open); // update, prepare the draft, approve the plan
     assert.ok(result.status === 'done');
     assert.deepEqual([result.testDraft?.status, result.testDraft?.id, wordpress.posts.size], ['draft', wordpress.post.id, 1]);
-    assert.match(wordpress.post.content, /wp:tabs/);
-    await run([], { ...answers, test: true, draft: true }, { acceptDefaults: true });
-    assert.equal(wordpress.posts.size, 1);
+    const plan = said.findIndex((line) => line.includes('Plan code: '));
+    const question = said.findIndex((line) => line.includes('Upload this plan'));
+    assert.ok(plan >= 0 && question > plan, output());
+    assert.ok(said[plan]?.includes(SITE));
+  });
+
+  it('does not plan a test article somebody changed', async () => {
+    await run([], TEST_DRAFT, { acceptDefaults: true });
+    const file = path.join(testArticle(), 'article.md');
+    const template = await readFile(file, 'utf8');
+    for (const [text, planned] of [
+      [`${template}\nMore.\n`, false],
+      [template.replace('"Test of PressDraft"', '"Something else"'), false],
+      [template.replaceAll('\n', '\r\n'), true],
+      [TEMPLATES.cs.testArticle('Weather'), true],
+    ] as const) {
+      await writeFile(file, text);
+      said = [];
+      const result = await run([], TEST_DRAFT, { acceptDefaults: true });
+      assert.ok(result.status === 'done');
+      assert.equal(result.testPlan !== undefined, planned, output());
+      if (!planned) assert.match(output(), /not written: .*pressdraft-test.*was changed/);
+      assert.equal(await readFile(file, 'utf8'), text);
+    }
+    assert.deepEqual(wordpress.writes, []);
   });
 
   it('finishes when the test draft fails', async () => {
     wordpress.intercept = (method) => (method === 'POST' ? error(500, 'db_error') : undefined);
-    const result = await run([], { url: SITE, target: 'garden', test: true, draft: true }, { acceptDefaults: true });
+    const result = await run(['y'], TEST_DRAFT);
     assert.ok(result.status === 'done' && result.testDraft === undefined);
     assert.match(output(), /test draft was not written: .*db_error/);
     assert.ok((await files()).includes(PROFILE_FILE));
@@ -250,6 +299,10 @@ describe('the command line', () => {
     const args = ['init', '--folder', folder, '--url', SITE, '--target', 'garden', '--no-test', '--approver', 'Eva', '--yes'];
     assert.equal(await command(...args), 0);
     assert.deepEqual((await loadProfile(folder)).profile.targets['garden']?.approver, 'Eva');
+    // With --yes nobody approves a plan.
+    assert.equal(await command(...args.filter((arg) => arg !== '--no-test'), '--test', '--draft'), 0);
+    assert.match(output(), /Plan code: [0-9A-F]{16}[\s\S]*without --yes/);
+    assert.deepEqual(wordpress.writes, []);
   });
 
   it('tells by the exit code that the credentials are missing', async () => {

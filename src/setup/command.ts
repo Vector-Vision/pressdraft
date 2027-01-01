@@ -57,7 +57,7 @@ export async function runCommand(args: string[], options: CommandOptions): Promi
     for (const name of ['test', 'draft'] as const) {
       if (values[name] || values[`no-${name}`]) answers[name] = values[name] === true;
     }
-    const { status } = await setUp({
+    const result = await setUp({
       ...connection,
       folder: values.folder ?? process.cwd(),
       dialog,
@@ -67,7 +67,8 @@ export async function runCommand(args: string[], options: CommandOptions): Promi
         language = chosen;
       },
     });
-    return status === 'credentials-missing' ? 2 : 0;
+    if (result.status === 'done' && result.testPlan?.code) dialog.tell(localize(message('setup.test-nobody'), language));
+    return result.status === 'credentials-missing' ? 2 : 0;
   } catch (error) {
     dialog.tell(localize(error, language));
     return 1;
