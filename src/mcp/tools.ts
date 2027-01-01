@@ -518,7 +518,8 @@ export class ToolRunner {
   private find(key: string, tool: string, args: unknown, deadline: number, start: (deadline: number) => Pick<Job, 'started' | 'progress' | 'promise'>): Job | Turn {
     for (const [at, { ended }] of this.jobs) if (ended !== undefined && Date.now() - ended > JOB_KEEP_MS) this.jobs.delete(at);
     const job = this.jobs.get(key);
-    if (job) return job;
+    // What was only read is out of date when a change is waiting; after the change it is gone from the map.
+    if (job && (job.writes || !this.waiting.some(({ changes }) => changes))) return job;
 
     const writes = writesSite(tool, args);
     const shared = this.waiting.findLastIndex((item) => item.key === key);
@@ -565,11 +566,11 @@ export class ToolRunner {
       const job = turn.start();
       this.running = job;
       turn.job = job;
-      if (LONG_TOOLS.has(job.tool)) {
+      if (turn.changes || LONG_TOOLS.has(job.tool)) {
         // What was only read is out of date by now; the result of a write stays until somebody gets it.
         for (const [key, old] of this.jobs) if (!old.writes) this.jobs.delete(key);
-        this.jobs.set(job.key, job);
       }
+      if (LONG_TOOLS.has(job.tool)) this.jobs.set(job.key, job);
       const end = (): void => {
         job.ended = Date.now();
         this.running = undefined;
@@ -585,7 +586,8 @@ export class ToolRunner {
     if (job.owed > 0) job.owed--; // a call that was told "working" asks again
     const answer = await until(job.promise, deadline);
     if (answer !== undefined) {
-      if (job.owed === 0 && this.jobs.get(job.key) === job) this.jobs.delete(job.key);
+      // A failure is told once: the next attempt may go well.
+      if ((job.owed === 0 || !answer.ok) && this.jobs.get(job.key) === job) this.jobs.delete(job.key);
       return answer;
     }
     job.owed++;

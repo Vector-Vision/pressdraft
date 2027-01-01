@@ -19924,6 +19924,7 @@ var cs = {
   "setup.folder-created": "Vytvořena složka {folder}",
   "setup.folder-outside": "Nevytvořeno, protože je mimo projekt: {folder}",
   "setup.gitignore-inbox": "Ve složce podkladů {folder} je i něco, co do gitu patří (projekt, články, pravidla stylu nebo knihovna skriptů), proto git podklady v ní neignoruje. Zvolte v profilu samostatnou složku (folders.inbox), nebo originály z gitu vynechte sami.",
+  "setup.gitignore-inbox-old": 'Ve složce podkladů {folder} je i něco, co do gitu patří (projekt, články, pravidla stylu nebo knihovna skriptů), a pravidlo "{rule}" v .gitignore to skrývá. Zvolte v profilu samostatnou složku (folders.inbox), nebo pravidlo upravte.',
   "setup.gitignore-added": "Doplněno do {file}: {lines}",
   "setup.test-look": "Zkušební koncept si prohlédněte v editoru, pak ho smažte ve WordPressu a odstraňte zde jeho složku.",
   "setup.not-test-site": "toto není testovací web",
@@ -20392,6 +20393,7 @@ var en = {
   "setup.folder-created": "Created the folder {folder}",
   "setup.folder-outside": "Not created, because it is outside the project: {folder}",
   "setup.gitignore-inbox": "The folder for source material {folder} also holds something that belongs in git (the project, articles, the style guide or the script library), so git does not ignore the source material in it. Choose a folder of its own in the profile (folders.inbox), or keep the originals out of git yourself.",
+  "setup.gitignore-inbox-old": 'The folder for source material {folder} also holds something that belongs in git (the project, articles, the style guide or the script library), and the rule "{rule}" in .gitignore hides it. Choose a folder of its own in the profile (folders.inbox), or change the rule.',
   "setup.gitignore-added": "Added to {file}: {lines}",
   "setup.test-look": "Look at the test draft in the editor, then delete it in WordPress and remove its folder here.",
   "setup.not-test-site": "this is not a test site",
@@ -26009,7 +26011,7 @@ Put the source material for an article here, one folder for each article, for ex
 
 Then ask the assistant, for example: "Write an article from inbox/weather-station". It moves the material to the folder
 \`source/\` of the new article in \`articles/\`. Git ignores
-\`source/\`, and an article uses only the anonymized copies in \`images/\`, never an original.
+\`source/\`, and an article must use only the anonymized copies in \`images/\`, never an original.
 `,
   gitignore: "# PressDraft: originals of the source material and the anonymization rules stay out of git",
   styleguide: `# Style guide
@@ -26116,7 +26118,7 @@ Sem patří podklady k článku, pro každý článek jedna složka, například
 - Model AI tu čte všechno, i originály. Co vidět nesmí, začerněte dřív, než sem soubor dáte.
 
 Pak asistenta požádejte, například: „Napiš článek z inbox/meteostanice“. Podklady přesune do složky \`source/\`
-nového článku v \`articles/\`. Složku \`source/\` git ignoruje a článek používá jen anonymizované kopie z \`images/\`, nikdy originál.
+nového článku v \`articles/\`. Složku \`source/\` git ignoruje a článek smí používat jen anonymizované kopie z \`images/\`, nikdy originál.
 `,
   gitignore: "# PressDraft: originály podkladů a pravidla anonymizace nepatří do gitu",
   styleguide: `# Pravidla stylu
@@ -26506,7 +26508,7 @@ var Setup = class {
     const file = path13.join(this.folder, ".gitignore");
     const old = await readFile7(file, "utf8").catch(missingFile);
     const present = new Set((old ?? "").split(/\r?\n/).map((line) => line.trim()));
-    const inbox = this.inboxRules(folders, shared);
+    const inbox = this.inboxRules(folders, shared, present);
     const missing = ["**/source/"].filter((rule) => !present.has(rule));
     missing.push(...inbox[0] && present.has(inbox[0]) ? inbox.filter((rule) => !present.has(rule)) : inbox);
     const rulesFile = path13.resolve(this.folder, anonymization2);
@@ -26528,12 +26530,13 @@ var Setup = class {
    * The rules for the content of the inbox, without its note. None for a folder outside the project, and none when
    * they would hide what belongs in git too: the project, the articles, or one of the files in `shared`.
    */
-  inboxRules(folders, shared) {
+  inboxRules(folders, shared, present) {
     const inbox = path13.resolve(this.folder, folders.inbox ?? DEFAULT_FOLDERS.inbox);
     if (outside(this.folder, inbox)) return [];
     const others = [folders.drafts ?? DEFAULT_FOLDERS.drafts, folders.published ?? DEFAULT_FOLDERS.published, ...shared, "."];
     if (others.some((other) => !outside(inbox, path13.resolve(this.folder, other)))) {
-      this.tell(message("setup.gitignore-inbox", { folder: inbox }));
+      const rule = `${this.gitPath(inbox)}/*`;
+      this.tell(present.has(rule) ? message("setup.gitignore-inbox-old", { folder: inbox, rule }) : message("setup.gitignore-inbox", { folder: inbox }));
       return [];
     }
     const at = this.gitPath(inbox);
@@ -27498,7 +27501,7 @@ var ToolRunner = class {
   find(key, tool, args, deadline, start) {
     for (const [at, { ended }] of this.jobs) if (ended !== void 0 && Date.now() - ended > JOB_KEEP_MS) this.jobs.delete(at);
     const job = this.jobs.get(key);
-    if (job) return job;
+    if (job && (job.writes || !this.waiting.some(({ changes }) => changes))) return job;
     const writes = writesSite(tool, args);
     const shared = this.waiting.findLastIndex((item) => item.key === key);
     const turn = this.waiting[shared];
@@ -27539,10 +27542,10 @@ var ToolRunner = class {
       const job = turn.start();
       this.running = job;
       turn.job = job;
-      if (LONG_TOOLS.has(job.tool)) {
+      if (turn.changes || LONG_TOOLS.has(job.tool)) {
         for (const [key, old] of this.jobs) if (!old.writes) this.jobs.delete(key);
-        this.jobs.set(job.key, job);
       }
+      if (LONG_TOOLS.has(job.tool)) this.jobs.set(job.key, job);
       const end = () => {
         job.ended = Date.now();
         this.running = void 0;
@@ -27557,7 +27560,7 @@ var ToolRunner = class {
     if (job.owed > 0) job.owed--;
     const answer = await until(job.promise, deadline);
     if (answer !== void 0) {
-      if (job.owed === 0 && this.jobs.get(job.key) === job) this.jobs.delete(job.key);
+      if ((job.owed === 0 || !answer.ok) && this.jobs.get(job.key) === job) this.jobs.delete(job.key);
       return answer;
     }
     job.owed++;

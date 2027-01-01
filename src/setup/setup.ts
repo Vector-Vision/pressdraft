@@ -418,7 +418,7 @@ class Setup {
     const file = path.join(this.folder, '.gitignore');
     const old = await readFile(file, 'utf8').catch(missingFile);
     const present = new Set((old ?? '').split(/\r?\n/).map((line) => line.trim()));
-    const inbox = this.inboxRules(folders, shared);
+    const inbox = this.inboxRules(folders, shared, present);
     const missing = ['**/source/'].filter((rule) => !present.has(rule));
     // The exception for the note works only behind the rule, so both are written together.
     missing.push(...(inbox[0] && present.has(inbox[0]) ? inbox.filter((rule) => !present.has(rule)) : inbox));
@@ -442,12 +442,13 @@ class Setup {
    * The rules for the content of the inbox, without its note. None for a folder outside the project, and none when
    * they would hide what belongs in git too: the project, the articles, or one of the files in `shared`.
    */
-  private inboxRules(folders: Partial<ArticleFolders>, shared: string[]): string[] {
+  private inboxRules(folders: Partial<ArticleFolders>, shared: string[], present: ReadonlySet<string>): string[] {
     const inbox = path.resolve(this.folder, folders.inbox ?? DEFAULT_FOLDERS.inbox);
     if (outside(this.folder, inbox)) return [];
     const others = [folders.drafts ?? DEFAULT_FOLDERS.drafts, folders.published ?? DEFAULT_FOLDERS.published, ...shared, '.'];
     if (others.some((other) => !outside(inbox, path.resolve(this.folder, other)))) {
-      this.tell(message('setup.gitignore-inbox', { folder: inbox }));
+      const rule = `${this.gitPath(inbox)}/*`;
+      this.tell(present.has(rule) ? message('setup.gitignore-inbox-old', { folder: inbox, rule }) : message('setup.gitignore-inbox', { folder: inbox }));
       return [];
     }
     const at = this.gitPath(inbox);

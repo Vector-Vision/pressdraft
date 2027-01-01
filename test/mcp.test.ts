@@ -15,7 +15,7 @@ import type { SecretStore, StoredLogin } from '../src/mcp/secret-store.js';
 import { readPluginSettings, settingsFor, withSettings } from '../src/mcp/settings.js';
 import { INSTRUCTIONS, ToolRunner, TOOLS } from '../src/mcp/tools.js';
 import type { ToolContext } from '../src/mcp/tools.js';
-import { FakeWordPress, SITE } from './fake-wordpress.js';
+import { error, FakeWordPress, SITE } from './fake-wordpress.js';
 
 const root = await mkdtemp(path.join(tmpdir(), 'pressdraft-'));
 after(() => rm(root, { recursive: true, force: true }));
@@ -1154,6 +1154,48 @@ describe('calls that come together', () => {
     const all = [run('first'), run('plan', 'plan_upload'), run('text', 'write_article'), run('plan', 'plan_upload')];
     await Promise.all(all);
     assert.deepEqual(seen.ran, ['first', 'plan', 'text', 'plan']);
+  });
+
+  it('a result from before a change of the files is not handed out after it', async () => {
+    const { seen, run } = counting({ callBudgetMs: 100 }, 150);
+    assert.equal((await run('plan', 'plan_upload')).data['status'], 'working');
+    await settled(100);
+    await Promise.all([run('text', 'write_article'), settled(200)]);
+    assert.equal((await run('plan', 'plan_upload')).data['status'], 'working');
+    assert.deepEqual(seen.ran, ['plan', 'text', 'plan']);
+    // The same while the first one is still running.
+    const queue = counting({ callBudgetMs: 1000 }, 100);
+    const first = queue.run('plan', 'plan_upload');
+    await settled(20);
+    await Promise.all([first, queue.run('text', 'write_article'), queue.run('plan', 'plan_upload')]);
+    assert.deepEqual(queue.seen.ran, ['plan', 'text', 'plan']);
+  });
+
+  it('a failure is not handed out again to a new attempt', async () => {
+    await setUp();
+    await writeArticle('Text.');
+    const args = { article: 'stations', plan_code: (await call('plan_upload', { article: 'stations' }))['plan_code'] };
+    tools = runner({ callBudgetMs: 100 });
+    wordpress.delayMs = 120;
+    wordpress.intercept = (method) => (method === 'POST' ? error(403, 'rest_cannot_create') : undefined);
+    const both = await Promise.all([call('upload_draft', args), call('upload_draft', args)]);
+    assert.deepEqual(both.map(({ status }) => status), ['working', 'working']);
+    await settled(1200);
+    assert.equal((await tools.run('upload_draft', args)).ok, false);
+    wordpress.intercept = undefined;
+    wordpress.delayMs = 0;
+    assert.equal((await call('upload_draft', args))['result'], 'created');
+  });
+
+  it('a folder check that never ends holds the others up only for the time of its call', async () => {
+    await setUp();
+    tools = runner({ project: undefined as never, callBudgetMs: 200 });
+    const hanging = tools.run('list_articles', {}, { roots: () => new Promise(() => undefined) });
+    await settled(100);
+    const behind = await tools.run('list_articles', { project });
+    assert.equal((await hanging).data['status'], 'busy');
+    assert.ok(behind.ok && behind.data['articles']);
+    assert.ok((await tools.run('list_articles', { project })).data['articles']);
   });
 
   it('a result nobody got yet is kept for each call that was told "working"', async () => {

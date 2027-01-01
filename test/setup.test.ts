@@ -167,13 +167,19 @@ describe('the setup', () => {
         [{ inbox: '.', drafts: '../a', published: '../b' }, {}],
         [{}, { styleguide: 'inbox/style.md' }],
         [{}, { scriptLibrary: { section: 'Script', folder: 'inbox/scripts' } }],
-      ]) {
+      ] as const) {
         said = [];
         await rm(path.join(folder, '.gitignore'));
         await setup(folders, more);
         assert.deepEqual(ignored('inbox/style.md', 'inbox/scripts/a.ps1', 'README.md'), []);
         assert.match(output(), /git does not ignore the source material/);
       }
+      // The rule of an earlier setup is the user's now: it is not removed, but the setup says what it does.
+      said = [];
+      await writeFile(path.join(folder, '.gitignore'), '/inbox/*\n');
+      await setup({}, { styleguide: 'inbox/style.md' });
+      assert.match(output(), /"\/inbox\/\*" in \.gitignore hides it/);
+      assert.doesNotMatch(output(), /does not ignore/);
     });
   });
 
@@ -391,7 +397,7 @@ describe('the dialog in a terminal', () => {
   it('keeps lines that come early, but not for a question that wants a new answer', async () => {
     const input = new PassThrough();
     const shown = new PassThrough();
-    const dialog = terminalDialog(input, shown);
+    const dialog = terminalDialog(input, shown, true);
     input.write('one\ntwo\ny\n');
     assert.equal(await dialog.ask('1: '), 'one');
     assert.equal(await dialog.ask('2: '), 'two');
@@ -402,6 +408,16 @@ describe('the dialog in a terminal', () => {
     assert.equal(await dialog.ask('Upload? ', { onlyNew: true }), undefined);
     assert.equal(await dialog.ask('3: '), undefined);
     assert.match(String(shown.read()), /1: .*2: .*Upload\? /s);
+  });
+
+  it('takes no approval from a pipe', async () => {
+    const input = new PassThrough();
+    const dialog = terminalDialog(input, new PassThrough());
+    input.write('one\ny');
+    assert.equal(await dialog.ask('1: '), 'one');
+    setTimeout(() => input.write('\ny\ny\n'), 20);
+    assert.equal(await dialog.ask('Upload? ', { onlyNew: true }), undefined);
+    dialog.close();
   });
 });
 

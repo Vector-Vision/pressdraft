@@ -15,8 +15,10 @@ node dist/cli.js init      # npx pressdraft init, once it is on npm
 
 It asks for the address of the site and a short name for it and does the same as the tool `setup`. It never asks for a
 password: it says which environment variables to set, and stops until they are there. `--help` lists the options,
-`setUp` is the same thing as a function. A test draft is uploaded only after a yes given when its plan is
-shown; a yes typed or piped in before does not count, and with `--yes` nobody can say it. Then the plan is shown (`testPlan` in the result of `setUp`) and nothing is written to the site. With `PRESSDRAFT_<TARGET>_SITE` the password is tied to one site here too.
+`setUp` is the same thing as a function. With `PRESSDRAFT_<TARGET>_SITE` the password is tied to one site here too.
+
+A test draft is uploaded only after a yes to the plan shown, typed at a keyboard. From a pipe or with `--yes` nobody can
+approve: the plan is shown (`testPlan` in the result of `setUp`) and nothing is written to the site.
 
 ```js
 import { checkArticle, checkOptions, loadProfile, openTarget } from 'pressdraft';
