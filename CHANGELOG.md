@@ -8,6 +8,7 @@ The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a
   for the same work. Calls with the same arguments that wait together do the work once and get the same result. A call
   that answered `busy` is not carried out later. When two edits of one post were planned before either was written, the
   second answers `plan-changed` and needs a new plan.
+  The result of a slow upload or edit also stays available when another tool ran before it was asked for again.
 - **The test draft of the setup needs an approved plan like every other draft.** The tool `setup` with `draft` prepares
   the article `pressdraft-test` and returns its plan (`test_plan` instead of `test_draft`); `upload_draft` writes it. A test
   article that was changed is kept and not planned by the setup. In a terminal, `init` shows the plan and asks; with

@@ -27206,6 +27206,7 @@ var PER_ANSWER_BUDGET_MS = 1e5;
 var WRITE_MARGIN_SHARE = 0.25;
 var APPROVAL_MARGIN_MS = 5e3;
 var LONG_TOOLS = /* @__PURE__ */ new Set(["setup", "check_connection", "list_terms", "plan_upload", "upload_draft", "edit_block"]);
+var CHANGING_TOOLS = /* @__PURE__ */ new Set(["setup", "list_terms", "write_article", "redact_image", "forget_password"]);
 var JOB_KEEP_MS = 30 * 6e4;
 var article = { type: "string", description: "Name of the folder of the article, from list_articles. Not a path." };
 var project = {
@@ -27415,8 +27416,10 @@ function instructionsFor(context) {
 var ToolRunner = class {
   waiting = [];
   running;
-  /** The last work that may outlast its call, until somebody gets its result. */
-  job;
+  /** Work that may outlast its call, until everybody who asked for it has the result. */
+  jobs = /* @__PURE__ */ new Map();
+  /** Settles when every call that came before has its place in the queue. */
+  arrivals = Promise.resolve();
   context;
   /** The tools this server offers. */
   tools;
@@ -27433,20 +27436,30 @@ var ToolRunner = class {
     const deadline = arrived + (this.context.callBudgetMs ?? (perAnswer ? PER_ANSWER_BUDGET_MS : CALL_BUDGET_MS));
     const client = clientKind(call.client);
     const language = LANGUAGES.find((item) => isObject2(args) && item === args["language"]) ?? "en";
+    const earlier = this.arrivals;
+    let entered = () => void 0;
+    this.arrivals = new Promise((resolve) => {
+      entered = resolve;
+    });
     let project2;
     try {
-      project2 = await this.project(name, args, call);
+      project2 = await until(Promise.all([this.project(name, args, call), earlier]).then(([folder]) => folder), deadline);
     } catch (error2) {
+      void earlier.then(entered);
       return failure2(error2, language, client, true, this.context.packaged === true);
     }
-    const key = jobKey(name, args, project2);
-    if (this.job?.ended !== void 0 && Date.now() - this.job.ended > JOB_KEEP_MS) this.job = void 0;
-    if (this.job?.key === key) return this.waitFor(this.job, deadline, perAnswer);
-    const turn = this.join(key, name, deadline) ?? this.enqueue(key, deadline, (latest) => {
+    if (project2 === void 0) {
+      void earlier.then(entered);
+      return busy(this.running, name, language);
+    }
+    const found = this.find(jobKey(name, args, project2), name, args, deadline, (latest) => {
       const progress = { language, notes: [] };
-      const call2 = { project: project2, client, perAnswer, started: arrived, deadline: latest, progress };
-      return { key, tool: name, started: arrived, progress, promise: this.answer(name, args, call2) };
+      const runCall = { project: project2, client, perAnswer, started: arrived, deadline: latest, progress };
+      return { started: arrived, progress, promise: this.answer(name, args, runCall) };
     });
+    entered();
+    if ("promise" in found) return this.waitFor(found, deadline, perAnswer);
+    const turn = found;
     const job = await until(turn.started, deadline) ?? turn.job;
     if (!job) {
       this.leave(turn);
@@ -27454,26 +27467,35 @@ var ToolRunner = class {
     }
     return LONG_TOOLS.has(name) ? this.waitFor(job, deadline, perAnswer) : job.promise;
   }
-  /**
-   * The place of a waiting call that asks for the same. Work on files only is shared with the last call in the queue at
-   * most: another call in between may change what it reads.
-   */
-  join(key, tool, deadline) {
-    const turn = LONG_TOOLS.has(tool) ? this.waiting.find((item) => item.key === key) : this.waiting.at(-1);
-    if (turn?.key !== key) return void 0;
-    turn.callers++;
-    turn.deadline = Math.max(turn.deadline, deadline);
-    return turn;
-  }
-  enqueue(key, deadline, start) {
+  /** The work that was started for the same call before, else a place in the queue: a shared one, or a new one. */
+  find(key, tool, args, deadline, start) {
+    for (const [at, { ended }] of this.jobs) if (ended !== void 0 && Date.now() - ended > JOB_KEEP_MS) this.jobs.delete(at);
+    const job = this.jobs.get(key);
+    if (job) return job;
+    const writes = writesSite(tool, args);
+    const shared = this.waiting.findLastIndex((item) => item.key === key);
+    const turn = this.waiting[shared];
+    if (turn && (writes || !this.waiting.slice(shared + 1).some(({ changes }) => changes))) {
+      turn.callers++;
+      turn.deadline = Math.max(turn.deadline, deadline);
+      return turn;
+    }
     let tellStarted = () => void 0;
     const started = new Promise((resolve) => {
       tellStarted = resolve;
     });
-    const turn = { key, deadline, callers: 1, start: () => start(turn.deadline), started, tellStarted };
-    this.waiting.push(turn);
+    const place = {
+      key,
+      deadline,
+      callers: 1,
+      changes: writes || CHANGING_TOOLS.has(tool),
+      start: () => ({ key, tool, writes, owed: 0, ...start(place.deadline) }),
+      started,
+      tellStarted
+    };
+    this.waiting.push(place);
     this.startNext();
-    return turn;
+    return place;
   }
   /** A call that stops waiting; when it was the only one, its work never starts. */
   leave(turn) {
@@ -27490,7 +27512,10 @@ var ToolRunner = class {
       const job = turn.start();
       this.running = job;
       turn.job = job;
-      if (LONG_TOOLS.has(job.tool)) this.job = job;
+      if (LONG_TOOLS.has(job.tool)) {
+        for (const [key, old] of this.jobs) if (!old.writes) this.jobs.delete(key);
+        this.jobs.set(job.key, job);
+      }
       const end = () => {
         job.ended = Date.now();
         this.running = void 0;
@@ -27502,11 +27527,13 @@ var ToolRunner = class {
   }
   /** The result of the job, or "working" when it does not end before the deadline. */
   async waitFor(job, deadline, perAnswer) {
+    if (job.owed > 0) job.owed--;
     const answer = await until(job.promise, deadline);
     if (answer !== void 0) {
-      if (this.job === job) this.job = void 0;
+      if (job.owed === 0 && this.jobs.get(job.key) === job) this.jobs.delete(job.key);
       return answer;
     }
+    job.owed++;
     const { language, notes } = job.progress;
     const seconds = Math.round((Date.now() - job.started) / 1e3);
     const summary = [message(perAnswer ? "mcp.working-answer" : "mcp.working", { tool: job.tool, seconds }), ...notes].map((line) => localize(line, language)).join("\n");

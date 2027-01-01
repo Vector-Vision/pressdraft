@@ -161,6 +161,8 @@ const WRITE_MARGIN_SHARE = 0.25;
 const APPROVAL_MARGIN_MS = 5_000;
 /** Tools whose work may outlast a call: they read or write the site. */
 const LONG_TOOLS = new Set(['setup', 'check_connection', 'list_terms', 'plan_upload', 'upload_draft', 'edit_block']);
+/** Tools that change files of the project or what the server knows, besides the writes to the site. */
+const CHANGING_TOOLS = new Set(['setup', 'list_terms', 'write_article', 'redact_image', 'forget_password']);
 /** The result of work nobody asked for again is dropped after this time. */
 const JOB_KEEP_MS = 30 * 60_000;
 
@@ -421,6 +423,10 @@ interface Job {
   progress: Progress;
   promise: Promise<ToolAnswer>;
   ended?: number;
+  /** It may write to the site. */
+  writes: boolean;
+  /** Calls that were told "working" and have not asked again yet. */
+  owed: number;
 }
 
 /** A place in the queue. Several calls may share it, when they ask for the same. */
@@ -430,6 +436,8 @@ interface Turn {
   deadline: number;
   /** How many calls wait for it; without any it never starts. */
   callers: number;
+  /** Its work may change what another call reads. */
+  changes: boolean;
   start: () => Job;
   /** The work, once it has started. */
   job?: Job;
@@ -447,8 +455,10 @@ interface Turn {
 export class ToolRunner {
   private readonly waiting: Turn[] = [];
   private running: Job | undefined;
-  /** The last work that may outlast its call, until somebody gets its result. */
-  private job: Job | undefined;
+  /** Work that may outlast its call, until everybody who asked for it has the result. */
+  private readonly jobs = new Map<string, Job>();
+  /** Settles when every call that came before has its place in the queue. */
+  private arrivals: Promise<void> = Promise.resolve();
 
   private readonly context: ToolContext;
   /** The tools this server offers. */
@@ -468,22 +478,33 @@ export class ToolRunner {
     const deadline = arrived + (this.context.callBudgetMs ?? (perAnswer ? PER_ANSWER_BUDGET_MS : CALL_BUDGET_MS));
     const client = clientKind(call.client);
     const language = LANGUAGES.find((item) => isObject(args) && item === args['language']) ?? 'en';
-    let project: string;
+    // The folder is looked up on the disk, which takes now longer, now shorter: the order of the calls is kept here.
+    const earlier = this.arrivals;
+    let entered: () => void = () => undefined;
+    this.arrivals = new Promise((resolve) => {
+      entered = resolve;
+    });
+    let project: string | undefined;
     try {
-      project = await this.project(name, args, call);
+      project = await until(Promise.all([this.project(name, args, call), earlier]).then(([folder]) => folder), deadline);
     } catch (error) {
+      void earlier.then(entered);
       return failure(error, language, client, true, this.context.packaged === true);
     }
-    const key = jobKey(name, args, project);
-    if (this.job?.ended !== undefined && Date.now() - this.job.ended > JOB_KEEP_MS) this.job = undefined;
-    if (this.job?.key === key) return this.waitFor(this.job, deadline, perAnswer);
+    if (project === undefined) {
+      void earlier.then(entered);
+      return busy(this.running, name, language);
+    }
 
-    // No await between the check above and the place in the queue: a call that came meanwhile would not be seen.
-    const turn = this.join(key, name, deadline) ?? this.enqueue(key, deadline, (latest) => {
+    // No await from here to the place in the queue: a call that came meanwhile would not be seen.
+    const found = this.find(jobKey(name, args, project), name, args, deadline, (latest) => {
       const progress: Progress = { language, notes: [] };
-      const call: RunCall = { project, client, perAnswer, started: arrived, deadline: latest, progress };
-      return { key, tool: name, started: arrived, progress, promise: this.answer(name, args, call) };
+      const runCall: RunCall = { project, client, perAnswer, started: arrived, deadline: latest, progress };
+      return { started: arrived, progress, promise: this.answer(name, args, runCall) };
     });
+    entered();
+    if ('promise' in found) return this.waitFor(found, deadline, perAnswer);
+    const turn = found;
     // The turn may have come in the moment the time ran out.
     const job = (await until(turn.started, deadline)) ?? turn.job;
     if (!job) {
@@ -493,27 +514,39 @@ export class ToolRunner {
     return LONG_TOOLS.has(name) ? this.waitFor(job, deadline, perAnswer) : job.promise;
   }
 
-  /**
-   * The place of a waiting call that asks for the same. Work on files only is shared with the last call in the queue at
-   * most: another call in between may change what it reads.
-   */
-  private join(key: string, tool: string, deadline: number): Turn | undefined {
-    const turn = LONG_TOOLS.has(tool) ? this.waiting.find((item) => item.key === key) : this.waiting.at(-1);
-    if (turn?.key !== key) return undefined;
-    turn.callers++;
-    turn.deadline = Math.max(turn.deadline, deadline);
-    return turn;
-  }
+  /** The work that was started for the same call before, else a place in the queue: a shared one, or a new one. */
+  private find(key: string, tool: string, args: unknown, deadline: number, start: (deadline: number) => Pick<Job, 'started' | 'progress' | 'promise'>): Job | Turn {
+    for (const [at, { ended }] of this.jobs) if (ended !== undefined && Date.now() - ended > JOB_KEEP_MS) this.jobs.delete(at);
+    const job = this.jobs.get(key);
+    if (job) return job;
 
-  private enqueue(key: string, deadline: number, start: (deadline: number) => Job): Turn {
+    const writes = writesSite(tool, args);
+    const shared = this.waiting.findLastIndex((item) => item.key === key);
+    const turn = this.waiting[shared];
+    // A write with the code of a plan is never done twice. Other work is done again when a call in between changes
+    // what it reads.
+    if (turn && (writes || !this.waiting.slice(shared + 1).some(({ changes }) => changes))) {
+      turn.callers++;
+      turn.deadline = Math.max(turn.deadline, deadline);
+      return turn;
+    }
+
     let tellStarted: Turn['tellStarted'] = () => undefined;
     const started = new Promise<Job>((resolve) => {
       tellStarted = resolve;
     });
-    const turn: Turn = { key, deadline, callers: 1, start: () => start(turn.deadline), started, tellStarted };
-    this.waiting.push(turn);
+    const place: Turn = {
+      key,
+      deadline,
+      callers: 1,
+      changes: writes || CHANGING_TOOLS.has(tool),
+      start: () => ({ key, tool, writes, owed: 0, ...start(place.deadline) }),
+      started,
+      tellStarted,
+    };
+    this.waiting.push(place);
     this.startNext();
-    return turn;
+    return place;
   }
 
   /** A call that stops waiting; when it was the only one, its work never starts. */
@@ -532,7 +565,11 @@ export class ToolRunner {
       const job = turn.start();
       this.running = job;
       turn.job = job;
-      if (LONG_TOOLS.has(job.tool)) this.job = job;
+      if (LONG_TOOLS.has(job.tool)) {
+        // What was only read is out of date by now; the result of a write stays until somebody gets it.
+        for (const [key, old] of this.jobs) if (!old.writes) this.jobs.delete(key);
+        this.jobs.set(job.key, job);
+      }
       const end = (): void => {
         job.ended = Date.now();
         this.running = undefined;
@@ -545,11 +582,13 @@ export class ToolRunner {
 
   /** The result of the job, or "working" when it does not end before the deadline. */
   private async waitFor(job: Job, deadline: number, perAnswer: boolean): Promise<ToolAnswer> {
+    if (job.owed > 0) job.owed--; // a call that was told "working" asks again
     const answer = await until(job.promise, deadline);
     if (answer !== undefined) {
-      if (this.job === job) this.job = undefined;
+      if (job.owed === 0 && this.jobs.get(job.key) === job) this.jobs.delete(job.key);
       return answer;
     }
+    job.owed++;
     const { language, notes } = job.progress;
     const seconds = Math.round((Date.now() - job.started) / 1000);
     // Where the server ends with the answer, nothing goes on after it: say only that there is no result yet.

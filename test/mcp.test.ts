@@ -1112,16 +1112,28 @@ describe('calls that come together', () => {
       const ids = ['A', 'B', 'C', 'D'];
       const answers = await Promise.all(ids.map((id) => run(id, name)));
       assert.equal(seen.most, 1);
-      assert.deepEqual([...seen.ran].sort(), ids);
+      assert.deepEqual(seen.ran, ids);
       assert.deepEqual(answers.map(({ data }) => data['id']), ids);
 
       const first = run('E', name);
       await settled(10);
       await Promise.all([first, run('F', name), run('G', name), run('H', name)]);
       assert.equal(seen.most, 1);
-      assert.deepEqual(seen.ran.slice(4).sort(), ['E', 'F', 'G', 'H']);
+      assert.deepEqual(seen.ran.slice(4), ['E', 'F', 'G', 'H']);
     });
   }
+
+  it('run in the order they came, however long the check of the folder takes', async () => {
+    const { seen, run } = counting({}, 0);
+    const ids = Array.from({ length: 200 }, (_, index) => String(index));
+    await Promise.all(ids.map((id) => run(id)));
+    assert.deepEqual(seen.ran, ids);
+
+    // One whose folder is refused holds nobody up.
+    await setUp();
+    const [refusal, next] = await Promise.all([tools.run('list_articles', { project: root }), tools.run('list_articles', {})]);
+    assert.deepEqual([refusal.data['code'], next.ok], ['project-mismatch', true]);
+  });
 
   it('with the same arguments do the work once and get the same result', async () => {
     const { seen, run } = counting();
@@ -1132,9 +1144,45 @@ describe('calls that come together', () => {
     const first = run('B');
     await settled(10);
     const [, one, other, two] = await Promise.all([first, run('C'), run('D'), run('C')]);
-    assert.deepEqual([...seen.ran].sort(), ['A', 'B', 'C', 'D']);
+    assert.deepEqual(seen.ran, ['A', 'B', 'C', 'D']);
     assert.deepEqual(one, two);
     assert.equal(other?.data['id'], 'D');
+  });
+
+  it('do not share the work when a call between them changes something', async () => {
+    const { seen, run } = counting();
+    const all = [run('first'), run('plan', 'plan_upload'), run('text', 'write_article'), run('plan', 'plan_upload')];
+    await Promise.all(all);
+    assert.deepEqual(seen.ran, ['first', 'plan', 'text', 'plan']);
+  });
+
+  it('a result nobody got yet is kept for each call that was told "working"', async () => {
+    const { seen, run } = counting({ callBudgetMs: 300 }, 400);
+    const one = run('A');
+    await settled(200);
+    const two = run('A'); // stops waiting later than the first, and gets the result
+    assert.equal((await one).data['status'], 'working');
+    await settled(0);
+    const results = [await two, await run('A')];
+    for (const { data } of results) assert.deepEqual(data, { id: 'A', run: 1 });
+    await run('A');
+    assert.deepEqual(seen.ran, ['A', 'A']); // everybody has the result: the next call is a new one
+  });
+
+  it('the result of a write is there also after another tool ran in between', async () => {
+    await setUp();
+    await writeArticle('Text.');
+    const plan = await call('plan_upload', { article: 'stations' });
+    const args = { article: 'stations', plan_code: plan['plan_code'] };
+    tools = runner({ callBudgetMs: 150 });
+    wordpress.delayMs = 120;
+    assert.equal((await call('upload_draft', args))['status'], 'working');
+    await settled(1200);
+    wordpress.delayMs = 0;
+    assert.equal((await call('check_connection'))['status'], undefined);
+    assert.equal((await call('upload_draft', args))['result'], 'created');
+    assert.equal(wordpress.posts.size, 1);
+    await refused('upload_draft', args, 'plan-changed');
   });
 
   it('never run after they answered "busy"', async () => {
