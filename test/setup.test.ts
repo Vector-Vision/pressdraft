@@ -126,8 +126,8 @@ describe('the setup', () => {
         return status === 0;
       });
     };
-    const setup = (folders?: object): Promise<SetupResult> =>
-      writeFile(path.join(folder, PROFILE_FILE), JSON.stringify({ folders, targets: { garden: { url: SITE } } })).then(() =>
+    const setup = (folders?: object, more: object = {}): Promise<SetupResult> =>
+      writeFile(path.join(folder, PROFILE_FILE), JSON.stringify({ ...more, folders, targets: { garden: { url: SITE } } })).then(() =>
         run([], { url: SITE, target: 'garden' }, { acceptDefaults: true }),
       );
     const gitignore = (): Promise<string> => readFile(path.join(folder, '.gitignore'), 'utf8');
@@ -161,6 +161,17 @@ describe('the setup', () => {
         await rm(path.join(folder, '.gitignore'));
         await setup(folders);
         assert.deepEqual(ignored('articles/x/article.md', 'texts/articles/x/article.md', 'styleguide.md', 'anonymization.json'), ['anonymization.json']);
+        assert.match(output(), /git does not ignore the source material/);
+      }
+      for (const [folders, more] of [
+        [{ inbox: '.', drafts: '../a', published: '../b' }, {}],
+        [{}, { styleguide: 'inbox/style.md' }],
+        [{}, { scriptLibrary: { section: 'Script', folder: 'inbox/scripts' } }],
+      ]) {
+        said = [];
+        await rm(path.join(folder, '.gitignore'));
+        await setup(folders, more);
+        assert.deepEqual(ignored('inbox/style.md', 'inbox/scripts/a.ps1', 'README.md'), []);
         assert.match(output(), /git does not ignore the source material/);
       }
     });

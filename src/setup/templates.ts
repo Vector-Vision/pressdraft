@@ -39,8 +39,8 @@ Put the source material for an article here, one folder for each article, for ex
 - The AI model reads everything here, originals too. Black out what it must not see before you put a file here.
 
 Then ask the assistant, for example: "Write an article from inbox/weather-station". It moves the material to the folder
-\`source/\` of the new article in \`articles/\`. Nothing in \`source/\` is
-uploaded to WordPress, and git ignores it.
+\`source/\` of the new article in \`articles/\`. Git ignores
+\`source/\`, and an article uses only the anonymized copies in \`images/\`, never an original.
 `,
   gitignore: '# PressDraft: originals of the source material and the anonymization rules stay out of git',
   styleguide: `# Style guide
@@ -149,7 +149,7 @@ Sem patří podklady k článku, pro každý článek jedna složka, například
 - Model AI tu čte všechno, i originály. Co vidět nesmí, začerněte dřív, než sem soubor dáte.
 
 Pak asistenta požádejte, například: „Napiš článek z inbox/meteostanice“. Podklady přesune do složky \`source/\`
-nového článku v \`articles/\`. Nic ze \`source/\` se na WordPress nenahrává a git to ignoruje.
+nového článku v \`articles/\`. Složku \`source/\` git ignoruje a článek používá jen anonymizované kopie z \`images/\`, nikdy originál.
 `,
   gitignore: '# PressDraft: originály podkladů a pravidla anonymizace nepatří do gitu',
   styleguide: `# Pravidla stylu

@@ -382,7 +382,8 @@ class Setup {
     await this.writeNew(path.resolve(this.folder, styleguide), templates.styleguide);
     await this.writeNew(path.resolve(this.folder, anonymization), templates.anonymization);
     await this.writeFolders(settings.folders ?? {});
-    await this.writeGitignore(anonymization, settings.folders ?? {});
+    const shared = [styleguide, ...(settings.scriptLibrary ? [settings.scriptLibrary.folder] : [])];
+    await this.writeGitignore(anonymization, settings.folders ?? {}, shared);
     const loaded: LoadedProfile = {
       file,
       legacy: false,
@@ -413,11 +414,11 @@ class Setup {
    * Source material, originals and the anonymization rules stay out of git. An existing .gitignore only gets the lines
    * it lacks.
    */
-  private async writeGitignore(anonymization: string, folders: Partial<ArticleFolders>): Promise<void> {
+  private async writeGitignore(anonymization: string, folders: Partial<ArticleFolders>, shared: string[]): Promise<void> {
     const file = path.join(this.folder, '.gitignore');
     const old = await readFile(file, 'utf8').catch(missingFile);
     const present = new Set((old ?? '').split(/\r?\n/).map((line) => line.trim()));
-    const inbox = this.inboxRules(folders);
+    const inbox = this.inboxRules(folders, shared);
     const missing = ['**/source/'].filter((rule) => !present.has(rule));
     // The exception for the note works only behind the rule, so both are written together.
     missing.push(...(inbox[0] && present.has(inbox[0]) ? inbox.filter((rule) => !present.has(rule)) : inbox));
@@ -437,14 +438,15 @@ class Setup {
     this.tell(message('setup.gitignore-added', { file, lines: missing }));
   }
 
-  /** The rules for the content of the inbox, without its note. None for a folder outside the project. */
-  private inboxRules(folders: Partial<ArticleFolders>): string[] {
-    const [inbox, ...articles] = (['inbox', 'drafts', 'published'] as const).map((stage) =>
-      path.resolve(this.folder, folders[stage] ?? DEFAULT_FOLDERS[stage]),
-    ) as [string, string, string];
+  /**
+   * The rules for the content of the inbox, without its note. None for a folder outside the project, and none when
+   * they would hide what belongs in git too: the project, the articles, or one of the files in `shared`.
+   */
+  private inboxRules(folders: Partial<ArticleFolders>, shared: string[]): string[] {
+    const inbox = path.resolve(this.folder, folders.inbox ?? DEFAULT_FOLDERS.inbox);
     if (outside(this.folder, inbox)) return [];
-    if (articles.some((folder) => !outside(inbox, folder))) {
-      // The rule would hide the articles, or the whole project, too.
+    const others = [folders.drafts ?? DEFAULT_FOLDERS.drafts, folders.published ?? DEFAULT_FOLDERS.published, ...shared, '.'];
+    if (others.some((other) => !outside(inbox, path.resolve(this.folder, other)))) {
       this.tell(message('setup.gitignore-inbox', { folder: inbox }));
       return [];
     }

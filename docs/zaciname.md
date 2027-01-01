@@ -30,7 +30,7 @@ muj-blog/                      ← projekt: v této složce otevírejte Clauda
 │     ├─ article.md            ← text článku (Markdown)
 │     ├─ images/               ← anonymizované obrázky, ty se nahrávají
 │     ├─ scripts/              ← anonymizované skripty
-│     ├─ source/               ← vaše originály, na WordPress se nikdy nenahrávají
+│     ├─ source/               ← vaše originály; odsud se do článku obrázky neberou
 │     └─ pressdraft.json       ← ID příspěvku a obrázků; neměnit
 └─ published/                  ← hotové články
 ```
@@ -242,8 +242,9 @@ Další věty, které fungují:
 
 Kontroly PressDraftu hledají soukromé údaje v textu a ve skriptech, **ne v obrázcích**. Na každý obrázek Claude použije
 nástroj `redact_image`: zakryje oblasti, které určí, plnou barvou, umí obrázek oříznout a zmenšit a kopii zapíše bez
-metadat (poloha, fotoaparát, autor) do `images/`. Originál ve `source/` zůstane, jak je, a na WordPress se nikdy
-nenahraje.
+metadat (poloha, fotoaparát, autor) do `images/`. Originál ve `source/` zůstane, jak je.
+PressDraft nahraje přesně ty obrázky, které článek používá, proto je článek smí brát jen z `images/`; plán vypíše každý
+soubor a soubor ze `source/` v něm je chyba.
 
 Claude si každou kopii znovu prohlédne. **Prohlédněte si ji i vy**: otevřete soubory v `images/` a zkontrolujte každý
 roh, titulkový pruh, karty, oznámení a odlesky. Pokud něco zůstalo, řekněte „V 01-konzole.png je dole pořád vidět

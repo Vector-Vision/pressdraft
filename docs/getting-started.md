@@ -30,7 +30,7 @@ my-blog/                       ← the project: open Claude in this folder
 │     ├─ article.md            ← the text of the article (Markdown)
 │     ├─ images/               ← anonymized images, these are uploaded
 │     ├─ scripts/              ← anonymized scripts
-│     ├─ source/               ← your originals, never uploaded to WordPress
+│     ├─ source/               ← your originals; no image of an article is taken from here
 │     └─ pressdraft.json       ← IDs of the post and the images; do not change
 └─ published/                  ← finished articles
 ```
@@ -248,8 +248,9 @@ More sentences that work:
 
 The checks of PressDraft look for private data in the text and the scripts, **not in images**. For every image Claude
 uses the tool `redact_image`: it covers the areas Claude names with a solid colour, can crop and shrink the image, and
-writes a copy without metadata (location, camera, author) to `images/`. The original in `source/` stays as it is and
-is never uploaded to WordPress.
+writes a copy without metadata (location, camera, author) to `images/`. The original in `source/` stays as it is.
+PressDraft uploads exactly the images the article uses, so an article must take them from `images/` only; the plan lists
+every file, and one from `source/` there is a mistake.
 
 Claude looks at every copy again. **You must look at it too**: open the files in `images/` and check every corner,
 the title bar, tabs, notifications and reflections. If something is left, say "In 01-console.png the user name at the
