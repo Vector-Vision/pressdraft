@@ -29,14 +29,16 @@ describe('a new project on a local WordPress', { skip }, () => {
     await rm(folder, { recursive: true, force: true });
   });
 
-  it('is set up without a question', async (t) => {
+  it('is set up, and uploads the test draft after a yes to its plan', async (t) => {
     folder = await mkdtemp(path.join(tmpdir(), 'pressdraft-'));
     const result = await setUp({
       folder,
-      acceptDefaults: true,
       timeoutMs: 120_000,
-      answers: { url, target: 'test', language: 'en', test: true, draft: true },
-      dialog: { tell: (text) => said.push(text), ask: () => Promise.resolve(undefined) },
+      answers: { url, target: 'test', language: 'en', test: true, draft: true, author: '', approver: 'the tester' },
+      dialog: {
+        tell: (text) => said.push(text),
+        ask: (question) => Promise.resolve(/^Upload this plan/.test(question) && said.at(-1)?.includes('Plan code: ') ? 'y' : undefined),
+      },
     });
     assert.ok(result.status === 'done');
     assert.ok(result.testDraft, said.at(-2));

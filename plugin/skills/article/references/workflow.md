@@ -11,8 +11,9 @@ The folder names below are the defaults; use those from `folders` in the profile
 - Read the categories and tags with `list_terms`; add `refresh` when the date in the answer is old.
 - Create `articles/<YYYY-MM-DD>-<slug>/` with the subfolders `source/`, `scripts/` and `images/`, and **move** the
   material to `source/`.
-- `source/` contains unaltered private data. The setup writes `**/source/` into `.gitignore`; if the line is missing,
-  tell the user.
+- `source/` and the inbox contain unaltered private data. The setup writes both into `.gitignore` (`**/source/`, and the
+  content of the inbox); if the lines are missing, tell the user. A text search over the whole project may skip ignored
+  files: take the names from `list_articles` or the folder itself, and read the files.
 - A Word document (`.docx`) cannot be read: ask the user to save it as PDF or text. The same for images in other
   formats than PNG and JPEG when they need to be changed.
 - If the profile names a checklist (`checks.checklist`), create it from [checklist.md](checklist.md).

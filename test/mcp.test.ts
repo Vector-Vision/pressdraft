@@ -15,7 +15,7 @@ import type { SecretStore, StoredLogin } from '../src/mcp/secret-store.js';
 import { readPluginSettings, settingsFor, withSettings } from '../src/mcp/settings.js';
 import { INSTRUCTIONS, ToolRunner, TOOLS } from '../src/mcp/tools.js';
 import type { ToolContext } from '../src/mcp/tools.js';
-import { FakeWordPress, SITE } from './fake-wordpress.js';
+import { error, FakeWordPress, SITE } from './fake-wordpress.js';
 
 const root = await mkdtemp(path.join(tmpdir(), 'pressdraft-'));
 after(() => rm(root, { recursive: true, force: true }));
@@ -186,6 +186,51 @@ describe('the tools', () => {
     await writeFile(file, JSON.stringify({ ...profile, folders: { drafts: outside }, targets: { production: { ...profile.targets.production, test: true } } }));
     assert.match((await call('setup', { target: 'production', draft: true }))['summary'], /outside the project/);
     await assert.rejects(readdir(path.join(project, outside)), { code: 'ENOENT' });
+  });
+
+  it('setup plans the test draft; only upload_draft with the approved code writes it', async () => {
+    const args = { target: 'production', url: SITE, test: true, draft: true };
+    const data = await call('setup', args);
+    assert.equal(data['status'], 'done');
+    assert.equal(data['test_draft'], undefined);
+    const { article, result, plan_code } = data['test_plan'];
+    assert.deepEqual([article, result], ['pressdraft-test', 'create']);
+    assert.equal(String(data['summary']).split('\n').at(-1), `Plan code: ${plan_code}`);
+    assert.ok(String(data['summary']).includes(SITE));
+    assert.match(data['next_step'], /article "pressdraft-test", target "production"[\s\S]*only after explicit approval/);
+    assert.deepEqual(wordpress.writes, []);
+
+    const file = path.join(project, 'articles/pressdraft-test/article.md');
+    const text = await readFile(file, 'utf8');
+    await writeFile(file, text.replace('A quote.', 'Something nobody approved.'));
+    await refused('upload_draft', { article, plan_code }, 'plan-changed');
+    const changed = await call('setup', args);
+    assert.equal(changed['test_plan'], undefined);
+    assert.match(changed['summary'], /is not the test article/);
+    assert.doesNotMatch(JSON.stringify(changed), /Plan code/);
+
+    await writeFile(file, text);
+    assert.equal((await call('upload_draft', { article, plan_code }))['status'], 'draft');
+  });
+
+  it('setup asks for the author first and leaves the plan of the test draft for later', async () => {
+    wordpress.canEditOthers = true;
+    const data = await call('setup', { target: 'production', url: SITE, test: true, draft: true });
+    assert.ok(data['authors'].length > 1);
+    assert.equal(data['test_plan'], undefined);
+    assert.doesNotMatch(JSON.stringify(data), /Plan code/);
+    assert.match(data['next_step'], /who should be the author[\s\S]*plan_upload[\s\S]*pressdraft-test/);
+    assert.deepEqual(wordpress.writes, []);
+  });
+
+  it('a site called a test site gets no easier rules', async () => {
+    await call('setup', { target: 'production', url: SITE, test: true });
+    await writeArticle('Text.');
+    const plan = await call('plan_upload', { article: 'stations' });
+    assert.equal(plan['test_site'], true);
+    assert.match(plan['next_step'], /only after explicit approval/);
+    await refused('upload_draft', { article: 'stations', plan_code: '' }, 'plan-code-missing');
+    await refused('upload_draft', { article: 'stations', plan_code: '0'.repeat(16) }, 'plan-changed');
   });
 
   it('list source material, and an article that cannot be read with its problem', async () => {
@@ -1039,6 +1084,210 @@ describe('a slow site', () => {
     for (let i = 0; i < 40 && result['status'] === 'working'; i++) result = await call('setup', { target: 'production', url: SITE });
     assert.equal(result['status'], 'done');
     await readFile(path.join(project, PROFILE_FILE));
+  });
+});
+
+describe('calls that come together', () => {
+  /** A runner whose work is only counted: how much ran at once, and what ran in which order. */
+  function counting(context: Partial<ToolContext> = {}, ms = 30) {
+    const counted = runner(context);
+    const seen = { now: 0, most: 0, ran: [] as string[], fail: '' };
+    const work = async (name: string, args: unknown): Promise<object> => {
+      const { id = name } = args as { id?: string };
+      seen.ran.push(id);
+      seen.most = Math.max(seen.most, ++seen.now);
+      await new Promise((done) => setTimeout(done, ms));
+      seen.now--;
+      if (seen.fail === id) throw new Error(`failed: ${id}`);
+      return { ok: true, data: { id, run: seen.ran.length } };
+    };
+    Object.assign(counted, { answer: work });
+    return { seen, run: (id: string, name = 'edit_block') => counted.run(name, { id }) };
+  }
+  const settled = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
+  for (const name of ['edit_block', 'write_article']) {
+    it(`run one after another, into a free queue and behind a running call (${name})`, async () => {
+      const { seen, run } = counting();
+      const ids = ['A', 'B', 'C', 'D'];
+      const answers = await Promise.all(ids.map((id) => run(id, name)));
+      assert.equal(seen.most, 1);
+      assert.deepEqual(seen.ran, ids);
+      assert.deepEqual(answers.map(({ data }) => data['id']), ids);
+
+      const first = run('E', name);
+      await settled(10);
+      await Promise.all([first, run('F', name), run('G', name), run('H', name)]);
+      assert.equal(seen.most, 1);
+      assert.deepEqual(seen.ran.slice(4), ['E', 'F', 'G', 'H']);
+    });
+  }
+
+  it('run in the order they came, however long the check of the folder takes', async () => {
+    const { seen, run } = counting({}, 0);
+    const ids = Array.from({ length: 200 }, (_, index) => String(index));
+    await Promise.all(ids.map((id) => run(id)));
+    assert.deepEqual(seen.ran, ids);
+
+    // One whose folder is refused holds nobody up.
+    await setUp();
+    const [refusal, next] = await Promise.all([tools.run('list_articles', { project: root }), tools.run('list_articles', {})]);
+    assert.deepEqual([refusal.data['code'], next.ok], ['project-mismatch', true]);
+  });
+
+  it('with the same arguments do the work once and get the same result', async () => {
+    const { seen, run } = counting();
+    const together = await Promise.all([run('A'), run('A')]);
+    assert.deepEqual(seen.ran, ['A']);
+    assert.deepEqual(together[0], together[1]);
+
+    const first = run('B');
+    await settled(10);
+    const [, one, other, two] = await Promise.all([first, run('C'), run('D'), run('C')]);
+    assert.deepEqual(seen.ran, ['A', 'B', 'C', 'D']);
+    assert.deepEqual(one, two);
+    assert.equal(other?.data['id'], 'D');
+  });
+
+  it('do not share the work when a call between them changes something', async () => {
+    const { seen, run } = counting();
+    const all = [run('first'), run('plan', 'plan_upload'), run('text', 'write_article'), run('plan', 'plan_upload')];
+    await Promise.all(all);
+    assert.deepEqual(seen.ran, ['first', 'plan', 'text', 'plan']);
+  });
+
+  it('a result from before a change of the files is not handed out after it', async () => {
+    const { seen, run } = counting({ callBudgetMs: 100 }, 150);
+    assert.equal((await run('plan', 'plan_upload')).data['status'], 'working');
+    await settled(100);
+    await Promise.all([run('text', 'write_article'), settled(200)]);
+    assert.equal((await run('plan', 'plan_upload')).data['status'], 'working');
+    assert.deepEqual(seen.ran, ['plan', 'text', 'plan']);
+    // The same while the first one is still running.
+    const queue = counting({ callBudgetMs: 1000 }, 100);
+    const first = queue.run('plan', 'plan_upload');
+    await settled(20);
+    await Promise.all([first, queue.run('text', 'write_article'), queue.run('plan', 'plan_upload')]);
+    assert.deepEqual(queue.seen.ran, ['plan', 'text', 'plan']);
+  });
+
+  it('a failure is not handed out again to a new attempt', async () => {
+    await setUp();
+    await writeArticle('Text.');
+    const args = { article: 'stations', plan_code: (await call('plan_upload', { article: 'stations' }))['plan_code'] };
+    tools = runner({ callBudgetMs: 100 });
+    wordpress.delayMs = 120;
+    wordpress.intercept = (method) => (method === 'POST' ? error(403, 'rest_cannot_create') : undefined);
+    const both = await Promise.all([call('upload_draft', args), call('upload_draft', args)]);
+    assert.deepEqual(both.map(({ status }) => status), ['working', 'working']);
+    await settled(1200);
+    assert.equal((await tools.run('upload_draft', args)).ok, false);
+    wordpress.intercept = undefined;
+    wordpress.delayMs = 0;
+    assert.equal((await call('upload_draft', args))['result'], 'created');
+  });
+
+  it('a folder check that never ends holds the others up only for the time of its call', async () => {
+    await setUp();
+    tools = runner({ project: undefined as never, callBudgetMs: 200 });
+    const hanging = tools.run('list_articles', {}, { roots: () => new Promise(() => undefined) });
+    await settled(100);
+    const behind = await tools.run('list_articles', { project });
+    assert.equal((await hanging).data['status'], 'busy');
+    assert.ok(behind.ok && behind.data['articles']);
+    assert.ok((await tools.run('list_articles', { project })).data['articles']);
+  });
+
+  it('a result nobody got yet is kept for each call that was told "working"', async () => {
+    const { seen, run } = counting({ callBudgetMs: 300 }, 400);
+    const one = run('A');
+    await settled(200);
+    const two = run('A'); // stops waiting later than the first, and gets the result
+    assert.equal((await one).data['status'], 'working');
+    await settled(0);
+    const results = [await two, await run('A')];
+    for (const { data } of results) assert.deepEqual(data, { id: 'A', run: 1 });
+    await run('A');
+    assert.deepEqual(seen.ran, ['A', 'A']); // everybody has the result: the next call is a new one
+  });
+
+  it('the result of a write is there also after another tool ran in between', async () => {
+    await setUp();
+    await writeArticle('Text.');
+    const plan = await call('plan_upload', { article: 'stations' });
+    const args = { article: 'stations', plan_code: plan['plan_code'] };
+    tools = runner({ callBudgetMs: 150 });
+    wordpress.delayMs = 120;
+    assert.equal((await call('upload_draft', args))['status'], 'working');
+    await settled(1200);
+    wordpress.delayMs = 0;
+    assert.equal((await call('check_connection'))['status'], undefined);
+    assert.equal((await call('upload_draft', args))['result'], 'created');
+    assert.equal(wordpress.posts.size, 1);
+    await refused('upload_draft', args, 'plan-changed');
+  });
+
+  it('never run after they answered "busy"', async () => {
+    const { seen, run } = counting({ callBudgetMs: 100 }, 250);
+    const first = run('A');
+    await settled(20);
+    const late = await Promise.all([run('B'), run('C'), run('B')]);
+    assert.deepEqual(late.map(({ data }) => data['status']), ['busy', 'busy', 'busy']);
+    assert.equal((await first).data['status'], 'working');
+    await settled(400);
+    assert.deepEqual(seen.ran, ['A']);
+    // The result of the work that went on is there, and the queue is free again.
+    assert.deepEqual((await run('A')).data, { id: 'A', run: 1 });
+    await run('D');
+    assert.deepEqual(seen.ran, ['A', 'D']);
+  });
+
+  it('a call that gives up does not take the work from an identical one that still waits', async () => {
+    const { seen, run } = counting({ callBudgetMs: 200 }, 260);
+    const first = run('A');
+    await settled(20);
+    const early = run('B');
+    await settled(120);
+    const late = run('B');
+    assert.equal((await early).data['status'], 'busy');
+    await first;
+    await late;
+    await settled(400);
+    assert.deepEqual(seen.ran, ['A', 'B']);
+  });
+
+  it('go on after one that failed', async () => {
+    const { seen, run } = counting();
+    seen.fail = 'A';
+    const results = await Promise.allSettled([run('A'), run('B'), run('C')]);
+    assert.deepEqual(results.map(({ status }) => status), ['rejected', 'fulfilled', 'fulfilled']);
+    assert.equal(seen.most, 1);
+    assert.deepEqual((await run('D')).data['id'], 'D');
+  });
+
+  it('two approved edits of different blocks: none is lost without saying so', async () => {
+    await setUp();
+    await writeArticle('First.\n\nSecond.');
+    const upload = await call('plan_upload', { article: 'stations' });
+    await call('upload_draft', { article: 'stations', plan_code: upload['plan_code'] });
+    const edits = [];
+    for (const [find, markdown] of [['First', 'First, new.'], ['Second', 'Second, new.']]) {
+      const edit = { article: 'stations', find, markdown };
+      edits.push({ ...edit, plan_code: (await call('edit_block', edit))['plan_code'] });
+    }
+    // Something else is running, and both wait behind it; the site is slow to read and to write.
+    wordpress.delayMs = 40;
+    const running = tools.run('check_connection', {});
+    await settled(15);
+    const results = await Promise.all(edits.map((edit) => tools.run('edit_block', edit)));
+    await running;
+    assert.equal(wordpress.mostWaiting.writes, 1);
+    const content = wordpress.post.content;
+    for (const [index, { ok, data }] of results.entries()) {
+      assert.equal(content.includes(edits[index]?.markdown ?? '?'), ok, JSON.stringify(data));
+      if (!ok) assert.equal(data['code'], 'plan-changed');
+    }
+    assert.ok(results.some(({ ok }) => ok));
   });
 });
 

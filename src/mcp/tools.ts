@@ -40,7 +40,9 @@ import type { BlockEdit, Language, LoadedProfile, MessageKey, OpenTargetOptions,
 import { message } from '../messages/message.js';
 import type { Schema } from '../profile/schema.js';
 import { isObject, validate } from '../profile/validate.js';
+import { TEST_ARTICLE } from '../setup/setup.js';
 import { fileInside } from '../workflow/files.js';
+import type { UploadPlan } from '../workflow/plan.js';
 import { detectFormat, redact } from './image.js';
 import type { Box, ImageFormat } from './image.js';
 import { APPROVAL_LIFETIME_MS, ApprovalBook, ApprovalReceiver } from './approval.js';
@@ -159,6 +161,8 @@ const WRITE_MARGIN_SHARE = 0.25;
 const APPROVAL_MARGIN_MS = 5_000;
 /** Tools whose work may outlast a call: they read or write the site. */
 const LONG_TOOLS = new Set(['setup', 'check_connection', 'list_terms', 'plan_upload', 'upload_draft', 'edit_block']);
+/** Tools that change files of the project or what the server knows, besides the writes to the site. */
+const CHANGING_TOOLS = new Set(['setup', 'list_terms', 'write_article', 'redact_image', 'forget_password']);
 /** The result of work nobody asked for again is dropped after this time. */
 const JOB_KEEP_MS = 30 * 60_000;
 
@@ -201,7 +205,7 @@ export const TOOLS: readonly Tool[] = [
     name: 'setup',
     title: 'Set up a site',
     description:
-      'Connects a WordPress site: checks the account, reads categories, tags, authors and blocks, and writes pressdraft.config.json with neutral templates of the style guide and the anonymization rules into the project. Existing files are kept. Without credentials it opens the approval of an application password in the browser, waits a while and returns awaiting-approval; call it again to go on. The password is stored in the password store of the system. Run it again to refresh the profile. On a test site it can create a test draft.',
+      'Connects a WordPress site: checks the account, reads categories, tags, authors and blocks, and writes pressdraft.config.json with neutral templates of the style guide and the anonymization rules into the project. Existing files are kept. Without credentials it opens the approval of an application password in the browser, waits a while and returns awaiting-approval; call it again to go on. The password is stored in the password store of the system. Run it again to refresh the profile. On a test site it can prepare a test draft and return its plan. It writes no post itself.',
     inputSchema: input(
       {
         target: { type: 'string', description: 'Short name of the site, e.g. production or test. The plugin settings of the main site belong to the target with that address, whatever its name.' },
@@ -209,7 +213,7 @@ export const TOOLS: readonly Tool[] = [
         language: { type: 'string', enum: LANGUAGES, description: 'Language of messages; en by default.' },
         test: {
           type: 'boolean',
-          description: 'Whether it is a test site. Only when the user says so; by default only an address of this computer is one.',
+          description: 'Whether it is a test site. Only when the user says so; by default only an address of this computer is one. It is a label: every upload needs an approved plan there too.',
         },
         author: {
           type: 'string',
@@ -217,7 +221,7 @@ export const TOOLS: readonly Tool[] = [
             'Slug of the author of new drafts, as the user chose it; the slug of the signed-in account keeps them by that account. Given with only target for a site that is set up, it is written to the profile without reading the site again. An author in the plugin settings wins over it.',
         },
         approver: { type: 'string', description: 'Who approves the plans, as the messages should call them.' },
-        draft: { type: 'boolean', description: 'Whether to create a draft with every kind of block; test sites only.' },
+        draft: { type: 'boolean', description: 'Whether to prepare a draft with every kind of block; test sites only. The result has its plan (test_plan); upload_draft writes it after the approval of the user.' },
         open_browser: { type: 'boolean', description: 'Whether to open the approval of the password in the browser when credentials are missing; true by default.' },
       },
       ['target'],
@@ -419,17 +423,42 @@ interface Job {
   progress: Progress;
   promise: Promise<ToolAnswer>;
   ended?: number;
+  /** It may write to the site. */
+  writes: boolean;
+  /** Calls that were told "working" and have not asked again yet. */
+  owed: number;
+}
+
+/** A place in the queue. Several calls may share it, when they ask for the same. */
+interface Turn {
+  key: string;
+  /** When the last of its calls stops waiting. */
+  deadline: number;
+  /** How many calls wait for it; without any it never starts. */
+  callers: number;
+  /** Its work may change what another call reads. */
+  changes: boolean;
+  start: () => Job;
+  /** The work, once it has started. */
+  job?: Job;
+  started: Promise<Job>;
+  tellStarted: (job: Job) => void;
 }
 
 /**
- * Runs the tools one after another: two writes to the state file of an article must not meet. A call answers within
- * the budget of a call; work that reads or writes the site goes on after that, and a call of the same tool with the
- * same arguments in the same project waits for it and gets its result. So a slow site never makes the client give up
- * while PressDraft writes, and asking again never writes twice.
+ * Runs the tools one after another, in the order they came: two writes to a post or to the state file of an article
+ * must not meet. A call answers within the budget of a call; work that reads or writes the site goes on after that, and
+ * a call of the same tool with the same arguments in the same project waits for it and gets its result. So a slow site
+ * never makes the client give up while PressDraft writes, and asking again never writes twice. A call whose turn does
+ * not come in time answers "busy" and never runs.
  */
 export class ToolRunner {
-  private queue: Promise<unknown> = Promise.resolve();
-  private job: Job | undefined;
+  private readonly waiting: Turn[] = [];
+  private running: Job | undefined;
+  /** Work that may outlast its call, until everybody who asked for it has the result. */
+  private readonly jobs = new Map<string, Job>();
+  /** Settles when every call that came before has its place in the queue. */
+  private arrivals: Promise<void> = Promise.resolve();
 
   private readonly context: ToolContext;
   /** The tools this server offers. */
@@ -449,38 +478,119 @@ export class ToolRunner {
     const deadline = arrived + (this.context.callBudgetMs ?? (perAnswer ? PER_ANSWER_BUDGET_MS : CALL_BUDGET_MS));
     const client = clientKind(call.client);
     const language = LANGUAGES.find((item) => isObject(args) && item === args['language']) ?? 'en';
-    let project: string;
+    // The folder is looked up on the disk, which takes now longer, now shorter: the order of the calls is kept here.
+    const earlier = this.arrivals;
+    let entered: () => void = () => undefined;
+    this.arrivals = new Promise((resolve) => {
+      entered = resolve;
+    });
+    let project: string | undefined;
     try {
-      project = await this.project(name, args, call);
+      project = await until(Promise.all([this.project(name, args, call), earlier]).then(([folder]) => folder), deadline);
     } catch (error) {
+      void earlier.then(entered);
       return failure(error, language, client, true, this.context.packaged === true);
     }
-    const key = jobKey(name, args, project);
-    const running = this.job;
-    if (running?.ended !== undefined && Date.now() - running.ended > JOB_KEEP_MS) this.job = undefined;
-    if (this.job && this.job.key === key) return this.waitFor(this.job, deadline, perAnswer);
+    if (project === undefined) {
+      void earlier.then(entered);
+      return busy(this.running, name, language);
+    }
 
-    const free = await until(this.queue.then(() => true, () => true), deadline);
-    if (free === undefined) return busy(this.job, name, language);
-    const progress: Progress = { language, notes: [] };
-    const answer = this.answer(name, args, { project, client, perAnswer, started: arrived, deadline, progress });
-    this.queue = answer;
-    if (!LONG_TOOLS.has(name)) return answer;
-    const job: Job = { key, tool: name, started: arrived, progress, promise: answer };
-    this.job = job;
-    void answer.then(() => {
-      job.ended = Date.now();
+    // No await from here to the place in the queue: a call that came meanwhile would not be seen.
+    const found = this.find(jobKey(name, args, project), name, args, deadline, (latest) => {
+      const progress: Progress = { language, notes: [] };
+      const runCall: RunCall = { project, client, perAnswer, started: arrived, deadline: latest, progress };
+      return { started: arrived, progress, promise: this.answer(name, args, runCall) };
     });
-    return this.waitFor(job, deadline, perAnswer);
+    entered();
+    if ('promise' in found) return this.waitFor(found, deadline, perAnswer);
+    const turn = found;
+    // The turn may have come in the moment the time ran out.
+    const job = (await until(turn.started, deadline)) ?? turn.job;
+    if (!job) {
+      this.leave(turn);
+      return busy(this.running, name, language);
+    }
+    return LONG_TOOLS.has(name) ? this.waitFor(job, deadline, perAnswer) : job.promise;
+  }
+
+  /** The work that was started for the same call before, else a place in the queue: a shared one, or a new one. */
+  private find(key: string, tool: string, args: unknown, deadline: number, start: (deadline: number) => Pick<Job, 'started' | 'progress' | 'promise'>): Job | Turn {
+    for (const [at, { ended }] of this.jobs) if (ended !== undefined && Date.now() - ended > JOB_KEEP_MS) this.jobs.delete(at);
+    const job = this.jobs.get(key);
+    // What was only read is out of date when a change is waiting; after the change it is gone from the map.
+    if (job && (job.writes || !this.waiting.some(({ changes }) => changes))) return job;
+
+    const writes = writesSite(tool, args);
+    const shared = this.waiting.findLastIndex((item) => item.key === key);
+    const turn = this.waiting[shared];
+    // A write with the code of a plan is never done twice. Other work is done again when a call in between changes
+    // what it reads.
+    if (turn && (writes || !this.waiting.slice(shared + 1).some(({ changes }) => changes))) {
+      turn.callers++;
+      turn.deadline = Math.max(turn.deadline, deadline);
+      return turn;
+    }
+
+    let tellStarted: Turn['tellStarted'] = () => undefined;
+    const started = new Promise<Job>((resolve) => {
+      tellStarted = resolve;
+    });
+    const place: Turn = {
+      key,
+      deadline,
+      callers: 1,
+      changes: writes || CHANGING_TOOLS.has(tool),
+      start: () => ({ key, tool, writes, owed: 0, ...start(place.deadline) }),
+      started,
+      tellStarted,
+    };
+    this.waiting.push(place);
+    this.startNext();
+    return place;
+  }
+
+  /** A call that stops waiting; when it was the only one, its work never starts. */
+  private leave(turn: Turn): void {
+    turn.callers--;
+    const index = this.waiting.indexOf(turn);
+    if (turn.callers === 0 && index >= 0) this.waiting.splice(index, 1);
+  }
+
+  /** The only place that starts work, and only when nothing runs. */
+  private startNext(): void {
+    while (!this.running) {
+      const turn = this.waiting.shift();
+      if (!turn) return;
+      if (Date.now() > turn.deadline) continue; // its calls answer "busy" in this moment
+      const job = turn.start();
+      this.running = job;
+      turn.job = job;
+      if (turn.changes || LONG_TOOLS.has(job.tool)) {
+        // What was only read is out of date by now; the result of a write stays until somebody gets it.
+        for (const [key, old] of this.jobs) if (!old.writes) this.jobs.delete(key);
+      }
+      if (LONG_TOOLS.has(job.tool)) this.jobs.set(job.key, job);
+      const end = (): void => {
+        job.ended = Date.now();
+        this.running = undefined;
+        this.startNext();
+      };
+      void job.promise.then(end, end);
+      turn.tellStarted(job);
+    }
   }
 
   /** The result of the job, or "working" when it does not end before the deadline. */
   private async waitFor(job: Job, deadline: number, perAnswer: boolean): Promise<ToolAnswer> {
+    if (job.owed > 0) job.owed--; // a call that was told "working" asks again
     const answer = await until(job.promise, deadline);
     if (answer !== undefined) {
-      if (this.job === job) this.job = undefined;
+      // A failure is told once: the next attempt may go well.
+      if ((job.owed === 0 || !answer.ok) && this.jobs.get(job.key) === job) this.jobs.delete(job.key);
       return answer;
     }
+    job.owed++;
     const { language, notes } = job.progress;
     const seconds = Math.round((Date.now() - job.started) / 1000);
     // Where the server ends with the answer, nothing goes on after it: say only that there is no result yet.
@@ -572,7 +682,6 @@ function writesSite(name: string, args: unknown): boolean {
   const given = (key: string): unknown => (isObject(args) ? args[key] : undefined);
   if (name === 'upload_draft') return true;
   if (name === 'edit_block') return typeof given('plan_code') === 'string' && given('plan_code') !== '';
-  if (name === 'setup') return given('draft') === true;
   return false;
 }
 
@@ -761,25 +870,32 @@ class Run {
       }
       throw error;
     }
-    const draft = result.status === 'done' ? result.testDraft : undefined;
+    const testPlan = result.status === 'done' ? result.testPlan : undefined;
     const author = result.status === 'done' ? result.author : undefined;
+    // The plan names the author, so it is made when the author is chosen. Its code has to be the last line.
+    const plan = testPlan && describePlan(testPlan, this.language);
+    const shown = testPlan && !author?.open ? testPlan : undefined;
+    const lines = [...said.filter((line) => line !== plan), ...notes, ...(shown && plan ? [plan] : [])];
     const next =
       result.status === 'credentials-missing'
         ? message('next.setup-credentials')
         : author?.open
           ? message('next.setup-author', { user: author.account.slug })
           : message('next.setup-done');
+    const testStep = shown
+      ? message('next.setup-test', { article: TEST_ARTICLE, target: name, next: this.afterPlan(shown) })
+      : testPlan && message('next.setup-test-later', { article: TEST_ARTICLE });
     return {
       status: result.status,
       target: name,
       ...(fresh && { password_stored: fresh.stored }),
-      ...(draft && { test_draft: { id: draft.id, status: draft.status, link: draft.link } }),
+      ...(shown && { test_plan: { article: TEST_ARTICLE, result: shown.result, ...(shown.code && { plan_code: shown.code }) } }),
       ...(author && {
         author: { slug: author.slug ?? author.account.slug, source: author.source, signed_in: author.account.slug, can_choose: author.canChoose },
       }),
       ...(author?.open && { authors: author.authors }),
-      summary: [...said, ...notes].join('\n'),
-      next_step: next,
+      summary: lines.join('\n'),
+      next_step: testStep ? message('next.several', { steps: { lines: [next, testStep] } }) : next,
     };
   }
 
@@ -1161,6 +1277,20 @@ class Run {
   private async planUpload(): Promise<Result> {
     const { loaded, site, target: opened } = await this.site();
     const plan = await planUpload(opened, await this.folder(loaded));
+    return {
+      article: this.text('article'),
+      target: plan.target,
+      test_site: site?.test ?? false,
+      result: plan.result,
+      ...(plan.postId !== undefined && { post: { id: plan.postId, status: plan.postStatus } }),
+      ...(plan.code && { plan_code: plan.code }),
+      summary: describePlan(plan, this.language),
+      next_step: this.afterPlan(plan),
+    };
+  }
+
+  /** What to do with a plan; the same for an article and for the test draft of the setup. */
+  private afterPlan(plan: UploadPlan): Message {
     const approve = message('next.plan-approve', { approver: plan.approver ?? message('approver.default') });
     const next = {
       create: approve,
@@ -1170,16 +1300,7 @@ class Run {
       'edited-in-wordpress': message('next.plan-edited'),
       published: message('next.plan-published'),
     };
-    return {
-      article: this.text('article'),
-      target: plan.target,
-      test_site: site?.test ?? false,
-      result: plan.result,
-      ...(plan.postId !== undefined && { post: { id: plan.postId, status: plan.postStatus } }),
-      ...(plan.code && { plan_code: plan.code }),
-      summary: describePlan(plan, this.language),
-      next_step: this.withCode(next[plan.result], next[plan.result] === approve ? plan.code : undefined),
-    };
+    return this.withCode(next[plan.result], next[plan.result] === approve ? plan.code : undefined);
   }
 
   private async uploadDraft(): Promise<Result> {

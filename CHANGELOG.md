@@ -2,6 +2,25 @@
 
 The versions follow [semantic versioning](docs/library.md#versions). Until 1.0 a minor version may change the interface.
 
+## 0.6.3 – not released yet
+
+- **The tools run strictly one after another**, in the order the calls came, also when several come at once or wait
+  for the same work. Calls with the same arguments that wait together do the work once and get the same result. A call
+  that answered `busy` is not carried out later. When two edits of one post were planned before either was written, the
+  second answers `plan-changed` and needs a new plan.
+  The result of a slow upload or edit also stays available when another tool ran before it was asked for again.
+- **The test draft of the setup needs an approved plan like every other draft.** The tool `setup` with `draft` prepares
+  the article `pressdraft-test` and returns its plan (`test_plan` instead of `test_draft`); `upload_draft` writes it. A test
+  article that was changed is kept and not planned by the setup. In a terminal, `init` shows the plan and asks; with
+  `--yes` it writes nothing to the site. For programs: the result of `setUp` has `testPlan` when nobody could approve, and
+  `testDraft` only after a yes. A site called a test site needs the same approvals as any other.
+- **Git ignores the source material in the inbox too**, except the note `README.md` in it. **If your project is in git,
+  run `setup` again:** it adds the missing lines to `.gitignore`, for the folder the profile names. Files git already
+  tracks stay tracked and stay in its history; `git rm -r --cached inbox` takes them out of the next commit.
+- **The guides say where your data goes:** the AI model reads the source material, the original images and the
+  anonymization rules; anonymization protects what goes to the website. A sentence about the rules that suggested
+  otherwise is corrected, and the note in a new inbox says it too.
+
 ## 0.6.2 – 2026-12-31
 
 - **Half a login in the plugin settings no longer blocks the stored one.** With an application password but no account

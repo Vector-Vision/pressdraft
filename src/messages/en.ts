@@ -306,8 +306,10 @@ export const en = {
   'setup.ask-author': 'Slug of the author of new posts (empty = {user})',
   'setup.ask-approver': 'Who approves the plans',
   'setup.ask-replace': 'The profile already has the target "{target}". Update it?',
-  'setup.ask-draft': 'Create a test draft on the site now?',
+  'setup.ask-draft': 'Prepare a test draft for the site? You see its plan before anything is written',
+  'setup.ask-upload': 'Upload this plan to the site as a draft?',
   'setup.yes-no': 'y/n',
+  'setup.yes-no-words': 'yes/no',
   'setup.answer-invalid': 'This answer is not possible; try again.',
   'setup.rest-found': 'Found the WordPress REST API: {path}',
   'setup.password-how': 'The tool signs in with an application password. The login password does not work and is not needed.\n  1. Sign in to WordPress as the user who will write the drafts. With the role Editor the tool can make another user the author; the role Author is safer, but then you set the author in WordPress. Do not use an administrator.\n  2. Open Users > Profile > Application Passwords, enter a name such as "PressDraft" and add it.\n  3. Set the two environment variables below. The wizard never saves the password to a file.',
@@ -335,10 +337,15 @@ export const en = {
   'setup.file-kept': 'Kept as it is: {file}',
   'setup.folder-created': 'Created the folder {folder}',
   'setup.folder-outside': 'Not created, because it is outside the project: {folder}',
+  'setup.gitignore-inbox': 'The folder for source material {folder} also holds something that belongs in git (the project, articles, the style guide or the script library), so git does not ignore the source material in it. Choose a folder of its own in the profile (folders.inbox), or keep the originals out of git yourself.',
+  'setup.gitignore-inbox-old': 'The folder for source material {folder} also holds something that belongs in git (the project, articles, the style guide or the script library), and the rule "{rule}" in .gitignore hides it. Choose a folder of its own in the profile (folders.inbox), or change the rule.',
   'setup.gitignore-added': 'Added to {file}: {lines}',
   'setup.test-look': 'Look at the test draft in the editor, then delete it in WordPress and remove its folder here.',
   'setup.not-test-site': 'this is not a test site',
   'setup.test-not-written': 'The test draft was not written: {reason}',
+  'setup.test-declined': 'No test draft was written to the site. Its article stays in the project.',
+  'setup.test-changed': '{file} is not the test article of this version: it was changed, or its category is gone from the site. It is kept as it is. Delete the folder {name} to get a new one, or plan it like any other article.',
+  'setup.test-nobody': 'Nothing was written to the site: the plan of the test draft needs the approval of a person. Run the setup in a terminal without --yes, and answer after the plan is shown.',
   'setup.no-category': 'the site has no category',
   'setup.done': 'Done. The profile is {file}. Run the setup again to read the categories and blocks of the site again.',
   'setup.cancelled': 'Nothing was changed.',
@@ -379,6 +386,8 @@ export const en = {
   'next.setup-credentials': 'Give the user these instructions. Never ask for the password in the conversation and never write it to a file.',
   'next.setup-done': 'Tell the user what was written. Ask them to fill in the style guide and the anonymization rules before the first article.',
   'next.setup-author': 'Tell the user what was written. Then ask them who should be the author of new drafts: one of the authors in authors (name and slug), or the signed-in account {user}. Do not choose for them. Call setup again with the same target and author set to the slug they chose; nothing else is needed, and the site is not read again. Then ask them to fill in the style guide and the anonymization rules before the first article.',
+  'next.setup-test': 'The summary ends with the plan of the test draft (article "{article}", target "{target}"). {next}',
+  'next.setup-test-later': 'The test draft is not planned yet, because its plan names the author. When the author is set, call plan_upload with article "{article}" and the same target.',
   'next.setup-author-set': 'Tell the user who the author of new drafts is now. Every plan shows the author.',
   'setup.awaiting': 'Waiting for the approval of the application password for {site} (at most {minutes} minutes). The browser shows the approval page of WordPress, or a page of PressDraft with two ways: the approval, or a form for a password copied by hand. Signing in alone is not enough: the connection must be approved on the approval page. The password is made for the account signed in to WordPress there: use the account for the tool, not an administrator (in a private window if this browser is signed in as somebody else). Nothing was written.',
   'setup.approval-rejected': 'The connection to {site} was not approved in WordPress. Nothing was stored.',
@@ -471,7 +480,7 @@ Options:
   --author <slug>      author of new posts
   --approver <label>   who approves the plans
   --test, --no-test    whether it is a test site
-  --draft, --no-draft  whether to create a test draft (test sites only)
+  --draft, --no-draft  whether to prepare a test draft (test sites only); it is uploaded after you approve its plan
   --folder <path>      folder of the project; the current one by default
   --yes                take the defaults instead of asking
   --help, --version`,

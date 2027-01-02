@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { after, beforeEach, describe, it } from 'node:test';
-import { checkArticle, checkOptions, convert, loadProfile, parseAnonymizationRules, PROFILE_FILE, saveProfile, setUp, USED_BLOCKS } from '../src/index.js';
+import { checkArticle, checkOptions, convert, loadProfile, openTarget, parseAnonymizationRules, PROFILE_FILE, saveProfile, setUp, uploadDraft, USED_BLOCKS } from '../src/index.js';
 import type { SetupAnswers, SetupOptions, SetupResult } from '../src/index.js';
 import { runCommand } from '../src/setup/command.js';
 import { TEMPLATES } from '../src/setup/templates.js';
+import { terminalDialog } from '../src/setup/terminal.js';
 import { parseArticle } from '../src/workflow/header.js';
 import { error, FakeWordPress, SITE } from './fake-wordpress.js';
 
@@ -81,6 +84,8 @@ describe('the setup', () => {
     assert.equal(await readFile(path.join(folder, '.gitignore'), 'utf8'), [
       '# PressDraft: originals of the source material and the anonymization rules stay out of git',
       '**/source/',
+      '/inbox/*',
+      '!/inbox/README.md',
       '/anonymization.json',
       '',
     ].join('\n'));
@@ -92,10 +97,10 @@ describe('the setup', () => {
     await run([], { url: SITE, target: 'garden', test: true }, { acceptDefaults: true });
     assert.equal(
       await readFile(path.join(folder, '.gitignore'), 'utf8'),
-      'node_modules/\r\n**/source/\r\n\r\n# PressDraft: originals of the source material and the anonymization rules stay out of git\r\n/anonymization.json\r\n',
+      'node_modules/\r\n**/source/\r\n\r\n# PressDraft: originals of the source material and the anonymization rules stay out of git\r\n/inbox/*\r\n!/inbox/README.md\r\n/anonymization.json\r\n',
     );
     assert.equal(await readFile(path.join(folder, 'inbox/README.md'), 'utf8'), 'Mine.');
-    assert.match(output(), /Added to .*\.gitignore: \/anonymization\.json/);
+    assert.match(output(), /Added to .*\.gitignore: .*\/anonymization\.json/);
     assert.match(output(), /Kept as it is: .*README\.md/);
     const once = await readFile(path.join(folder, '.gitignore'), 'utf8');
     await run([], { url: SITE, target: 'garden', test: true }, { acceptDefaults: true });
@@ -111,8 +116,76 @@ describe('the setup', () => {
     assert.match(await readFile(path.join(folder, 'inbox/README.md'), 'utf8'), /pro každý článek jedna složka/);
   });
 
+  describe('keeps the source material out of git', () => {
+    /** Which of these files git ignores, asked from git itself. */
+    const ignored = (...names: string[]): string[] => {
+      execFileSync('git', ['init', '--quiet'], { cwd: folder });
+      return names.filter((name) => {
+        const { status, stderr } = spawnSync('git', ['check-ignore', '--quiet', '--no-index', name], { cwd: folder, encoding: 'utf8' });
+        assert.ok(status === 0 || status === 1, stderr);
+        return status === 0;
+      });
+    };
+    const setup = (folders?: object, more: object = {}): Promise<SetupResult> =>
+      writeFile(path.join(folder, PROFILE_FILE), JSON.stringify({ ...more, folders, targets: { garden: { url: SITE } } })).then(() =>
+        run([], { url: SITE, target: 'garden' }, { acceptDefaults: true }),
+      );
+    const gitignore = (): Promise<string> => readFile(path.join(folder, '.gitignore'), 'utf8');
+
+    it('everything in the inbox but its note, also in folders below', async () => {
+      await setup();
+      const secret = ['inbox/photo.png', 'inbox/station/notes.txt', 'inbox/station/deep/a.ps1', 'inbox/station/README.md', 'articles/x/source/a.png', 'anonymization.json'];
+      assert.deepEqual(ignored('inbox/README.md', 'articles/x/article.md', 'articles/x/images/a.png', 'published/inbox/a.md', ...secret), secret);
+    });
+
+    it('with the folder the profile names, whatever its name', async () => {
+      await setup({ inbox: 'my notes/[in] #1!' });
+      assert.deepEqual(ignored('my notes/[in] #1!/README.md', 'my notes/other.txt', 'inbox/a.txt', 'my notes/[in] #1!/a/b.txt'), ['my notes/[in] #1!/a/b.txt']);
+    });
+
+    it('with a .gitignore of the user, which is only added to, once', async () => {
+      const own = 'node_modules/\n!/inbox/README.md\n';
+      await writeFile(path.join(folder, '.gitignore'), own);
+      await setup();
+      assert.ok((await gitignore()).startsWith(own));
+      assert.deepEqual(ignored('inbox/README.md', 'inbox/a/b.txt'), ['inbox/a/b.txt']);
+      const once = await gitignore();
+      await setup();
+      assert.equal(await gitignore(), once);
+    });
+
+    it('but names no folder outside the project, and never hides the project or its articles', async () => {
+      await setup({ inbox: '../elsewhere' });
+      assert.doesNotMatch(await gitignore(), /elsewhere/);
+      for (const folders of [{ inbox: '.' }, { inbox: 'texts', drafts: 'texts/articles' }]) {
+        await rm(path.join(folder, '.gitignore'));
+        await setup(folders);
+        assert.deepEqual(ignored('articles/x/article.md', 'texts/articles/x/article.md', 'styleguide.md', 'anonymization.json'), ['anonymization.json']);
+        assert.match(output(), /git does not ignore the source material/);
+      }
+      for (const [folders, more] of [
+        [{ inbox: '.', drafts: '../a', published: '../b' }, {}],
+        [{}, { styleguide: 'inbox/style.md' }],
+        [{}, { scriptLibrary: { section: 'Script', folder: 'inbox/scripts' } }],
+      ] as const) {
+        said = [];
+        await rm(path.join(folder, '.gitignore'));
+        await setup(folders, more);
+        assert.deepEqual(ignored('inbox/style.md', 'inbox/scripts/a.ps1', 'README.md'), []);
+        assert.match(output(), /git does not ignore the source material/);
+      }
+      // The rule of an earlier setup is the user's now: it is not removed, but the setup says what it does.
+      said = [];
+      await writeFile(path.join(folder, '.gitignore'), '/inbox/*\n');
+      await setup({}, { styleguide: 'inbox/style.md' });
+      assert.match(output(), /"\/inbox\/\*" in \.gitignore hides it/);
+      assert.doesNotMatch(output(), /does not ignore/);
+    });
+  });
+
   it('never prints or saves the password', async () => {
-    await run([], { url: SITE, target: 'garden', test: true, draft: true }, { acceptDefaults: true });
+    await run(['y'], { language: 'en', url: SITE, target: 'garden', approver: 'Eva', test: true, draft: true });
+    assert.equal(wordpress.posts.size, 1);
     const contents = await Promise.all((await files()).map((file) => readFile(path.join(folder, file), 'utf8')));
     assert.doesNotMatch([output(), ...contents].join('\n'), /top-secret|dG9wLXNlY3Jld|writer:/);
   });
@@ -183,25 +256,115 @@ describe('the setup', () => {
     assert.equal(await readFile(path.join(folder, PROFILE_FILE), 'utf8'), before);
   });
 
-  it('creates a test draft on a test site only, and only when asked', async () => {
-    const answers = { url: SITE, target: 'garden' };
-    await run([], { ...answers, test: true }, { acceptDefaults: true });
-    const production = await run([], { ...answers, test: false, draft: true }, { acceptDefaults: true });
-    assert.ok(production.status === 'done' && production.testDraft === undefined);
+  const TEST_DRAFT = { language: 'en', url: SITE, target: 'garden', approver: 'Eva', test: true, draft: true } as const;
+  const testArticle = (): string => path.join(folder, 'articles/pressdraft-test');
+
+  it('plans a test draft on a test site only, and without a person it writes nothing to the site', async () => {
+    await run([], { ...TEST_DRAFT, draft: false }, { acceptDefaults: true });
+    const production = await run([], { ...TEST_DRAFT, test: false }, { acceptDefaults: true });
+    assert.ok(production.status === 'done' && production.testPlan === undefined && production.testDraft === undefined);
     assert.match(output(), /this is not a test site/);
+
+    const result = await run([], TEST_DRAFT, { acceptDefaults: true });
+    assert.ok(result.status === 'done' && result.testDraft === undefined);
+    assert.equal(result.testPlan?.result, 'create');
+    assert.match(output(), new RegExp(`Plan code: ${result.testPlan?.code}`));
     assert.deepEqual(wordpress.writes, []);
 
-    const result = await run([], { ...answers, test: true, draft: true }, { acceptDefaults: true });
+    // The plan is one like any other: its code, and only its code, uploads the draft.
+    const target = await openTarget(result.profile, 'garden', { env: ENV, fetch: wordpress.fetch });
+    await assert.rejects(uploadDraft(target, testArticle(), '0'.repeat(16)), { code: 'plan-changed' });
+    assert.deepEqual(wordpress.writes, []);
+    assert.equal((await uploadDraft(target, testArticle(), result.testPlan?.code ?? '')).status, 'draft');
+    assert.match(wordpress.post.content, /wp:tabs/);
+    const again = await run([], TEST_DRAFT, { acceptDefaults: true });
+    assert.ok(again.status === 'done' && again.testPlan?.result === 'unchanged');
+    assert.equal(wordpress.posts.size, 1);
+  });
+
+  it('asks a person for the approval after the plan is shown; only a yes uploads the test draft', async () => {
+    for (const replies of [['n'], ['y', '']]) { // the second time the setup first asks whether to update the target
+      const result = await run(replies, TEST_DRAFT);
+      assert.ok(result.status === 'done' && result.testDraft === undefined && result.testPlan === undefined);
+      assert.match(said.at(-2) ?? '', /No test draft was written/);
+      assert.deepEqual(wordpress.writes, []);
+    }
+    said = [];
+    const { draft: _draft, ...open } = TEST_DRAFT;
+    const result = await run(['y', 'y', 'y'], open); // update, prepare the draft, approve the plan
     assert.ok(result.status === 'done');
     assert.deepEqual([result.testDraft?.status, result.testDraft?.id, wordpress.posts.size], ['draft', wordpress.post.id, 1]);
-    assert.match(wordpress.post.content, /wp:tabs/);
-    await run([], { ...answers, test: true, draft: true }, { acceptDefaults: true });
-    assert.equal(wordpress.posts.size, 1);
+    const plan = said.findIndex((line) => line.includes('Plan code: '));
+    const question = said.findIndex((line) => line.includes('Upload this plan'));
+    assert.ok(plan >= 0 && question > plan, output());
+    assert.ok(said[plan]?.includes(SITE));
+  });
+
+  it('takes only a whole yes for the approval, and only one given after the plan', async () => {
+    for (const [language, no, yes] of [['en', 'yesterday?', 'YES'], ['cs', 'asi ne', 'Ano']] as const) {
+      wordpress.writes.length = 0;
+      await rm(path.join(folder, PROFILE_FILE), { force: true });
+      said = [];
+      const result = await run([no, 'n'], { ...TEST_DRAFT, language });
+      assert.ok(result.status === 'done' && result.testDraft === undefined);
+      assert.deepEqual(wordpress.writes, []);
+      await rm(path.join(folder, PROFILE_FILE));
+      await rm(path.join(folder, 'articles'), { recursive: true });
+      await run([yes], { ...TEST_DRAFT, language });
+      assert.equal(wordpress.writes.length, 1);
+      await rm(path.join(folder, 'articles'), { recursive: true });
+      wordpress.posts.clear();
+    }
+
+    // The question for the approval says that an answer typed before it does not count; the others do not.
+    const fresh: string[] = [];
+    const result = await run([], TEST_DRAFT, {
+      dialog: {
+        tell: () => undefined,
+        ask: (question, options) => {
+          if (options?.onlyNew) fresh.push(question);
+          return Promise.resolve(options?.onlyNew ? undefined : 'y');
+        },
+      },
+    });
+    assert.match(fresh.join(), /^Upload this plan[^,]*$/);
+    // Nobody answers: the plan is left to be approved.
+    assert.ok(result.status === 'done' && result.testDraft === undefined && result.testPlan?.code);
+  });
+
+  it('refuses a test article the tools would not find, and says what is wrong', async () => {
+    await run([], TEST_DRAFT, { acceptDefaults: true });
+    await mkdir(path.join(folder, 'published/pressdraft-test'), { recursive: true });
+    await writeFile(path.join(folder, 'published/pressdraft-test/article.md'), 'Another one.');
+    const result = await run([], TEST_DRAFT, { acceptDefaults: true });
+    assert.ok(result.status === 'done' && result.testPlan === undefined);
+    assert.match(output(), /more than one article "pressdraft-test"/);
+  });
+
+  it('does not plan a test article somebody changed', async () => {
+    await run([], TEST_DRAFT, { acceptDefaults: true });
+    const file = path.join(testArticle(), 'article.md');
+    const template = await readFile(file, 'utf8');
+    for (const [text, planned] of [
+      [`${template}\nMore.\n`, false],
+      [template.replace('"Test of PressDraft"', '"Something else"'), false],
+      [template.replaceAll('\n', '\r\n'), true],
+      [TEMPLATES.cs.testArticle('Weather'), true],
+    ] as const) {
+      await writeFile(file, text);
+      said = [];
+      const result = await run([], TEST_DRAFT, { acceptDefaults: true });
+      assert.ok(result.status === 'done');
+      assert.equal(result.testPlan !== undefined, planned, output());
+      if (!planned) assert.match(output(), /not written: .*pressdraft-test.*is not the test article/);
+      assert.equal(await readFile(file, 'utf8'), text);
+    }
+    assert.deepEqual(wordpress.writes, []);
   });
 
   it('finishes when the test draft fails', async () => {
     wordpress.intercept = (method) => (method === 'POST' ? error(500, 'db_error') : undefined);
-    const result = await run([], { url: SITE, target: 'garden', test: true, draft: true }, { acceptDefaults: true });
+    const result = await run(['y'], TEST_DRAFT);
     assert.ok(result.status === 'done' && result.testDraft === undefined);
     assert.match(output(), /test draft was not written: .*db_error/);
     assert.ok((await files()).includes(PROFILE_FILE));
@@ -230,6 +393,34 @@ describe('the templates', () => {
   }
 });
 
+describe('the dialog in a terminal', () => {
+  it('keeps lines that come early, but not for a question that wants a new answer', async () => {
+    const input = new PassThrough();
+    const shown = new PassThrough();
+    const dialog = terminalDialog(input, shown, true);
+    input.write('one\ntwo\ny\n');
+    assert.equal(await dialog.ask('1: '), 'one');
+    assert.equal(await dialog.ask('2: '), 'two');
+    const approval = dialog.ask('Upload? ', { onlyNew: true });
+    setTimeout(() => input.write('no\n'), 50);
+    assert.equal(await approval, 'no');
+    input.end('y\n');
+    assert.equal(await dialog.ask('Upload? ', { onlyNew: true }), undefined);
+    assert.equal(await dialog.ask('3: '), undefined);
+    assert.match(String(shown.read()), /1: .*2: .*Upload\? /s);
+  });
+
+  it('takes no approval from a pipe', async () => {
+    const input = new PassThrough();
+    const dialog = terminalDialog(input, new PassThrough());
+    input.write('one\ny');
+    assert.equal(await dialog.ask('1: '), 'one');
+    setTimeout(() => input.write('\ny\ny\n'), 20);
+    assert.equal(await dialog.ask('Upload? ', { onlyNew: true }), undefined);
+    dialog.close();
+  });
+});
+
 describe('the command line', () => {
   const command = (...args: string[]): Promise<number> =>
     runCommand(args, { version: '1.2.3', env: ENV, fetch: wordpress.fetch, dialog: { tell: (text) => said.push(text), ask: () => Promise.resolve(undefined) } });
@@ -250,6 +441,10 @@ describe('the command line', () => {
     const args = ['init', '--folder', folder, '--url', SITE, '--target', 'garden', '--no-test', '--approver', 'Eva', '--yes'];
     assert.equal(await command(...args), 0);
     assert.deepEqual((await loadProfile(folder)).profile.targets['garden']?.approver, 'Eva');
+    // With --yes nobody approves a plan.
+    assert.equal(await command(...args.filter((arg) => arg !== '--no-test'), '--test', '--draft'), 0);
+    assert.match(output(), /Plan code: [0-9A-F]{16}[\s\S]*without --yes/);
+    assert.deepEqual(wordpress.writes, []);
   });
 
   it('tells by the exit code that the credentials are missing', async () => {

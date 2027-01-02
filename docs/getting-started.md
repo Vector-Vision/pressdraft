@@ -30,10 +30,21 @@ my-blog/                       ← the project: open Claude in this folder
 │     ├─ article.md            ← the text of the article (Markdown)
 │     ├─ images/               ← anonymized images, these are uploaded
 │     ├─ scripts/              ← anonymized scripts
-│     ├─ source/               ← your originals, never uploaded
+│     ├─ source/               ← your originals; no image of an article is taken from here
 │     └─ pressdraft.json       ← IDs of the post and the images; do not change
 └─ published/                  ← finished articles
 ```
+
+### Where your data goes
+
+| Where | What |
+|---|---|
+| the AI model | everything Claude reads: the source material, **the original images**, the style guide and **the anonymization rules** with the names listed there. The model runs at its provider (Anthropic, with ChatGPT OpenAI); only a model on your own computer (possible in NEXI Studio) keeps it there. |
+| your WordPress | the draft and the images the article uses, after you approved the plan |
+| your disk | the whole project with the originals |
+
+**Anonymization protects what goes to the website, not what the model reads.** Black out, crop or leave out what the model must
+not see *before* you put it into `inbox/`. More: [security](../SECURITY.md#where-your-data-goes).
 
 ## 1. What you need
 
@@ -154,7 +165,8 @@ the setup:
 - writes the profile `pressdraft.config.json`, the style guide `styleguide.md` and the anonymization rules
   `anonymization.json`,
 - creates the folders `inbox/`, `articles/` and `published/`, with a short README in `inbox/`,
-- writes a `.gitignore` that keeps the `source/` folders and the anonymization rules out of git.
+- writes a `.gitignore` that keeps the source material in `inbox/`, the `source/` folders and the anonymization
+  rules out of git.
 
 It changes no file that exists; to an existing `.gitignore` it only adds the missing lines and tells you which. Run it
 again whenever you add categories or change the theme: "Read the categories of my site again."
@@ -172,12 +184,17 @@ Claude asks and writes the answers into the files. What belongs there:
   described, words you do or do not use. A link to one or two of your best articles helps a lot.
 - **Anonymization rules:** everything that must never be published: names of people and companies, your domains and
   host names, internal addresses, customer and user names, account IDs. You can list exact values and patterns, and
-  harmless exceptions such as `example.com`. The file stays on your computer; git ignores it.
+  harmless exceptions such as `example.com`. The file is not uploaded to WordPress and git ignores it,
+  but **Claude reads it, so the model gets everything listed in it**. For something the model must not know, use a
+  pattern instead of the exact value, or keep it out of the source material.
 
 ## 8. Give Claude the source material
 
 Create one folder for each article in `inbox/`, e.g. `inbox/weather-station/`, and put everything for the article into
 it. Add a sentence on what the article should be about, e.g. in a file `brief.md`, or say it to Claude.
+
+**The model reads all of it, originals too** ([where your data goes](#where-your-data-goes)). Black out passwords, keys and
+what the model must not see before you put a file here; the anonymized copies are made later, and only for the website.
 
 | Material | Works | Note |
 |---|---|---|
@@ -231,8 +248,9 @@ More sentences that work:
 
 The checks of PressDraft look for private data in the text and the scripts, **not in images**. For every image Claude
 uses the tool `redact_image`: it covers the areas Claude names with a solid colour, can crop and shrink the image, and
-writes a copy without metadata (location, camera, author) to `images/`. The original in `source/` stays as it is and
-is never uploaded.
+writes a copy without metadata (location, camera, author) to `images/`. The original in `source/` stays as it is.
+PressDraft uploads exactly the images the article uses, so an article must take them from `images/` only; the plan lists
+every file, and one from `source/` there is a mistake.
 
 Claude looks at every copy again. **You must look at it too**: open the files in `images/` and check every corner,
 the title bar, tabs, notifications and reflections. If something is left, say "In 01-console.png the user name at the

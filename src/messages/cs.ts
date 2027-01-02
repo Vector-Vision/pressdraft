@@ -291,8 +291,10 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'setup.ask-author': 'Slug autora nových příspěvků (prázdné = {user})',
   'setup.ask-approver': 'Kdo schvaluje plány',
   'setup.ask-replace': 'Profil už cíl „{target}“ má. Aktualizovat ho?',
-  'setup.ask-draft': 'Vytvořit teď na webu zkušební koncept?',
+  'setup.ask-draft': 'Připravit pro web zkušební koncept? Než se cokoli zapíše, uvidíte plán',
+  'setup.ask-upload': 'Nahrát tento plán na web jako koncept?',
   'setup.yes-no': 'a/n',
+  'setup.yes-no-words': 'ano/ne',
   'setup.answer-invalid': 'Takhle odpovědět nejde; zkuste to znovu.',
   'setup.rest-found': 'REST API WordPressu nalezeno: {path}',
   'setup.password-how': 'Nástroj se přihlašuje heslem aplikace. Přihlašovací heslo nefunguje a není potřeba.\n  1. Přihlaste se do WordPressu jako uživatel, který bude koncepty zapisovat. S rolí Šéfredaktor umí nástroj nastavit autorem jiného uživatele; role Redaktor je bezpečnější, autora pak ale nastavíte ve WordPressu. Nepoužívejte administrátora.\n  2. Otevřete Uživatelé > Profil > Hesla aplikací, zadejte název, např. „PressDraft“, a heslo přidejte.\n  3. Nastavte dvě proměnné prostředí níže. Průvodce heslo nikdy neuloží do souboru.',
@@ -320,10 +322,15 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'setup.file-kept': 'Ponecháno beze změny: {file}',
   'setup.folder-created': 'Vytvořena složka {folder}',
   'setup.folder-outside': 'Nevytvořeno, protože je mimo projekt: {folder}',
+  'setup.gitignore-inbox': 'Ve složce podkladů {folder} je i něco, co do gitu patří (projekt, články, pravidla stylu nebo knihovna skriptů), proto git podklady v ní neignoruje. Zvolte v profilu samostatnou složku (folders.inbox), nebo originály z gitu vynechte sami.',
+  'setup.gitignore-inbox-old': 'Ve složce podkladů {folder} je i něco, co do gitu patří (projekt, články, pravidla stylu nebo knihovna skriptů), a pravidlo "{rule}" v .gitignore to skrývá. Zvolte v profilu samostatnou složku (folders.inbox), nebo pravidlo upravte.',
   'setup.gitignore-added': 'Doplněno do {file}: {lines}',
   'setup.test-look': 'Zkušební koncept si prohlédněte v editoru, pak ho smažte ve WordPressu a odstraňte zde jeho složku.',
   'setup.not-test-site': 'toto není testovací web',
   'setup.test-not-written': 'Zkušební koncept nebyl zapsán: {reason}',
+  'setup.test-declined': 'Na web se žádný zkušební koncept nezapsal. Jeho článek zůstává v projektu.',
+  'setup.test-changed': 'Soubor {file} není zkušební článek této verze: někdo ho změnil, nebo jeho kategorie na webu už není. Zůstává, jak je. Smažte složku {name}, a vznikne nový, nebo ho naplánujte jako každý jiný článek.',
+  'setup.test-nobody': 'Na web se nic nezapsalo: plán zkušebního konceptu musí schválit člověk. Spusťte nastavení v terminálu bez --yes a odpovězte, až uvidíte plán.',
   'setup.no-category': 'web nemá žádnou kategorii',
   'setup.done': 'Hotovo. Profil je {file}. Kategorie a bloky webu znovu načtete novým spuštěním nastavení.',
   'setup.cancelled': 'Nic se nezměnilo.',
@@ -362,6 +369,8 @@ export const cs: Readonly<Record<MessageKey, string>> = {
   'next.setup-credentials': 'Předejte uživateli tento návod. Heslo nikdy nechtějte v konverzaci a nikdy ho nezapisujte do souboru.',
   'next.setup-done': 'Řekněte uživateli, co se zapsalo. Požádejte ho, aby před prvním článkem doplnil pravidla stylu a anonymizace.',
   'next.setup-author': 'Řekněte uživateli, co se zapsalo. Pak se ho zeptejte, kdo má být autorem nových konceptů: jeden z autorů v authors (jméno a slug), nebo přihlášený účet {user}. Nevybírejte za něj. Zavolejte setup znovu se stejným target a s author nastaveným na zvolený slug; nic dalšího není třeba a web se znovu nečte. Pak ho požádejte, aby před prvním článkem doplnil pravidla stylu a anonymizace.',
+  'next.setup-test': 'Shrnutí končí plánem zkušebního konceptu (článek "{article}", cíl "{target}"). {next}',
+  'next.setup-test-later': 'Zkušební koncept ještě nemá plán, protože v plánu je autor. Až bude autor nastavený, zavolejte plan_upload s článkem "{article}" a stejným cílem.',
   'next.setup-author-set': 'Řekněte uživateli, kdo je teď autorem nových konceptů. Každý plán autora ukazuje.',
   'setup.awaiting': 'Čeká se na schválení hesla aplikace pro {site} (nejvýš {minutes} minut). Prohlížeč ukazuje stránku schválení ve WordPressu, nebo stránku PressDraftu se dvěma cestami: schválení, nebo formulář pro ručně zkopírované heslo. Samotné přihlášení nestačí: připojení je třeba na stránce schválení schválit. Heslo vznikne účtu, který je tam ve WordPressu přihlášený: použijte účet pro nástroj, ne administrátora (v anonymním okně, je-li prohlížeč přihlášený jako někdo jiný). Nic se nezapsalo.',
   'setup.approval-rejected': 'Připojení k {site} nebylo ve WordPressu schváleno. Nic se neuložilo.',
@@ -453,7 +462,7 @@ Volby:
   --author <slug>      autor nových příspěvků
   --approver <kdo>     kdo schvaluje plány
   --test, --no-test    zda jde o testovací web
-  --draft, --no-draft  zda vytvořit zkušební koncept (jen testovací weby)
+  --draft, --no-draft  zda připravit zkušební koncept (jen testovací weby); nahraje se, až schválíte jeho plán
   --folder <cesta>     složka projektu; výchozí je aktuální
   --yes                neptat se a použít výchozí hodnoty
   --help, --version`,

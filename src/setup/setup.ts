@@ -11,12 +11,13 @@ import { whoami } from '../wp/connection.js';
 import type { Connection } from '../wp/connection.js';
 import { authorVariable, credentialVariables } from '../wp/credentials.js';
 import { WpError } from '../wp/errors.js';
-import { DEFAULT_FOLDERS, INBOX_NOTE } from '../workflow/articles.js';
+import { DEFAULT_FOLDERS, findArticle, INBOX_NOTE } from '../workflow/articles.js';
 import type { ArticleFolders } from '../workflow/articles.js';
 import { describePlan, describeUpload } from '../workflow/describe.js';
 import { WorkflowError } from '../workflow/errors.js';
 import { missingFile } from '../workflow/files.js';
 import { planUpload } from '../workflow/plan.js';
+import type { UploadPlan } from '../workflow/plan.js';
 import { uploadDraft } from '../workflow/upload.js';
 import type { UploadResult } from '../workflow/upload.js';
 import { TEMPLATES } from './templates.js';
@@ -24,8 +25,11 @@ import { TEMPLATES } from './templates.js';
 /** How the setup talks to a person. */
 export interface Dialog {
   tell(text: string): void;
-  /** Returns the answer, or undefined when nobody can answer. */
-  ask(question: string): Promise<string | undefined>;
+  /**
+   * Returns the answer, or undefined when nobody can answer. With `onlyNew` an answer given before the question does not
+   * count: it is the approval of something the person has to see first.
+   */
+  ask(question: string, options?: { onlyNew?: boolean }): Promise<string | undefined>;
 }
 
 /** Answers known in advance; the setup asks for the others. */
@@ -37,7 +41,7 @@ export interface SetupAnswers {
   /** Slug of the author of new posts; empty for the signed-in user. */
   author?: string;
   approver?: string;
-  /** Whether to create a test draft; possible on a test site only. */
+  /** Whether to prepare a test draft; possible on a test site only. It is uploaded after a yes to its plan only. */
   draft?: boolean;
 }
 
@@ -71,12 +75,22 @@ export interface AuthorChoice {
 }
 
 export type SetupResult =
-  | { status: 'done'; profile: LoadedProfile; target: string; testDraft: UploadResult | undefined; author: AuthorChoice }
+  | {
+      status: 'done';
+      profile: LoadedProfile;
+      target: string;
+      /** The plan of the test draft, when nobody was there to approve it; `uploadDraft` with its code uploads it. */
+      testPlan?: UploadPlan;
+      /** The test draft, uploaded after a person approved its plan. */
+      testDraft: UploadResult | undefined;
+      author: AuthorChoice;
+    }
   /** The instructions were shown; the setup has to run again with the environment variables. */
   | { status: 'credentials-missing'; variables: { user: string; password: string } }
   | { status: 'cancelled' };
 
-const TEST_ARTICLE = 'pressdraft-test';
+/** Name of the article of the test draft. */
+export const TEST_ARTICLE = 'pressdraft-test';
 const LOCAL = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/;
 
 /**
@@ -140,9 +154,9 @@ class Setup {
     setOrDelete(site, 'approver', approver === nobody ? '' : approver);
 
     const profile = await this.writeFiles(file, old?.profile, name, site);
-    const testDraft = await this.createTestDraft(profile, name, site);
+    const { testPlan, testDraft } = await this.testDraft(profile, name, site);
     this.tell(message('setup.done', { file }));
-    return { status: 'done', profile, target: name, testDraft, author };
+    return { status: 'done', profile, target: name, ...(testPlan && { testPlan }), testDraft, author };
   }
 
   // --- questions ---
@@ -186,14 +200,38 @@ class Setup {
 
   private async confirm(text: Message, preset: boolean): Promise<boolean> {
     if (this.options.acceptDefaults) return preset;
-    const choice = localize(message('setup.yes-no'), this.language);
-    const [yes = 'y', no = 'n'] = choice.split('/');
     for (;;) {
-      const answer = (await this.ask(text, choice.replace(preset ? yes : no, (letter) => letter.toUpperCase()))).toLowerCase();
-      if (answer === '') return preset;
-      if (answer.startsWith(yes) || answer.startsWith(no)) return answer.startsWith(yes);
+      const answer = this.yesOrNo(await this.ask(text, this.choice(preset)), preset);
+      if (answer !== undefined) return answer;
       this.tell(message('setup.answer-invalid'));
     }
+  }
+
+  /** The approval of a plan that was just shown. Undefined when nobody is there to give it. */
+  private async approve(text: Message): Promise<boolean | undefined> {
+    if (this.options.acceptDefaults) return undefined;
+    for (;;) {
+      const answer = await this.options.dialog.ask(`${localize(text, this.language)} [${this.choice(false)}]: `, { onlyNew: true });
+      if (answer === undefined) return undefined;
+      const approved = this.yesOrNo(answer, false);
+      if (approved !== undefined) return approved;
+      this.tell(message('setup.answer-invalid'));
+    }
+  }
+
+  /** The choice as it is shown, e.g. y/N; the capital letter is taken when the answer is empty. */
+  private choice(preset: boolean): string {
+    const [yes = 'y', no = 'n'] = localize(message('setup.yes-no'), this.language).split('/');
+    return preset ? `${yes.toUpperCase()}/${no}` : `${yes}/${no.toUpperCase()}`;
+  }
+
+  /** Takes the letter or the whole word only: "asi ne" is no yes. */
+  private yesOrNo(text: string, preset: boolean): boolean | undefined {
+    const answer = text.trim().toLowerCase();
+    if (answer === '') return preset;
+    const says = (at: 0 | 1): boolean =>
+      [message('setup.yes-no'), message('setup.yes-no-words')].some((choice) => localize(choice, this.language).split('/')[at] === answer);
+    return says(0) ? true : says(1) ? false : undefined;
   }
 
   private async askLanguage(old: Language | undefined): Promise<Language> {
@@ -344,7 +382,8 @@ class Setup {
     await this.writeNew(path.resolve(this.folder, styleguide), templates.styleguide);
     await this.writeNew(path.resolve(this.folder, anonymization), templates.anonymization);
     await this.writeFolders(settings.folders ?? {});
-    await this.writeGitignore(anonymization);
+    const shared = [styleguide, ...(settings.scriptLibrary ? [settings.scriptLibrary.folder] : [])];
+    await this.writeGitignore(anonymization, settings.folders ?? {}, shared);
     const loaded: LoadedProfile = {
       file,
       legacy: false,
@@ -371,15 +410,20 @@ class Setup {
     }
   }
 
-  /** Originals and the anonymization rules stay out of git. An existing .gitignore only gets the lines it lacks. */
-  private async writeGitignore(anonymization: string): Promise<void> {
+  /**
+   * Source material, originals and the anonymization rules stay out of git. An existing .gitignore only gets the lines
+   * it lacks.
+   */
+  private async writeGitignore(anonymization: string, folders: Partial<ArticleFolders>, shared: string[]): Promise<void> {
     const file = path.join(this.folder, '.gitignore');
-    const rules = ['**/source/'];
-    const rulesFile = path.resolve(this.folder, anonymization);
-    if (!outside(this.folder, rulesFile)) rules.push(`/${path.relative(this.folder, rulesFile).split(path.sep).join('/')}`);
     const old = await readFile(file, 'utf8').catch(missingFile);
     const present = new Set((old ?? '').split(/\r?\n/).map((line) => line.trim()));
-    const missing = rules.filter((rule) => !present.has(rule));
+    const inbox = this.inboxRules(folders, shared, present);
+    const missing = ['**/source/'].filter((rule) => !present.has(rule));
+    // The exception for the note works only behind the rule, so both are written together.
+    missing.push(...(inbox[0] && present.has(inbox[0]) ? inbox.filter((rule) => !present.has(rule)) : inbox));
+    const rulesFile = path.resolve(this.folder, anonymization);
+    if (!outside(this.folder, rulesFile) && !present.has(this.gitPath(rulesFile))) missing.push(this.gitPath(rulesFile));
     if (missing.length === 0) return;
     const comment = TEMPLATES[this.language].gitignore;
     const eol = old?.includes('\r\n') ? '\r\n' : '\n';
@@ -392,6 +436,29 @@ class Setup {
     const gap = old === '' ? '' : old.endsWith('\n') ? eol : eol + eol;
     await appendFile(file, gap + lines.join(eol) + eol, 'utf8');
     this.tell(message('setup.gitignore-added', { file, lines: missing }));
+  }
+
+  /**
+   * The rules for the content of the inbox, without its note. None for a folder outside the project, and none when
+   * they would hide what belongs in git too: the project, the articles, or one of the files in `shared`.
+   */
+  private inboxRules(folders: Partial<ArticleFolders>, shared: string[], present: ReadonlySet<string>): string[] {
+    const inbox = path.resolve(this.folder, folders.inbox ?? DEFAULT_FOLDERS.inbox);
+    if (outside(this.folder, inbox)) return [];
+    const others = [folders.drafts ?? DEFAULT_FOLDERS.drafts, folders.published ?? DEFAULT_FOLDERS.published, ...shared, '.'];
+    if (others.some((other) => !outside(inbox, path.resolve(this.folder, other)))) {
+      const rule = `${this.gitPath(inbox)}/*`;
+      this.tell(present.has(rule) ? message('setup.gitignore-inbox-old', { folder: inbox, rule }) : message('setup.gitignore-inbox', { folder: inbox }));
+      return [];
+    }
+    const at = this.gitPath(inbox);
+    return [`${at}/*`, `!${at}/${INBOX_NOTE}`];
+  }
+
+  /** A path of the project as a pattern of .gitignore that means only this path. */
+  private gitPath(file: string): string {
+    const relative = path.relative(this.folder, file).split(path.sep).join('/');
+    return `/${relative.replace(/[\\*?[\]]/g, '\\$&')}`;
   }
 
   /** Never changes a file that exists: somebody may have filled it in. */
@@ -411,32 +478,56 @@ class Setup {
     this.tell(message('setup.file-written', { file }));
   }
 
-  private async createTestDraft(profile: LoadedProfile, name: string, site: TargetProfile): Promise<UploadResult | undefined> {
+  /**
+   * Prepares the test article and plans its upload. The setup never approves a plan itself: it uploads the draft only
+   * after a person said yes to the plan they see. Without a person the plan is returned, to be approved like any other.
+   */
+  private async testDraft(profile: LoadedProfile, name: string, site: TargetProfile): Promise<{ testPlan?: UploadPlan; testDraft?: UploadResult }> {
     if (!site.test) {
       if (this.answers.draft) this.tell(message('setup.test-not-written', { reason: message('setup.not-test-site') }));
-      return undefined;
+      return {};
     }
-    // Without a person to ask, nothing is written to the site unless it was requested.
+    // Without a person to ask, nothing is prepared unless it was requested.
     const ask = (): boolean | Promise<boolean> => !this.options.acceptDefaults && this.confirm(message('setup.ask-draft'), true);
-    if (!(this.answers.draft ?? (await ask()))) return undefined;
+    if (!(this.answers.draft ?? (await ask()))) return {};
     try {
-      const category = site.cache?.categories[0]?.name;
-      if (category === undefined) throw new WorkflowError('category-missing', message('setup.no-category'));
-      const folder = path.join(this.folder, profile.profile.folders?.drafts ?? DEFAULT_FOLDERS.drafts, TEST_ARTICLE);
-      await this.writeNew(path.join(folder, 'article.md'), TEMPLATES[this.language].testArticle(category));
+      const folder = await this.testArticle(profile, site);
       const target = await openTarget(profile, name, this.trusted());
       const plan = await planUpload(target, folder);
       this.options.dialog.tell(describePlan(plan, this.language));
+      if (!plan.takenOver && plan.result !== 'create' && plan.result !== 'update') return this.options.acceptDefaults ? { testPlan: plan } : {};
+      const approved = await this.approve(message('setup.ask-upload'));
+      if (approved === undefined) return { testPlan: plan };
+      if (!approved) {
+        this.tell(message('setup.test-declined'));
+        return {};
+      }
       const result = await uploadDraft(target, folder, plan.code);
       this.options.dialog.tell(describeUpload(result, this.language));
       this.tell(message('setup.test-look'));
-      return result;
+      return { testDraft: result };
     } catch (error) {
       // The profile is written already; a failed test must not hide that.
       if (!(error instanceof LocalizedError)) throw error;
       this.tell(message('setup.test-not-written', { reason: error.text }));
-      return undefined;
+      return {};
     }
+  }
+
+  /** The folder of the test article, written from the template. One that somebody changed is left alone and refused. */
+  private async testArticle({ profile }: LoadedProfile, site: TargetProfile): Promise<string> {
+    const categories = site.cache?.categories.map((category) => category.name) ?? [];
+    const [first] = categories;
+    if (first === undefined) throw new WorkflowError('category-missing', message('setup.no-category'));
+    const folder = path.resolve(this.folder, profile.folders?.drafts ?? DEFAULT_FOLDERS.drafts, TEST_ARTICLE);
+    if (outside(this.folder, folder)) throw new WorkflowError('profile-invalid', message('setup.folder-outside', { folder }));
+    const file = path.join(folder, 'article.md');
+    await this.writeNew(file, TEMPLATES[this.language].testArticle(first));
+    await findArticle(this.folder, TEST_ARTICLE, profile.folders); // as upload_draft finds it, or says why it does not
+    const text = (await readFile(file, 'utf8')).replaceAll('\r\n', '\n');
+    const isTemplate = LANGUAGES.some((language) => categories.some((category) => text === TEMPLATES[language].testArticle(category)));
+    if (!isTemplate) throw new WorkflowError('article-invalid', message('setup.test-changed', { file, name: TEST_ARTICLE }));
+    return folder;
   }
 }
 

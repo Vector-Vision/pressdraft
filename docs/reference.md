@@ -7,7 +7,7 @@ of articles.
 
 | Tool of the server | What it does | Writes |
 |---|---|---|
-| `setup` | connects a site, writes or refreshes the profile; without credentials it gets an application password by an approval in WordPress | files in the project and the password store of the system; a test draft only when asked to, on a test site; revokes the password of a refused administrator |
+| `setup` | connects a site, writes or refreshes the profile; without credentials it gets an application password by an approval in WordPress | files in the project and the password store of the system; no post: for a test draft (when asked to, on a test site) it returns the plan, and `upload_draft` writes it; revokes the password of a refused administrator |
 | `check_connection` | account, role and rights | – |
 | `list_terms` | existing categories and tags | the profile |
 | `list_articles` | articles and source material in the project | – |
@@ -58,7 +58,7 @@ existing one keeps its author. Every plan has a line with the author and says wh
 
 **A request without an answer.** When the site does not answer in time, the error is `timeout`. For a call that
 writes nothing to WordPress, `next_step` says that nothing was changed and to call the same tool again; after
-`upload_draft`, `edit_block` with `plan_code` or `setup` with `draft`, it is not certain, and a new plan comes first.
+`upload_draft` or `edit_block` with `plan_code`, it is not certain, and a new plan comes first.
 
 **Apps that end the server after an answer.** NEXI Studio starts the server for each answer and ends it afterwards
 (recognized by its name, `nexi…`; `PRESSDRAFT_PER_ANSWER=1` or `0` overrides it). There a call answers within
@@ -93,6 +93,10 @@ same folder), `${/}` and `${pathSeparator}` the separator. Without a usable fold
 `project-not-set` (an empty field or an unknown variable) or `project-invalid`, and the next step tells the user to
 change the setting.
 
+**One after another.** The server runs one tool at a time, in the order the calls came. Calls with the same arguments
+that wait together do the work once and get the same result. A call whose turn does not come in time answers `busy` and
+is not carried out later.
+
 **Slow sites.** A call answers within 45 seconds. Work that reads or writes the site (`setup`, `check_connection`,
 `list_terms`, `plan_upload`, `upload_draft`, `edit_block`) goes on after that, and the answer is `status:
 working`. The same tool with the same arguments in the same project waits for that work and gives its result; any
@@ -119,7 +123,10 @@ A profile with a password is refused. Writing drafts only, the approval of plans
 in WordPress cannot be switched off there. The cache contains the names of the authors of the site; think of that
 before you publish the file.
 
-The setup writes a `.gitignore` that keeps the anonymization rules and the `source/` folders out of git.
+The setup writes a `.gitignore` that keeps the anonymization rules, the `source/` folders and everything in the folder
+for source material (`folders.inbox`) except its own `README.md` out of git. It says so when it cannot do that, because
+articles, the style guide or the script library are in the same folder. Files git already tracks stay tracked: `git rm -r --cached inbox` takes them out of the
+next commit, not out of the history.
 
 ## The header of an article
 

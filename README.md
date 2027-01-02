@@ -3,7 +3,7 @@
 Write articles in Markdown and store them as **drafts** on your own WordPress site, with Claude Code, with Codex in the ChatGPT
 app, with Claude Desktop or NEXI Studio, or from your own program. Before every write you see a plan and approve it. Nothing is ever published: you do that in WordPress.
 
-> **Status: early development**, version 0.6.2. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
+> **Status: early development**, version 0.6.3. Tested with WordPress 6.2, 6.8 and 7.1 on Windows. Nothing is
 > published to npm yet.
 
 **Start here:** [Getting started](docs/getting-started.md) · [Začínáme (česky)](docs/zaciname.md)
@@ -23,6 +23,17 @@ What you get:
 - a **package `.mcpb`** for Claude Desktop and NEXI Studio with the same tools, plus `guide`, `read_file` and
   `write_article` for apps without access to files,
 - a **library** for Node.js without dependencies, and a small command line program for the setup of a site.
+
+## Where your data goes
+
+- **To the AI model:** everything the assistant reads for an article: the source material in `inbox/` and `source/`,
+  the original images, the style guide and the anonymization rules with the names listed there. With Claude or ChatGPT
+  that means the provider of the model; with a model that runs on your computer (possible in NEXI Studio) it stays there.
+- **To your WordPress:** the draft with its texts and the images the article uses, after you approved the plan.
+- **On your disk:** the project with the originals. PressDraft itself contacts no address but that of your site.
+
+**Anonymization protects what goes to the website, not what the model reads.** Black out or leave out what the model must
+not see *before* you put it into `inbox/`. More: [security](SECURITY.md#where-your-data-goes).
 
 ## Install the plugin
 

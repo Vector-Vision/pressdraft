@@ -17,6 +17,9 @@ It asks for the address of the site and a short name for it and does the same as
 password: it says which environment variables to set, and stops until they are there. `--help` lists the options,
 `setUp` is the same thing as a function. With `PRESSDRAFT_<TARGET>_SITE` the password is tied to one site here too.
 
+A test draft is uploaded only after a yes to the plan shown, typed at a keyboard. From a pipe or with `--yes` nobody can
+approve: the plan is shown (`testPlan` in the result of `setUp`) and nothing is written to the site.
+
 ```js
 import { checkArticle, checkOptions, loadProfile, openTarget } from 'pressdraft';
 
